@@ -1,0 +1,97 @@
+---
+sidebar_position: 0
+title: Error responses
+description: The shape of an ExpressoTS error response (an RFC 9457 problem document), the problem types the framework sends, and the codes it prints.
+---
+
+# Error responses
+
+Since 4.4.0 a failed request can be answered in one shape whatever caught the failure: an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem document, sent as `application/problem+json`.
+
+```json
+{
+    "type": "https://doc.expresso-ts.com/docs/errors/not-found",
+    "title": "Not Found",
+    "status": 404,
+    "detail": "User with id 42 not found",
+    "instance": "/api/users/42"
+}
+```
+
+| Member      | What it holds                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| `type`      | A URI that names the kind of problem. Each one the framework sends leads to a page listed below. |
+| `title`     | The HTTP status in words.                                                                       |
+| `status`    | The HTTP status code.                                                                           |
+| `detail`    | What went wrong in this request.                                                                |
+| `instance`  | The path of the request, without its query string.                                              |
+| `errorCode` | A [framework code](#framework-codes), present when the framework itself detected the failure.   |
+
+## Turning it on
+
+Call `setErrorHandler` with `problemJson` in `configureServices()`:
+
+```typescript
+async configureServices(): Promise<void> {
+    this.Middleware.parse();
+    this.Middleware.setErrorHandler({ problemJson: true });
+}
+```
+
+With it, these are all answered as a problem document, in every environment:
+
+- an error a handler or middleware throws,
+- a request for a route that does not exist (404),
+- a request whose `Content-Type` the route does not accept (415),
+- a request that fails validation (400, with the failures in `errors`).
+
+The document also keeps `code` and `error`, the two members of the response `setErrorHandler()` sent before 4.4.0, so a client that reads them keeps working. The examples on these pages leave them out.
+
+Projects created from the `application` templates with `expressots new` call it already, from 4.4.0.
+
+### With no error handler registered
+
+An application that never calls `setErrorHandler` answers an uncaught error with a problem document **outside production only**. In production it answers as it did before 4.4.0, with Express's own HTML page. That default is planned to change in 5.0.0; until then, call `setErrorHandler({ problemJson: true })` to get the same answer everywhere.
+
+## What reaches the client
+
+- Throw `new AppError(message, status)`, or one of its helpers such as `AppError.notFound("User", id)`, for a failure you expect. Its message is sent as `detail`.
+- Any other error is answered with 500 and written to the log. Its message is sent as `detail` outside production only; in production `detail` is `An unexpected error occurred.`
+- An error from middleware that carries a 4xx status, such as the body parser's error for malformed JSON, keeps that status.
+
+## Problem types
+
+| Type | Status | Meaning |
+| ---- | ------ | ------- |
+| [`bad-request`](./bad-request.mdx) | 400 | The request could not be understood as sent. |
+| [`unauthorized`](./unauthorized.mdx) | 401 | The request carries no valid credentials. |
+| [`forbidden`](./forbidden.mdx) | 403 | The caller is known and is not allowed to do this. |
+| [`not-found`](./not-found.mdx) | 404 | No route, or no resource, matches the request. |
+| [`conflict`](./conflict.mdx) | 409 | The request conflicts with the current state of a resource. |
+| [`unsupported-media-type`](./unsupported-media-type.mdx) | 415 | The route does not accept the request's `Content-Type`. |
+| [`validation-failed`](./validation-failed.mdx) | 400 or 422 | A value in the request broke a rule of its schema. |
+| [`internal-server-error`](./internal-server-error.mdx) | 500 | The application failed in a way it did not expect. |
+
+An `AppError` with any other status has the type `about:blank`, which RFC 9457 defines as a problem with no meaning beyond its status code.
+
+The type URIs changed in 4.4.0. Earlier releases sent `https://expressots.dev/errors/...`, a domain the project does not own. A client that compares `type` against the old value needs the new one; see the [upgrade guide](../prologue/upgrade_guide.mdx#upgrading-from-43-to-44).
+
+## Framework codes
+
+An error or development warning that the framework raises ends with a line `Code: EXPnnnn`. With JSON logs (`EXPRESSOTS_LOG=json`) the code is the field `code`. The wording of a message can change between releases; its code does not.
+
+| Code | Failure | Area |
+| ---- | ------- | ---- |
+| [`EXP1001`](./codes/exp1001.mdx) | Dependency is not bound | Dependency injection |
+| [`EXP1002`](./codes/exp1002.mdx) | Constructor parameter type is unknown | Dependency injection |
+| [`EXP2001`](./codes/exp2001.mdx) | Request body was not parsed | HTTP and routing |
+| [`EXP2002`](./codes/exp2002.mdx) | Unhandled error in a request handler | HTTP and routing |
+| [`EXP2003`](./codes/exp2003.mdx) | Route not found | HTTP and routing |
+| [`EXP2004`](./codes/exp2004.mdx) | Unsupported media type | HTTP and routing |
+| [`EXP3001`](./codes/exp3001.mdx) | Body type is unknown at runtime | Validation |
+| [`EXP3002`](./codes/exp3002.mdx) | Validation package is not available | Validation |
+| [`EXP3003`](./codes/exp3003.mdx) | Request failed validation | Validation |
+| [`EXP3004`](./codes/exp3004.mdx) | No validator can apply the schema | Validation |
+| [`EXP4001`](./codes/exp4001.mdx) | Port is in use | Configuration and boot |
+
+Development warnings are printed once each, outside production. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.

@@ -1,0 +1,34 @@
+---
+title: "Unauthorized"
+description: "The unauthorized problem type in an ExpressoTS error response: when it is sent and what to do about it."
+---
+
+# Unauthorized
+
+| | |
+| --- | --- |
+| Type URI | `https://doc.expresso-ts.com/docs/errors/unauthorized` |
+| HTTP status | 401 |
+
+The request carries no credentials, or credentials that are not valid.
+
+## When it is sent
+
+- A handler, guard or middleware throws `AppError.unauthorized(message?)`. The default message is `Unauthorized`.
+- Any error that carries the status 401 and is meant for the client.
+
+```json
+{
+    "type": "https://doc.expresso-ts.com/docs/errors/unauthorized",
+    "title": "Unauthorized",
+    "status": 401,
+    "detail": "Unauthorized",
+    "instance": "/api/orders"
+}
+```
+
+## What to do
+
+Send valid credentials. For a caller that is identified but not allowed, the type is [`forbidden`](./forbidden.mdx).
+
+See [Error responses](./index.mdx) for the shape of the document and how to turn it on.

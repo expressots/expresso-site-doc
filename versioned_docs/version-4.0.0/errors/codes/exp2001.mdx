@@ -1,0 +1,24 @@
+---
+title: "EXP2001: Request body was not parsed"
+description: "ExpressoTS framework code EXP2001: request body was not parsed. What it means and how to fix it."
+---
+
+# EXP2001: Request body was not parsed
+
+Printed as a development warning, once, outside production. `EXPRESSOTS_DEV_WARNINGS=off` silences it.
+
+A handler asked for the request body with `@body()`, the request carried one, and the handler received `undefined`, because no body parser handled the request.
+
+## Fix
+
+Call the parser in `configureServices()`:
+
+```typescript
+async configureServices(): Promise<void> {
+    this.Middleware.parse();
+}
+```
+
+`parse()` handles JSON and URL-encoded bodies. For another content type, add a parser for it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

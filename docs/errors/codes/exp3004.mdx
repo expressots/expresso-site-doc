@@ -1,0 +1,22 @@
+---
+title: "EXP3004: No validator can apply the schema"
+description: "ExpressoTS framework code EXP3004: no validator can apply the schema. What it means and how to fix it."
+---
+
+# EXP3004: No validator can apply the schema
+
+Raised as an error, in every environment.
+
+A decorator such as `@validatedBody(schema)` names a schema, and no registered adapter can apply it. The request is answered with 500: the handler says the value is validated, and accepting it unchecked would break that.
+
+class-validator classes, zod schemas and yup schemas work out of the box.
+
+## Fix
+
+For a schema from another library, register an adapter for it:
+
+```typescript
+this.Middleware.addValidation({ adapters: [MyLibraryAdapter] });
+```
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).
