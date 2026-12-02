@@ -47,11 +47,18 @@ With it, these are all answered as a problem document, in every environment:
 
 The document also keeps `code` and `error`, the two members of the response `setErrorHandler()` sent before 4.4.0, so a client that reads them keeps working. The examples on these pages leave them out.
 
-Projects created from the `application` templates with `expressots new` call it already, from 4.4.0.
+An application built with `micro()` has the same option on the application itself:
+
+```typescript
+const app = micro();
+app.setErrorHandler({ problemJson: true });
+```
+
+Projects created with `expressots new` call it already, from 4.4.0.
 
 ### With no error handler registered
 
-An application that never calls `setErrorHandler` answers an uncaught error with a problem document **outside production only**. In production it answers as it did before 4.4.0, with Express's own HTML page. That default is planned to change in 5.0.0; until then, call `setErrorHandler({ problemJson: true })` to get the same answer everywhere.
+An application of either kind that never calls `setErrorHandler` answers an uncaught error with a problem document **outside production only**. In production it answers as it did before 4.4.0, with Express's own HTML page. That default is planned to change in 5.0.0; until then, call `setErrorHandler({ problemJson: true })` to get the same answer everywhere.
 
 ## What reaches the client
 

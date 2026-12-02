@@ -162,6 +162,27 @@ app.post("/users", (req) => {
 });
 ```
 
+### Validating the Body
+
+Since 4.4.0. Put `validateBody(schema)` in front of the handler. The schema is a zod schema, a yup schema or a class-validator class. The handler runs only for a body that satisfies it, and receives what the schema made of the body.
+
+```typescript
+import { micro, validateBody } from "@expressots/adapter-express";
+import { z } from "zod";
+
+const CreateUser = z.object({
+    name: z.string().min(1),
+    email: z.email(),
+});
+
+app.post("/users", validateBody(CreateUser), (req) => {
+    const user = req.body as z.infer<typeof CreateUser>;
+    return { id: Date.now(), ...user };
+});
+```
+
+A body that does not pass is answered with 400 and a problem document whose `errors` name each field. See [Validation failed](../errors/validation-failed.mdx).
+
 ## Middleware
 
 ### Express-Style Middleware
@@ -210,20 +231,35 @@ app.use("/api", authenticate);
 
 ### Error Handler
 
+Errors thrown in handlers are caught automatically. Since 4.4.0 one call answers all of them, and a request for a route that does not exist, as [RFC 9457 problem documents](../errors/index.mdx):
+
+```typescript
+import { AppError } from "@expressots/core";
+
+app.setErrorHandler({ problemJson: true });
+
+app.get("/users/:id", (req) => {
+    const user = users.get(req.params.id);
+    if (!user) throw AppError.notFound("User", req.params.id);
+    return user;
+});
+```
+
+An `AppError` keeps its status and its message. Any other error is answered with 500 and logged, and its message is sent outside production only.
+
+To answer errors your own way, pass a function:
+
 ```typescript
 app.setErrorHandler((err, req, res, next) => {
     console.error(err);
     res.status(500).json({
-        error: err.message,
+        error: "Something went wrong",
         timestamp: new Date().toISOString(),
     });
 });
-
-// Errors thrown in handlers are caught automatically
-app.get("/error", () => {
-    throw new Error("Something went wrong");
-});
 ```
+
+With no error handler set, an uncaught error is answered with a problem document outside production, and with Express's own page in production.
 
 ## Auto-Response
 
@@ -795,6 +831,7 @@ interface MicroConfig {
 | `use(...middleware)` | Add global middleware |
 | `use(path, ...middleware)` | Add path-scoped middleware |
 | `setErrorHandler(fn)` | Set custom error handler |
+| `setErrorHandler({ problemJson: true })` | Answer every failure as a problem document |
 | `listen(port, appInfo?)` | Start the server |
 | `getHttpServer()` | Get HTTP server instance |
 | `getApp()` | Get underlying Express app |

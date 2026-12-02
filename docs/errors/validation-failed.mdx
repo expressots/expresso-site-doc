@@ -14,7 +14,7 @@ A value in the request, usually its body, broke a rule of the schema or class it
 
 ## When it is sent
 
-**The framework validated the request.** A handler names a schema, for example `@validatedBody(CreateUserSchema)`, and the value does not pass. The status is 400 and the code is [`EXP3003`](./codes/exp3003.mdx). Each failure is an entry in `errors`.
+**The framework validated the request.** A handler names a schema, for example `@validatedBody(CreateUserSchema)` in a controller or `validateBody(CreateUserSchema)` in front of a micro route, and the value does not pass. The status is 400 and the code is [`EXP3003`](./codes/exp3003.mdx). Each failure is an entry in `errors`.
 
 ```json
 {

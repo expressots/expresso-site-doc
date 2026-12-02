@@ -322,7 +322,7 @@ pnpm test
 
 ### Two defaults change, neither in production
 
-- **An uncaught error with no error handler registered** is answered with a JSON problem document, where it used to be Express's HTML page. Production answers as before. To get the same answer in every environment, call `this.Middleware.setErrorHandler({ problemJson: true })`. See [Error responses](../errors/index.mdx).
+- **An uncaught error with no error handler registered** is answered with a JSON problem document, where it used to be Express's HTML page. Production answers as before. This applies to application classes and to `micro()` applications alike. To get the same answer in every environment, call `this.Middleware.setErrorHandler({ problemJson: true })`, or `app.setErrorHandler({ problemJson: true })` in a micro application. See [Error responses](../errors/index.mdx).
 - **In development, the full start banner prints only at a terminal.** When the output is piped or captured by a tool, and in test runs, the banner is compact. A style passed to `setBanner()` still wins. An application started under `createTestApp` is also named `test` in what it prints at start. Only the printed text changes.
 
 ### The `type` of an error response has a new value
@@ -352,6 +352,7 @@ If a route starts answering 400 or 500 after the upgrade, it was accepting input
 
 - [`expressots check`](../cli/check.mdx): find out whether the application would start, without opening a port.
 - [`expressots inspect`](../cli/inspect.mdx): routes, providers, middleware and dependencies in one call, as text or JSON.
+- [`validateBody(schema)`](../guides/micro-api.mdx#validating-the-body): body validation for the routes of a micro application.
 - `EXPRESSOTS_LOG=json`: one JSON object per log line, in any environment.
 - [Framework codes](../errors/index.mdx#framework-codes): errors and development warnings end with a stable code and say what to change.
 
