@@ -4,22 +4,34 @@ on:
   issues:
     types: [opened, labeled, unlabeled, reopened, edited]
 
+# The built-in GITHUB_TOKEN cannot write to an organization project, and
+# there is no workflow permission that grants it. The job therefore needs a
+# token with the `project` scope, stored as the repository (or organization)
+# secret EXPRESSOTS_PROJECT_TOKEN. Until that secret exists the steps are
+# skipped, so the workflow never fails for lack of it.
 permissions:
   contents: read
   issues: read
-  organization-projects: write
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    env:
+      PROJECT_TOKEN: ${{ secrets.EXPRESSOTS_PROJECT_TOKEN }}
     steps:
+      - name: Explain why nothing ran
+        if: env.PROJECT_TOKEN == ''
+        run: echo "::notice::EXPRESSOTS_PROJECT_TOKEN is not set; skipping the project sync."
+
       - name: Add issue to Expressots Project
+        if: env.PROJECT_TOKEN != ''
         uses: actions/add-to-project@v1.0.2
         with:
           project-url: https://github.com/orgs/expressots/projects/5
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.EXPRESSOTS_PROJECT_TOKEN }}
 
       - name: Map labels to project fields
+        if: env.PROJECT_TOKEN != ''
         uses: actions/github-script@v7
         env:
           PROJECT_ID: PVT_kwDOB2xKV84AS0Xy
@@ -38,6 +50,7 @@ jobs:
           OPT_COMPONENT_DOC: 7b969220
           OPT_STATUS_BACKLOG: 9cc3919d
         with:
+          github-token: ${{ secrets.EXPRESSOTS_PROJECT_TOKEN }}
           script: |
             const issueId = context.payload.issue.node_id;
             const labels = (context.payload.issue.labels || []).map((label) =>
