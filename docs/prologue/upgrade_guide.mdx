@@ -318,7 +318,20 @@ pnpm test
 
 ## Upgrading from 4.3 to 4.4
 
-4.4 removes and renames nothing. An application written for 4.3 builds and runs on 4.4 without edits. What it does differs in the places listed here.
+4.4 removes and renames nothing, and an application that lists its controllers in modules runs on it without edits. One change can stop an application from starting, and it comes first. The rest change what an application does in the places listed.
+
+### An application serves the controllers its modules list
+
+This is the one breaking change. Until 4.3 every class decorated with `@controller` was served as soon as its file was loaded, whether or not a module given to `configContainer()` listed it. In 4.4 an application serves the controllers its modules list, and only those.
+
+If a controller is loaded and no module lists it, **the application does not start**. The error, [`EXP4002`](../errors/codes/exp4002.mdx), names the controller. It is refused at start, and not just left out, so that its routes do not turn into 404s without a word.
+
+- An application created from a template, or with `expressots generate`, lists every controller already and is not affected.
+- Otherwise, add the controller to a module: `CreateModule([UserController])`, given to `configContainer()`.
+- A test file that builds two applications loads the controllers of both. Pass `{ controllers: "listed" }` as the second argument of `configContainer()` so each serves its own.
+- To keep what 4.3 did, pass `{ controllers: "discovered" }`.
+
+Run `expressots check` before deploying: it reports this error without starting the server.
 
 ### Two defaults change, neither in production
 
