@@ -15,6 +15,16 @@ See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 **v4.0.0 is officially released.** Install with `npm install @expressots/core` or scaffold a new project with `npx @expressots/cli new my-app`.
 :::
 
+## 4.3.1 (2026-12-02)
+
+A security release for ExpressoTS Studio. Upgrade if you use `@expressots/studio` or `@expressots/studio-agent`. Details are in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.3.1) and on the [Studio installation page](../studio/installation.mdx#network-access-and-recorded-data).
+
+- **Studio accepts local connections only.** The agent and the Studio UI now listen on `127.0.0.1`. Earlier versions listened on every network interface with no authentication, so other machines on the same network, and web pages open in your browser, could read recorded requests.
+- **Recorded requests no longer store credentials.** `Authorization`, cookies, API-key headers and fields such as `password` and `access_token` are replaced with `[REDACTED]`. Recordings made by earlier versions are cleaned the first time the agent starts.
+- **Request bodies are recorded**, which earlier versions never did, and `.studio/` is kept out of git.
+
+Two things change for existing setups: reaching the agent from outside a container or VM now needs `EXPRESSOTS_STUDIO_HOST=0.0.0.0` and a token, and replaying a recorded request sends it without the redacted values.
+
 ## 4.3.0 (2026-09-13)
 
 Highlights, with the full list in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.3.0):
