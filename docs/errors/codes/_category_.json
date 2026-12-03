@@ -1,0 +1,8 @@
+{
+    "label": "Framework codes",
+    "position": 20,
+    "link": {
+        "type": "generated-index",
+        "description": "One page for each code the framework prints with an error or a development warning."
+    }
+}

@@ -1,0 +1,16 @@
+---
+title: "EXP2004: Unsupported media type"
+description: "ExpressoTS framework code EXP2004: unsupported media type. What it means and how to fix it."
+---
+
+# EXP2004: Unsupported media type
+
+Sent in an error response, as its `errorCode`.
+
+The request's `Content-Type` is not one the route accepts with `@Consumes()`. The request is answered with 415 and the problem type [`unsupported-media-type`](../unsupported-media-type.mdx).
+
+## Fix
+
+Send the body as one of the types named in the response's `detail`, with the matching `Content-Type` header. If the route should accept the type, add it to `@Consumes()`.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

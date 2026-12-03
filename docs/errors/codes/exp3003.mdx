@@ -1,0 +1,18 @@
+---
+title: "EXP3003: Request failed validation"
+description: "ExpressoTS framework code EXP3003: request failed validation. What it means and how to fix it."
+---
+
+# EXP3003: Request failed validation
+
+Sent in an error response, as its `errorCode`.
+
+A value in the request broke a rule of the schema or class it is validated against. The request is answered with 400 and the problem type [`validation-failed`](../validation-failed.mdx).
+
+This is the application working as written: the caller sent something the schema forbids.
+
+## Fix
+
+Read `errors` in the response. Each entry names the field and the rule it broke. Correct those fields and send the request again.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

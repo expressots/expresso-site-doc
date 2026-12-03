@@ -312,6 +312,61 @@ pnpm test
 </TabItem>
 </Tabs>
 
+## Upgrading from 4.3 to 4.4
+
+4.4 removes and renames nothing, and an application that lists its controllers in modules runs on it without edits. One change can stop an application from starting, and it comes first. The rest change what an application does in the places listed.
+
+### An application serves the controllers its modules list
+
+This is the one breaking change. Until 4.3 every class decorated with `@controller` was served as soon as its file was loaded, whether or not a module given to `configContainer()` listed it. In 4.4 an application serves the controllers its modules list, and only those.
+
+If a controller is loaded and no module lists it, **the application does not start**. The error, [`EXP4002`](../errors/codes/exp4002.mdx), names the controller. It is refused at start, and not just left out, so that its routes do not turn into 404s without a word.
+
+- An application created from a template, or with `expressots generate`, lists every controller already and is not affected.
+- Otherwise, add the controller to a module: `CreateModule([UserController])`, given to `configContainer()`.
+- A test file that builds two applications loads the controllers of both. Pass `{ controllers: "listed" }` as the second argument of `configContainer()` so each serves its own.
+- To keep what 4.3 did, pass `{ controllers: "discovered" }`.
+
+Run `expressots check` before deploying: it reports this error without starting the server.
+
+### Two defaults change, neither in production
+
+- **An uncaught error with no error handler registered** is answered with a JSON problem document, where it used to be Express's HTML page. Production answers as before. This applies to application classes and to `micro()` applications alike. To get the same answer in every environment, call `this.Middleware.setErrorHandler({ problemJson: true })`, or `app.setErrorHandler({ problemJson: true })` in a micro application. See [Error responses](../errors/index.mdx).
+- **In development, the full start banner prints only at a terminal.** When the output is piped or captured by a tool, and in test runs, the banner is compact. A style passed to `setBanner()` still wins. An application started under `createTestApp` is also named `test` in what it prints at start. Only the printed text changes.
+
+### The `type` of an error response has a new value
+
+Error responses name their kind of problem in `type`. Earlier releases sent `https://expressots.dev/errors/<name>`, a domain the project does not own. 4.4 sends `https://doc.expresso-ts.com/docs/errors/<name>`, and each one leads to a page.
+
+| Before                                             | 4.4                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| `https://expressots.dev/errors/not-found`          | `https://doc.expresso-ts.com/docs/errors/not-found`           |
+| `.../errors/validation` (the `rfc7807` format)     | `https://doc.expresso-ts.com/docs/errors/validation-failed`   |
+| `.../errors/<status>` for an `AppError` with a status that has no page | `about:blank`                             |
+
+A client that compares `type` against one of the old values needs the new one. A client that reads `status` is not affected.
+
+### Five fixes change what a request or a start gets
+
+Each one is a case where the application did less than its source says.
+
+- **Validation with a class-validator class runs.** With `addValidation()` on, a body typed with a class-validator class was not checked. It is now, and a body that breaks its rules is answered with 400.
+- **`@validatedBody(schema)` applies zod and yup schemas**, with or without `addValidation()`. A zod or yup object schema passed to a validated decorator was not applied; an invalid body is now answered with 400.
+- **A request whose rules cannot be applied is refused.** When a class declares class-validator rules and `class-validator` or `class-transformer` is not installed, the request is answered with 500 and the log names the missing package ([`EXP3002`](../errors/codes/exp3002.mdx)). Such a request used to be accepted unchecked. Install both packages.
+- **A start does not take over a port outside development.** When the port is in use, development still stops the process that holds it. Anywhere else the start fails and names that process ([`EXP4001`](../errors/codes/exp4001.mdx)), which keeps running.
+- **A path parameter reaches its handler in the type its method declares.** `@param("id") id: number` asks for a number. In a compiled build (`tsc`, so production and Jest runs), a route's path parameters were also converted with the parameter types of every route declared after it in the same controller. With a string, a number and a boolean route in one controller, `GET /items/by-name/abc` handed its handler `0`; only the route declared last was right. Each route now converts its own parameters and no others, matched by the name given to `@param`.
+
+If a route starts answering 400 or 500 after the upgrade, it was accepting input its own schema forbids. If a handler had code to cope with a wrong path parameter (a number where it declares a string, `NaN`, `0` or `false`), that code can go.
+
+### New in 4.4
+
+- [`expressots check`](../cli/check.mdx): find out whether the application would start, without opening a port.
+- [`expressots inspect`](../cli/inspect.mdx): routes, providers, middleware and dependencies in one call, as text or JSON.
+- [`validateBody(schema)`](../guides/micro-api.mdx#validating-the-body): body validation for the routes of a micro application.
+- `EXPRESSOTS_LOG=json`: one JSON object per log line, in any environment.
+- [Framework codes](../errors/index.mdx#framework-codes): errors and development warnings end with a stable code and say what to change.
+- A request to a controller costs less CPU: about 14% less on a route that returns a small JSON object. Nothing to change in an application.
+
 ## Troubleshooting
 
 ### Common Issues
