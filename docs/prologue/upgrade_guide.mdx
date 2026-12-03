@@ -350,7 +350,7 @@ Error responses name their kind of problem in `type`. Earlier releases sent `htt
 
 A client that compares `type` against one of the old values needs the new one. A client that reads `status` is not affected.
 
-### Four fixes change what a request or a start gets
+### Five fixes change what a request or a start gets
 
 Each one is a case where the application did less than its source says.
 
@@ -358,8 +358,9 @@ Each one is a case where the application did less than its source says.
 - **`@validatedBody(schema)` applies zod and yup schemas**, with or without `addValidation()`. A zod or yup object schema passed to a validated decorator was not applied; an invalid body is now answered with 400.
 - **A request whose rules cannot be applied is refused.** When a class declares class-validator rules and `class-validator` or `class-transformer` is not installed, the request is answered with 500 and the log names the missing package ([`EXP3002`](../errors/codes/exp3002.mdx)). Such a request used to be accepted unchecked. Install both packages.
 - **A start does not take over a port outside development.** When the port is in use, development still stops the process that holds it. Anywhere else the start fails and names that process ([`EXP4001`](../errors/codes/exp4001.mdx)), which keeps running.
+- **A path parameter reaches its handler in the type its method declares.** `@param("id") id: number` asks for a number. In a compiled build (`tsc`, so production and Jest runs), a route's path parameters were also converted with the parameter types of every route declared after it in the same controller. With a string, a number and a boolean route in one controller, `GET /items/by-name/abc` handed its handler `0`; only the route declared last was right. Each route now converts its own parameters and no others, matched by the name given to `@param`.
 
-If a route starts answering 400 or 500 after the upgrade, it was accepting input its own schema forbids.
+If a route starts answering 400 or 500 after the upgrade, it was accepting input its own schema forbids. If a handler had code to cope with a wrong path parameter (a number where it declares a string, `NaN`, `0` or `false`), that code can go.
 
 ### New in 4.4
 
@@ -368,6 +369,7 @@ If a route starts answering 400 or 500 after the upgrade, it was accepting input
 - [`validateBody(schema)`](../guides/micro-api.mdx#validating-the-body): body validation for the routes of a micro application.
 - `EXPRESSOTS_LOG=json`: one JSON object per log line, in any environment.
 - [Framework codes](../errors/index.mdx#framework-codes): errors and development warnings end with a stable code and say what to change.
+- A request to a controller costs less CPU: about a sixth less on a route that returns a small JSON object. Nothing to change in an application.
 
 ## Troubleshooting
 
