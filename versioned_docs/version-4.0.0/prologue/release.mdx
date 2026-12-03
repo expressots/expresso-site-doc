@@ -11,6 +11,35 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
+## 4.4.0 (2026-12-03)
+
+4.4.0 makes the framework easier to work with, for a person reading an error and for a coding agent alike. Errors say what to change and carry a stable code, an application can be checked and inspected without starting a server, and error responses have one JSON shape. No API is removed or renamed. One change can stop an application from starting, so read [Upgrading from 4.3 to 4.4](./upgrade_guide.mdx#upgrading-from-43-to-44) first. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.4.0).
+
+Before you upgrade:
+
+- **An application serves the controllers its modules list, and only those.** A controller that is loaded and that no module lists stops the start with [`EXP4002`](../errors/codes/exp4002.mdx). An application created from a template or with `expressots generate` lists every controller already.
+- **Validation that was declared now runs.** A body typed with a class-validator class, and a schema passed to `@validatedBody`, zod and yup included, were not applied in some setups. They are, and a body that breaks its rules is answered with 400.
+- **A request whose rules cannot be applied is refused.** When a class declares class-validator rules and the package is not installed, the request is answered with 500 and [`EXP3002`](../errors/codes/exp3002.mdx). It used to be accepted unchecked.
+- **A path parameter reaches its handler in the type its method declares.** In compiled builds a route's parameters were also converted with the types of the routes declared after it.
+- **A start does not take over a port outside development.** It fails with [`EXP4001`](../errors/codes/exp4001.mdx) and names the process that holds the port.
+- **Outside production, an uncaught error with no error handler is answered with JSON**, and the start banner is compact when the output is not a terminal.
+- **The `type` of an error response has a new value**, under `https://doc.expresso-ts.com/docs/errors/`. Each one leads to a page.
+
+New:
+
+- **Errors that say what to change.** A dependency that cannot be resolved names who asked for it and how to provide it. Framework errors and development warnings end with a [code](../errors/index.mdx#framework-codes), from `EXP1001` to `EXP4002`, and each code has a page.
+- **[`expressots check`](../cli/check.mdx)** starts the application up to the point of listening and exits with 0 or 1, without opening a port.
+- **[`expressots inspect`](../cli/inspect.mdx)** prints routes, controllers, providers, middleware and dependencies, as text or as one JSON object.
+- **One error shape.** `setErrorHandler({ problemJson: true })` answers every error with a problem document (RFC 9457), in an application class and in a `micro()` application. See [Error responses](../errors/index.mdx).
+- **[`validateBody(schema)`](../guides/micro-api.mdx#validating-the-body)** validates the body of a route in a micro application.
+- **`EXPRESSOTS_LOG=json`** writes one JSON object per log line, in any environment.
+- **Development warnings** for a body that was not parsed, a body type the runtime cannot see, and a validation package that is missing.
+- **Templates and generators** start with JSON errors and a validated endpoint, and `expressots generate` writes a schema in the project's validation library.
+- **`llms.txt` and `AGENTS.md`** carry the error codes, the common mistakes with their fixes, and the two commands.
+- **A request to a controller costs about 14% less CPU.**
+
+Measured: in a first run of the [agent benchmark](https://github.com/expressots/expressots/wiki/Benchmark), a coding agent solved the same five tasks on 4.3.1 and on a build of 4.4.0, in half the model turns on the build.
+
 ## 4.3.1 (2026-12-02)
 
 A security release for ExpressoTS Studio. Upgrade if you use `@expressots/studio` or `@expressots/studio-agent`. Details are in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.3.1) and on the [Studio installation page](../studio/installation.mdx#network-access-and-recorded-data).
