@@ -535,19 +535,21 @@ Scaffold a Worker project directly:
 expressots new edge-api --template micro --package-manager pnpm --target cloudflare
 ```
 
-That produces `wrangler.toml`, Wrangler-based scripts, and this entrypoint:
+Since 4.5 the Worker is built on [`@expressots/micro`](./micro-runtime.mdx), the fetch-native runtime: handlers take the Fetch `Request` and a context, and return the response. It uses only the Web APIs workerd provides, so it needs no `nodejs_compat` flag, and it builds to about **6 KiB gzipped**. The entrypoint:
 
 ```typescript
-import { micro, cloudflareAdapter } from "@expressots/adapter-express";
+import { micro } from "@expressots/micro";
 
-const app = micro({
-    showBanner: false,
-    studio: { enabled: false },
-});
+const app = micro();
 
-app.get("/", () => ({ message: "Hello Workers!" }));
+app.get("/", () => "Hello from ExpressoTS on Cloudflare Workers!");
 
-export default cloudflareAdapter(app);
+app.get("/health", () => ({
+    status: "ok",
+    timestamp: new Date().toISOString(),
+}));
+
+export default { fetch: app.handler };
 ```
 
 **wrangler.toml:**
@@ -556,10 +558,9 @@ export default cloudflareAdapter(app);
 name = "edge-api"
 main = "src/api.ts"
 compatibility_date = "2026-07-29"
-compatibility_flags = ["nodejs_compat"]
 ```
 
-`nodejs_compat` is required — the adapter runs Express, which reaches for Node built-ins. The `compatibility_date` is pinned by the CLI and bumped per release.
+The `compatibility_date` is pinned by the CLI and bumped per release. `.dev.vars` sets `NODE_ENV=development` for `wrangler dev`, so local error responses say what failed; it is never deployed, and a deployed Worker answers errors as production.
 
 The generated scripts are Wrangler's, not the ExpressoTS CLI's. Workers has no HTTP port to bind, so `ex dev` does not apply and `@expressots/cli` is not installed in the project:
 
@@ -570,6 +571,18 @@ The generated scripts are Wrangler's, not the ExpressoTS CLI's. Workers has no H
 | `deploy` | `wrangler deploy` |
 | `types` | `wrangler types` — regenerates `worker-configuration.d.ts` |
 | `test` | `vitest run` — the suite runs **inside workerd** |
+
+Routes, bodies, bindings and errors are described in [The micro runtime](./micro-runtime.mdx). Typed bindings come from `@expressots/micro/cloudflare`:
+
+```typescript
+import { cloudflareBindings, servicesOf } from "@expressots/micro/cloudflare";
+
+const Settings = cloudflareBindings<Env>().kv("SETTINGS");
+
+app.get("/theme", async (request, ctx) => ({
+    theme: await servicesOf(ctx.env).get(Settings).get("theme"),
+}));
+```
 
 #### Testing
 
@@ -588,9 +601,47 @@ describe("Cloudflare Worker", () => {
 });
 ```
 
-Testing Worker code under Node is wrong in both directions, which is why the target does not simply keep Jest: `undici` omits `content-length`, so Express body middleware short-circuits and a Worker that fails every request in production goes green — and `undici` rejects a 204 response body that workerd accepts, so a correct endpoint fails its own suite.
+Testing Worker code under Node would test a different runtime: the suite must run where the Worker runs.
 
-#### Request bodies
+#### Platform constraints
+
+Workers is not a small Node server — several of its limits change how you write the app. These are the ones that bite an ExpressoTS project, with what they mean here rather than in the abstract.
+
+| Limit | Free | Paid | Why it matters for ExpressoTS |
+| --- | --- | --- | --- |
+| **Startup time** | 1 second | 1 second | The whole module scope must parse and execute in 1s — and on this target that is `micro()`, every `app.get(...)` registration, and `cloudflareAdapter()`. A scaffolded app uses a small fraction of it, but this is the budget that route registration and any top-level work draw down. Move expensive setup into a handler, or behind a lazy singleton. |
+| **Memory** | 128 MB | 128 MB | Per isolate, shared by the JS heap and any WebAssembly. This is why request bodies are capped at 1 MiB by default: Cloudflare will accept a body far larger than the isolate can hold. |
+| **Worker size** | 3 MB | 10 MB | Compressed. A Worker scaffolded since 4.5, on `@expressots/micro`, is about **6 KiB gzipped**; one on `micro()` from `@expressots/adapter-express` is about **200 KiB**, almost all of it Express. Check it with `wrangler deploy --dry-run` before adding heavy dependencies. |
+| **CPU time per request** | 10 ms | 5 min (default 30 s) | Wall-clock time spent waiting on I/O does not count — only CPU. On the free plan, 10 ms is not much, so measure before assuming. |
+| **Request body** | 100 MB | 100 MB–500 MB by plan | Cloudflare's cap, not the Worker's. The framework's own `maxBodySize` (1 MiB) sits far below it deliberately; raising it toward the platform limit risks the 128 MB isolate. |
+| **Subrequests per request** | 50 | 10,000 | Every outbound `fetch()` counts. Fan-out patterns that are fine on Node will hit this. |
+| **Environment variables** | 64 | 128 | Declared in `wrangler.toml`, not `.env`. |
+
+Two behavioural constraints have no number attached and catch people out more often than the limits do:
+
+- **No persistent globals.** Module-scope state survives *only* for the life of an isolate, and you control neither when an isolate starts nor when it is discarded. Two requests may or may not share one. Anything you would have kept in a module-level `Map` — sessions, counters, caches — needs KV, Durable Objects, or D1. A global that "works in testing" is an isolate being reused, not a guarantee.
+- **No filesystem, no long-lived connections.** There is no `fs`, and connection pools cannot be held open between requests the way they are on Node.
+
+#### Projects on `micro()` from `@expressots/adapter-express`
+
+Projects created before 4.5 run `micro()` from `@expressots/adapter-express` through `cloudflareAdapter`, and keep working unchanged through 4.x:
+
+```typescript
+import { micro, cloudflareAdapter } from "@expressots/adapter-express";
+
+const app = micro({
+    showBanner: false,
+    studio: { enabled: false },
+});
+
+app.get("/", () => ({ message: "Hello Workers!" }));
+
+export default cloudflareAdapter(app);
+```
+
+That path runs Express on Workers, so it needs `compatibility_flags = ["nodejs_compat"]` in `wrangler.toml`, and an `iconv-lite` alias keeps a large part of Express's dependencies out of the bundle. To move such a project to `@expressots/micro`, see [Upgrading from 4.4 to 4.5](../prologue/upgrade_guide.mdx#upgrading-from-44-to-45). The rest of this section applies to it.
+
+##### Request bodies
 
 The adapter reads and parses the body itself, before Express sees it, dispatching on `Content-Type`:
 
@@ -630,34 +681,15 @@ Read parsed data from `req.body` instead.
 
 :::
 
-#### What behaves the same as Node
+##### What behaves the same as Node
 
 `app.setErrorHandler()` and the RFC-7807 404 body with route suggestions both apply on Workers: `micro()` finalizes its middleware stack on the first request rather than inside `listen()`, so how the app is hosted makes no difference. Multiple `Set-Cookie` headers, direct `res.statusCode` assignment, and empty-body statuses (204/205/304) all behave as they do on Node.
 
-#### Platform constraints
+##### Other limitations of this target
 
-Workers is not a small Node server — several of its limits change how you write the app. These are the ones that bite an ExpressoTS project, with what they mean here rather than in the abstract.
-
-| Limit | Free | Paid | Why it matters for ExpressoTS |
-| --- | --- | --- | --- |
-| **Startup time** | 1 second | 1 second | The whole module scope must parse and execute in 1s — and on this target that is `micro()`, every `app.get(...)` registration, and `cloudflareAdapter()`. A scaffolded app uses a small fraction of it, but this is the budget that route registration and any top-level work draw down. Move expensive setup into a handler, or behind a lazy singleton. |
-| **Memory** | 128 MB | 128 MB | Per isolate, shared by the JS heap and any WebAssembly. This is why the adapter caps buffered request bodies at 1 MiB by default: Cloudflare will accept a body far larger than the isolate can hold. |
-| **Worker size** | 3 MB | 10 MB | Compressed. A minimal ExpressoTS Worker is around **537 KB gzipped**, so there is headroom — but Express and its dependencies dominate that figure, and it grows with what you import. Check it with `wrangler deploy --dry-run` before adding heavy dependencies. |
-| **CPU time per request** | 10 ms | 5 min (default 30 s) | Wall-clock time spent waiting on I/O does not count — only CPU. On the free plan, 10 ms is not much for JSON serialisation plus Express routing, so measure before assuming. |
-| **Request body** | 100 MB | 100 MB–500 MB by plan | Cloudflare's cap, not the Worker's. The adapter's own `maxBodySize` (1 MiB) sits far below it deliberately; raising it toward the platform limit risks the 128 MB isolate. |
-| **Subrequests per request** | 50 | 10,000 | Every outbound `fetch()` counts. Fan-out patterns that are fine on Node will hit this. |
-| **Environment variables** | 64 | 128 | Declared in `wrangler.toml`, not `.env`. |
-
-Two behavioural constraints have no number attached and catch people out more often than the limits do:
-
-- **No persistent globals.** Module-scope state survives *only* for the life of an isolate, and you control neither when an isolate starts nor when it is discarded. Two requests may or may not share one. Anything you would have kept in a module-level `Map` — sessions, counters, caches — needs KV, Durable Objects, or D1. A global that "works in testing" is an isolate being reused, not a guarantee.
-- **No filesystem, no long-lived connections.** There is no `fs`, and connection pools cannot be held open between requests the way they are on Node.
-
-#### Other limitations of this target
-
-- **Responses are buffered, not streamed** — the adapter collects the whole body before returning it. Streaming is tracked in [#947](https://github.com/expressots/expressots/issues/947).
+- **Responses are buffered, not streamed** — the adapter collects the whole body before returning it. On `@expressots/micro` a returned stream is streamed.
 - **No `.env` files.** Configuration comes from `wrangler.toml` vars and secrets, reached through the bindings on the request context (`req.cloudflare.env`).
-- **The multipart file shape is provisional.** File parts arrive as `{ filename, contentType, size, data }` with `data` a `Buffer`. A future fetch-native runtime ([#947](https://github.com/expressots/expressots/issues/947)) may expose the platform's native `File` instead, so treat this shape as subject to change.
+- **The multipart file shape is provisional.** File parts arrive as `{ filename, contentType, size, data }` with `data` a `Buffer`. On `@expressots/micro`, `ctx.body()` gives the platform's native `File` instead.
 
 ## Docker Deployment
 

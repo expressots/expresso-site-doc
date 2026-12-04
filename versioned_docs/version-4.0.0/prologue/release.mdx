@@ -11,6 +11,23 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
+## 4.5.0 (2026-12-04)
+
+4.5.0 adds a runtime that runs wherever the Fetch API does, and starts new Cloudflare Worker projects on it. Nothing is removed or renamed, and `micro()` from `@expressots/adapter-express` works as before. One change can alter what a deployed application sends, on Cloudflare Workers and AWS Lambda only: read [Upgrading from 4.4 to 4.5](./upgrade_guide.mdx#upgrading-from-44-to-45) first. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.5.0).
+
+Before you upgrade:
+
+- **On Cloudflare Workers and AWS Lambda, an application with no `NODE_ENV` answers errors as production.** Neither runtime sets `NODE_ENV`, and an unset one counted as development, so a deployed application sent an unexpected error's message, and with no error handler its stack trace, to the client, and listed close routes in a 404. Set `NODE_ENV=development` where you want the details: `.dev.vars` for `wrangler dev`, the local environment for `sam local`.
+- **`awsLambdaAdapter` no longer sends an error's message** when nothing else answered the error. It answers `{ "error": "Internal Server Error" }`, as the Cloudflare and Vercel adapters do, and logs the error.
+
+New:
+
+- **[`@expressots/micro`](../guides/micro-runtime.mdx)**, the fetch-native runtime: handlers take the Fetch `Request` and a context and return the response, and one application runs on Node, Cloudflare Workers, Vercel Edge, Deno and Bun. A Worker built with it needs no `nodejs_compat` and is about 6 KiB gzipped, where `micro()` on Express is about 200 KiB. Bodies stream both ways, and errors are problem documents with the framework's codes.
+- **`@expressots/micro/cloudflare`**: typed tokens for KV, D1, R2 and Queue bindings.
+- **`@expressots/micro/node`**: `serve(app)` and `toNodeHandler(app)`.
+- **[`expressots new --target cloudflare`](../cli/new.mdx#deployment-targets)** builds the Worker on `@expressots/micro`. Projects created before are unchanged.
+- **`isProductionEnvironment()`** in `@expressots/core` says whether error responses are those of production.
+
 ## 4.4.1 (2026-12-04)
 
 A fix to [`expressots inspect`](../cli/inspect.mdx). In 4.4.0 it reported "0 middleware, 0 modules" for an application made by `expressots new`, and no routes for a micro application.
