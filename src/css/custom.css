@@ -1447,3 +1447,102 @@ input:focus-visible,
 .customHeroBanner::before {
     display: none;
 }
+
+/* Revamp preview: shared brand surfaces for reading pages. */
+:root {
+    --xt-brand: #87f1a6;
+    --xt-brand-strong: #69d788;
+    --xt-brand-light: #b5f6c4;
+    --xt-bg-base: #101713;
+    --xt-bg-elev-1: #17231a;
+    --xt-bg-elev-2: #213126;
+    --xt-bg-elev-3: #2a3c2e;
+    --xt-fg-primary: #edf5ed;
+    --xt-fg-secondary: #b2c3b5;
+    --xt-fg-muted: #91a797;
+    --xt-stroke-1: #2b3e30;
+    --xt-stroke-2: #3a5140;
+    --xt-stroke-3: #536c58;
+}
+.navbar { border-bottom: 1px solid var(--xt-stroke-1); }
+.theme-doc-sidebar-container { border-right-color: var(--xt-stroke-1) !important; }
+
+/* Navigation treatment shared with the ExpressoTS landing page. */
+:root { --ifm-navbar-height: 76px; }
+.navbar, [data-theme="dark"] .navbar { background: rgba(16,24,18,.96); border-bottom: 1px solid #34493a; box-shadow: none; }
+.navbar__inner { max-width: 1240px; margin: 0 auto; }
+.navbar__brand { gap: 10px; text-decoration: none; }
+.navbar__logo { height: 43px; width: 27px; margin-right: 0; }
+.navbar__logo img { height: 43px; width: 27px; object-fit: contain; }
+.navbar__title { font-family: var(--xt-font-sans); font-size: 15px; font-weight: 800; letter-spacing: -.05em; color: #eff7ef; }
+.navbar__link { font-size: 13px; font-weight: 600; color: #a9bcac; }
+.navbar__link:hover, .navbar__link--active { color: #87f1a6; }
+.navbar__link::after { display: none; }
+@media(max-width: 996px) { :root { --ifm-navbar-height: 68px; } }
+
+/* Match the website header while retaining docs search and version selection. */
+.navbar, [data-theme="dark"] .navbar { height: 76px; padding: 0 48px; background: rgba(16,24,18,.88); backdrop-filter: blur(18px); border-bottom: 1px solid rgba(127,165,135,.18); }
+.navbar__inner { height: 76px; max-width: 1240px; gap: 20px; }
+.navbar__brand { margin-right: 20px; }
+.navbar__title::after { content: "TS"; color: #87f1a6; margin-left: 3px; }
+.navbar__item { margin-right: 0; }
+.navbar__link { padding: 9px 12px; color: #a9bcac; font-size: 13px; font-weight: 600; }
+.navbar__link:hover, .navbar__link--active { color: #87f1a6; }
+.navbar .dropdown > .navbar__link { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #3c5341; border-radius: 5px; color: #d6e8d9; background: #1b2a1e; }
+.navbar .dropdown > .navbar__link:hover, .navbar .dropdown--show > .navbar__link { border-color: #87f1a6; color: #eff8ef; }
+.navbar .dropdown__menu { min-width: 150px; background: #1a291d; border: 1px solid #3e5843; border-radius: 7px; padding: 8px; box-shadow: 0 20px 50px #0008; }
+.navbar .dropdown__link { padding: 10px 12px; border-radius: 4px; color: #b7c9ba; font-size: 13px; }
+.navbar .dropdown__link:hover, .navbar .dropdown__link--active { background: #2b4230; color: #a2efb0; }
+.header-github-link { width: 19px; height: 19px; padding: 0; margin: 0 8px; background: #a9bcac; mask: url('/img/icons/brand-github.svg') center / contain no-repeat; opacity: 1; }
+.header-github-link:hover { background: #87f1a6; }
+.navbar__link.header-get-started { display: inline-flex; gap: 8px; align-items: center; padding: 11px 15px; border-radius: 5px; background: #87f1a6; color: #122317; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.navbar__link.header-get-started:hover { background: #bef8ca; color: #122317; }
+.navbar__link.header-get-started::after { display: inline; position: static; content: '↗'; height: auto; background: none; transform: none; font-size: 15px; }
+@media(max-width: 996px) { .navbar, [data-theme="dark"] .navbar { height: 68px; padding: 0 24px; }.navbar__inner { height: 68px; }.navbar__brand { margin-right: 0; }.header-github-link { mask: none; background: none; }.navbar-sidebar .header-get-started { background: transparent; color: #b7c9ba; } }
+.navbar .dropdown > .navbar__link::after { content: ''; display: inline-block; position: static; width: 6px; height: 6px; margin-left: 1px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; background: transparent; transform: rotate(45deg) translateY(-2px); }
+
+/* Search and header actions share the landing page's quiet green surfaces. */
+.navbar__items--right { gap: 12px; }
+.navbar__link.header-get-started { min-height: 42px; padding: 0 17px; gap: 10px; line-height: 1; }
+.navbar__link.header-get-started::after { content: '↗'; display: inline-block; position: static; inset: auto; width: auto; height: auto; margin: 0; border: 0; background: transparent; transform: none; font-size: 15px; line-height: 1; }
+.navbar__link.header-github-link { flex: 0 0 20px; width: 20px; height: 20px; margin: 0 9px; padding: 0; }
+html[data-theme="dark"] {
+    --docsearch-primary-color: #87f1a6;
+    --docsearch-soft-primary-color: rgba(135,241,166,.12);
+    --docsearch-focus-color: #87f1a6;
+    --docsearch-highlight-color: #87f1a6;
+    --docsearch-logo-color: #a3c7aa;
+    --docsearch-search-button-background: #1a291d;
+    --docsearch-search-button-text-color: #a9bcac;
+    --docsearch-modal-background: #17231a;
+    --docsearch-searchbox-background: #1c2d20;
+    --docsearch-searchbox-focus-background: #1c2d20;
+    --docsearch-key-background: #2b4030;
+    --docsearch-key-color: #b6ccba;
+    --docsearch-footer-background: #1b2b1f;
+    --docsearch-hit-background: #203126;
+    --docsearch-hit-color: #e2eee4;
+    --docsearch-text-color: #edf5ed;
+    --docsearch-muted-color: #99ad9d;
+    --docsearch-icon-color: #a5bca9;
+}
+.navbar .DocSearch-Button { min-width: 168px; max-width: 210px; height: 40px; margin: 0; padding: 0 12px; border: 1px solid #3c5341; border-radius: 5px; background: #1a291d; color: #a9bcac; box-shadow: none; }
+.navbar .DocSearch-Button:hover { background: #24382a; border-color: #638269; }
+.navbar .DocSearch-Button .DocSearch-Button-Key { background: #293e2e; border-color: #415b46; color: #b6ccba; box-shadow: none; }
+.DocSearch-Modal { border: 1px solid #3c5541; border-radius: 8px; background: #17231a; }
+.DocSearch-Modal .DocSearch-SearchBar { padding: 18px; border-bottom: 1px solid #314838; }
+.DocSearch-Modal .DocSearch-Form { height: 52px; border: 1px solid #4c6b52; border-radius: 6px; background: #1c2d20; }
+.DocSearch-Modal .DocSearch-Form:focus-within { border-color: #87f1a6; background: #1c2d20; box-shadow: 0 0 0 2px rgba(135,241,166,.16); }
+.DocSearch-Modal .DocSearch-Input:focus, .DocSearch-Modal .DocSearch-Input:focus-visible { outline: none; box-shadow: none; border: 0; }
+.DocSearch-Modal .DocSearch-Input { font-size: 16px; color: #edf5ed; }
+.DocSearch-Modal .DocSearch-Footer { background: #1b2b1f; border-top: 1px solid #314838; box-shadow: none; }
+@media(max-width: 996px) { .navbar__items--right { gap: 4px; }.navbar .DocSearch-Button { min-width: 0; } }
+/* Keep GitHub with navigation, leaving room around the docs controls. */
+@media (min-width: 997px) {
+    .navbar__items:not(.navbar__items--right) .header-github-link { margin: 0 12px 0 22px; }
+}
+.navbar__link.header-get-started { box-sizing: border-box; min-width: 125px; height: 42px; padding: 0 16px; justify-content: space-between; }
+.navbar__link.header-get-started::after { flex: 0 0 auto; width: auto; min-width: 12px; height: auto; margin-left: 10px; text-align: center; }
+/* Use the same Tabler arrow and button proportions as the landing page. */
+.navbar__link.header-get-started { min-width: 0; height: auto; min-height: 0; padding: 11px 15px; justify-content: center; gap: 8px; line-height: normal; }
+.navbar__link.header-get-started::after { content: ''; display: block; position: static; inset: auto; flex: 0 0 15px; width: 15px; min-width: 15px; height: 15px; margin: 0; border: 0; background: #122317; mask: url('/img/icons/arrow-up-right.svg') center / contain no-repeat; transform: none; }

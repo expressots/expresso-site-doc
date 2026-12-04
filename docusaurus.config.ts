@@ -79,14 +79,6 @@ const config: Config = {
                 content: "expressots, framework, nodejs, typescript, javascript",
             },
         ],
-        announcementBar: {
-            id: "v4_ga",
-            content:
-                'ExpressoTS v4.0 is officially here! Interceptors, events, lazy loading, Studio, and more. <a href="/docs/prologue/release">See what\'s new</a>',
-            backgroundColor: "#80f5a8",
-            textColor: "#1f1f22",
-            isCloseable: true,
-        },
         colorMode: {
             defaultMode: "dark",
             disableSwitch: true,
@@ -100,17 +92,17 @@ const config: Config = {
             appId: "3UANWN5EUQ",
         },
         navbar: {
-            title: "ExpressoTS",
+            title: "EXPRESSO",
             hideOnScroll: false,
             logo: {
                 alt: "ExpressoTS",
-                src: "img/logo.png",
+                src: "img/expresso-mark.svg",
             },
             items: [
                 {
-                    to: "/docs/core/first-steps",
+                    to: "/docs/prologue/intro",
                     position: "left",
-                    label: "Getting Started",
+                    label: "Framework",
                     activeBaseRegex:
                         "^/docs/(?:[\\w.-]+/)?(?:core|prologue|why-expressots|features|guides)(?:/|$)",
                 },
@@ -133,8 +125,14 @@ const config: Config = {
                     activeBaseRegex: "^/docs/(?:[\\w.-]+/)?governance(?:/|$)",
                 },
                 {
-                    type: "search",
+                    href: "https://github.com/expressots/expressots",
                     position: "left",
+                    "aria-label": "GitHub repository",
+                    className: "header-github-link",
+                },
+                {
+                    type: "search",
+                    position: "right",
                 },
                 {
                     type: "docsVersionDropdown",
@@ -143,16 +141,10 @@ const config: Config = {
                     dropdownActiveClassDisabled: true,
                 },
                 {
-                    href: "https://github.com/expressots/expressots",
+                    to: "/docs/core/first-steps",
                     position: "right",
-                    "aria-label": "GitHub repository",
-                    className: "header-github-link",
-                },
-                {
-                    href: "https://www.linkedin.com/company/expresso-ts/?viewAsMember=true",
-                    position: "right",
-                    "aria-label": "LinkedIn profile",
-                    className: "header-linkedin-link",
+                    label: "Get started",
+                    className: "header-get-started",
                 },
             ],
         },
