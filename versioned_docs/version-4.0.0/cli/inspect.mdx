@@ -15,7 +15,7 @@ expressots inspect
 ```
 
 ```text
-1 controller, 3 routes, 1 service, 0 providers, 0 middleware, 0 modules. Read from ./src; nothing was run.
+1 controller, 3 routes, 1 service, 0 providers, 1 middleware, 1 module. Read from ./src; nothing was run.
 Global prefix: /api
 
 Routes
@@ -26,6 +26,12 @@ Routes
 Dependencies (who asks the container for what)
   UserController -> UserRepository
   UserRepository -> AppDatabaseProvider
+
+Middleware
+  preset api  (global, src/app.ts:17)
+
+Modules
+  (inline, src/app.ts:9): UserController, UserRepository, AppDatabaseProvider
 ```
 
 ## Options
@@ -54,8 +60,8 @@ expressots inspect --json
         "routes": 3,
         "services": 1,
         "providers": 0,
-        "middleware": 0,
-        "modules": 0,
+        "middleware": 1,
+        "modules": 1,
         "dependencies": 2
     },
     "routes": [
@@ -76,8 +82,20 @@ expressots inspect --json
         { "name": "UserRepository", "file": "src/users/user.repository.ts", "dependencies": ["AppDatabaseProvider"] }
     ],
     "providers": [],
-    "middleware": [],
-    "modules": [],
+    "middleware": [
+        {
+            "name": "preset api",
+            "file": "src/app.ts",
+            "dependencies": [],
+            "scope": "global",
+            "appliesTo": [],
+            "call": "Middleware.applyPreset(\"api\")",
+            "line": 17
+        }
+    ],
+    "modules": [
+        { "name": "(inline)", "file": "src/app.ts", "line": 9, "inline": true, "members": ["UserController", "UserRepository", "AppDatabaseProvider"] }
+    ],
     "dependencies": [
         { "from": "UserController", "to": "UserRepository", "fromKind": "controller" }
     ]
@@ -90,13 +108,93 @@ The example shows one route of the three and one dependency of the two.
 | --------------- | ------------------------------------------------------------------------------------------ |
 | `schemaVersion` | Changes when a member is renamed or removed. Members can be added without changing it.     |
 | `source`        | `static`: the facts were read from source.                                                 |
-| `routes`        | Method, path with the global prefix, controller, handler, file and line; `body` and `middleware` when declared. |
+| `routes`        | Method, path with the global prefix, handler, file and line; `body` and `middleware` when declared. A route declared on a controller has `controller`; one registered by a call has `app`. See [Micro applications](#micro-applications). |
 | `controllers`, `services`, `providers` | Name, file and the names of what each asks the container for.       |
-| `middleware`    | The same, with where each runs (`scope`) and the controllers it is attached to.            |
-| `modules`       | Each module with the classes it lists.                                                     |
+| `middleware`    | The project's middleware classes and what the application sets up by calling its middleware service. Each has where it runs (`scope`). See [Middleware](#middleware). |
+| `modules`       | Each module with the classes it lists, and `line`, where it is created. See [Modules](#modules). |
 | `dependencies`  | One entry for each class that asks for another: `from`, `to` and what kind of class `from` is. |
+| `notRead`       | Only when the project holds something the report does not show, in sentences. See [What is not read](#what-is-not-read). |
 
 File paths are relative to the project, with forward slashes, and every list is sorted, so two runs over the same source print the same text on any machine.
+
+## Middleware
+
+Two kinds are listed.
+
+- **A middleware class of the project**, with the controllers it is attached to in `appliesTo`. Its `scope` is `controller` or `route`, `global` when it is given to `this.Middleware.add()`, and `unknown` when the source attaches it to nothing.
+- **What the application sets up by calling its middleware service**, such as `this.Middleware.applyPreset("api")` or `this.Middleware.setErrorHandler()`. Each has the `call` as it is written and its `line`.
+
+| Call | Listed as |
+| --- | --- |
+| `applyPreset("api")` | `preset api` |
+| `parse()`, `logger()`, `security()`, `compress()`, `session()`, `static()` | the name of the method |
+| `setErrorHandler()` | `errorHandler` |
+| `addValidation()`, `addContentNegotiation()`, `addHealthCheck()`, `addConditional()` | `validation`, `contentNegotiation`, `healthCheck`, `conditional` |
+| `add(cors())` | `cors`, the name of what is added; `custom` for a function written in place |
+| `when(condition, limiter)` | `limiter`, the name of what is applied. When the second argument is a function that calls the middleware service, what that call sets up is listed, once |
+| `register("auth", handler)` | `auth`, with the scope `registered` |
+| `app.use(cors())` and `app.setErrorHandler()` on a [micro application](#micro-applications) | `cors`, `errorHandler`; the scope `path` for `app.use("/admin", requireAdmin)` |
+
+A preset is listed by its name and is not expanded: `inspect` shows what the source declares, not what the framework registers for it. A call that is commented out is not listed.
+
+## Modules
+
+A module is listed whether or not it has a name.
+
+- **A named module**, `export const UserModule = CreateModule([...])`, is listed under its name.
+- **A module with no name**, written where it is given to the container as in `this.configContainer([CreateModule([AppController])])`, is listed as `(inline)` with `"inline": true`. This is how a new application declares its module.
+
+In both, a named module in the list stands for the classes it lists.
+
+## Micro applications
+
+An application built with `micro()` has no controllers. It registers its routes and middleware by calling functions, and `inspect` reads those calls:
+
+```ts title="src/api.ts"
+import { micro, validateBody } from "@expressots/adapter-express";
+
+export const app = micro({ globalPrefix: "/api" });
+
+app.setErrorHandler({ problemJson: true });
+app.get("/health", health);
+app.post("/echo", auth, validateBody(EchoSchema), (req) => req.body);
+```
+
+```text
+0 controllers, 2 routes, 0 services, 0 providers, 1 middleware, 0 modules. Read from ./src; nothing was run.
+Global prefix: /api
+
+Routes
+  POST  /api/echo    app -> (inline)  (body EchoSchema; middleware auth)
+  GET   /api/health  app -> health
+
+Middleware
+  errorHandler  (global, src/api.ts:5)
+```
+
+A route registered by a call is shown as `app -> handler`: what it is registered on, and the function that handles it, `(inline)` when the function is written in the call. In the JSON report it has an `app` member and no `controller`:
+
+```json
+{ "method": "GET", "path": "/api/health", "app": "app", "handler": "health", "file": "src/api.ts", "line": 6 }
+```
+
+- **The prefix** is the one the application is built with, `micro({ globalPrefix })`.
+- **`validateBody(Schema)`** among a route's middleware is shown as the route's `body`.
+- **The application is followed across files**: where it is imported by its name, where it is handed to a function as a `MicroApp`, and through chained calls.
+- **`createMicroAPI()`** is read too: `server.Route.get("/users", listUsers, auth)` and `Route.define()`, under the prefix `setGlobalRoutePrefix()` sets.
+
+## What is not read
+
+The report says what it leaves out, under "Not in this report" and in the `notRead` member of the JSON report:
+
+- **A route whose path is not written as a string**, such as `app.get(ROUTES.users, list)`. It is named with its file, line and call.
+- **A micro application on which no route was found.** This happens when the application is reached under a name with no type, for example the result of a function of your own that calls `micro()`.
+
+Use [`check`](./check.mdx) to find out whether such an application starts.
+
+:::note
+Modules with no name, the middleware set up by calls, the routes of micro applications and `notRead` are reported since 4.4.1. In 4.4.0 only named modules, middleware classes and controllers' routes were read, so a new application showed "0 middleware, 0 modules" and a micro application showed no routes.
+:::
 
 ## Requirements
 

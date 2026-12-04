@@ -11,6 +11,17 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
+## 4.4.1 (2026-12-04)
+
+A fix to [`expressots inspect`](../cli/inspect.mdx). In 4.4.0 it reported "0 middleware, 0 modules" for an application made by `expressots new`, and no routes for a micro application.
+
+- **Modules written where they are used**, as in `configContainer([CreateModule([AppController])])`, are listed, as `(inline)`.
+- **Middleware set up by calls**, such as `this.Middleware.applyPreset("api")`, is listed with the call and its line.
+- **Micro applications are read.** Routes registered with `app.get()` and its like, and with `Route.get()` on an application built with `createMicroAPI()`, are listed with their handler, middleware and body schema. In the JSON report such a route has an `app` member and no `controller`.
+- **What cannot be read is named**, under "Not in this report".
+
+Only the scan behind `inspect` changed. `@expressots/core` and `@expressots/adapter-express` hold the same code as in 4.4.0, so nothing changes for a running application.
+
 ## 4.4.0 (2026-12-03)
 
 4.4.0 makes the framework easier to work with, for a person reading an error and for a coding agent alike. Errors say what to change and carry a stable code, an application can be checked and inspected without starting a server, and error responses have one JSON shape. No API is removed or renamed. One change can stop an application from starting, so read [Upgrading from 4.3 to 4.4](./upgrade_guide.mdx#upgrading-from-43-to-44) first. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.4.0).
