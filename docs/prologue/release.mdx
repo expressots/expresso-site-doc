@@ -26,7 +26,7 @@ Before you upgrade:
 
 New:
 
-- **[`@expressots/micro`](../guides/micro-runtime.mdx)**, the fetch-native runtime: handlers take the Fetch `Request` and a context and return the response, and one application runs on Node, Cloudflare Workers, Vercel Edge, Deno and Bun. A Worker built with it needs no `nodejs_compat` and is about 6 KiB gzipped, where `micro()` on Express is about 200 KiB. Bodies stream both ways, and errors are problem documents with the framework's codes.
+- **[`@expressots/micro`](../guides/micro-runtime.mdx)**, the fetch-native runtime: handlers take the Fetch `Request` and a context and return the response, and one application runs on Node and Cloudflare Workers, where it is tested, and on any runtime with the Fetch API. A Worker built with it needs no `nodejs_compat` and is about 6 KiB gzipped, where `micro()` on Express is about 200 KiB. Bodies stream both ways, and errors are problem documents with the framework's codes.
 - **`@expressots/micro/cloudflare`**: typed tokens for KV, D1, R2 and Queue bindings.
 - **`@expressots/micro/node`**: `serve(app)` and `toNodeHandler(app)`.
 - **[`expressots new --target cloudflare`](../cli/new.mdx#deployment-targets)** builds the Worker on `@expressots/micro`. Projects created before are unchanged.
