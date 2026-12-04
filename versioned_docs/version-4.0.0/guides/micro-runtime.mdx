@@ -6,7 +6,7 @@ description: "@expressots/micro, the fetch-native runtime: one application for N
 
 # The micro runtime
 
-`@expressots/micro` is a router built on the Fetch API. A handler takes a `Request` and returns a `Response` or a value, so the same application runs on Node, Cloudflare Workers, Vercel Edge, Deno and Bun. The package imports nothing from Node outside its Node adapter: a Worker built with it needs no `nodejs_compat` flag and is about 6 KiB gzipped.
+`@expressots/micro` is a router built on the Fetch API. A handler takes a `Request` and returns a `Response` or a value, so the same application runs on Node and on Cloudflare Workers, where its test suite runs, and is written for any runtime with the Fetch API, such as Vercel Edge, Deno and Bun. The package imports nothing from Node outside its Node adapter: a Worker built with it needs no `nodejs_compat` flag and is about 6 KiB gzipped.
 
 It is new in 4.5, and it is what `expressots new --target cloudflare` builds on. `micro()` from `@expressots/adapter-express`, described in the [Micro API](./micro-api.mdx) guide, is unchanged and stays the way to run a micro application on Node with Express middleware and Studio.
 
@@ -142,7 +142,7 @@ await serve(app, { port: 3000 });
 | | `@expressots/micro` | `micro()` from `@expressots/adapter-express` |
 | --- | --- | --- |
 | Handler | `(request, ctx)`, returns the response | `(req, res, next)`, Express's objects |
-| Runs on | Node, Workers, Vercel Edge, Deno, Bun | Node; Workers and Lambda through an adapter |
+| Runs on | Node and Workers (tested); any runtime with the Fetch API | Node; Workers and Lambda through an adapter |
 | Worker | ~6 KiB gzip, no `nodejs_compat` | ~200 KiB gzip, `nodejs_compat` |
 | Streaming | yes | not on serverless adapters |
 | Express middleware | no | yes |
