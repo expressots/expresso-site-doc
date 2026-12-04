@@ -102,7 +102,7 @@ By default `expressots new` scaffolds a project that runs on Node.js. `--target`
 
 | Target | Template | What changes |
 | --- | --- | --- |
-| `cloudflare` | `micro` only | Adds `wrangler.toml` with `nodejs_compat` and a pinned `compatibility_date`; swaps the npm scripts to Wrangler (`dev`, `build`, `deploy`, `types`); rewrites `src/api.ts` to export a Worker `fetch` handler; swaps Jest for Vitest with `@cloudflare/vitest-pool-workers` so the suite runs inside workerd; removes the Node-only files (`.env.example`, `examples/`, `expressots.config.ts`, `tsconfig.build.json`) and the `@expressots/cli` dependency. |
+| `cloudflare` | `micro` only | Builds the Worker on [`@expressots/micro`](../guides/micro-runtime.mdx): `src/api.ts` exports `{ fetch: app.handler }`, and `@expressots/micro` is the only dependency, so the Worker needs no `nodejs_compat` flag and is about 6 KiB gzipped. Adds `wrangler.toml` with a pinned `compatibility_date`, and `.dev.vars` with `NODE_ENV=development` for local runs; swaps the npm scripts to Wrangler (`dev`, `build`, `deploy`, `types`); swaps Jest for Vitest with `@cloudflare/vitest-pool-workers` so the suite runs inside workerd; removes the Node-only files (`.env.example`, `examples/`, `expressots.config.ts`, `tsconfig.build.json`), Node's types and the `@expressots/cli` dependency. Before 4.5 it built the Worker on `micro()` from `@expressots/adapter-express`, with `nodejs_compat`. |
 
 ```bash
 expressots new edge-api --template micro --package-manager pnpm --target cloudflare

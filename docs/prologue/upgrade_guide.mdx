@@ -316,6 +316,48 @@ pnpm test
 </TabItem>
 </Tabs>
 
+## Upgrading from 4.4 to 4.5
+
+4.5 removes and renames nothing, and `micro()`, `cloudflareAdapter`, `awsLambdaAdapter` and `vercelAdapter` work as before. One change alters what a deployed application sends, on two runtimes.
+
+### On Workers and Lambda, an unset `NODE_ENV` means production
+
+Cloudflare Workers and AWS Lambda do not set `NODE_ENV`, and an unset `NODE_ENV` counted as development. A deployed application on either runtime therefore answered errors as in development:
+
+| | 4.4, `NODE_ENV` unset | 4.5, `NODE_ENV` unset |
+| --- | --- | --- |
+| Unexpected error, no error handler | Problem document with the error's message and stack trace | As in production: no message, no stack |
+| Unexpected error, `setErrorHandler({ problemJson: true })` | `detail` is the error's message | `detail` is "An unexpected error occurred." |
+| Route that does not exist | `suggestions` lists close routes | No `suggestions` |
+
+The error still reaches your log. A `NODE_ENV` that is set is followed on every runtime, and on Node, Bun and Deno an unset `NODE_ENV` is still development. To keep the details in local runs, set `NODE_ENV=development`: in `.dev.vars` under `wrangler dev` (it is never deployed; `expressots new` writes it for new Worker projects), or in the local environment under `sam local` and similar tools.
+
+Separately, `awsLambdaAdapter`'s own answer to an error nothing else answered was `{ "error": "<the message>" }`. It is now `{ "error": "Internal Server Error" }`.
+
+### Moving a Worker to `@expressots/micro`
+
+Optional: a Worker on `micro()` from `@expressots/adapter-express` keeps working. Moving it to [`@expressots/micro`](../guides/micro-runtime.mdx) takes it from about 200 KiB to about 6 KiB gzipped and drops `nodejs_compat`. Handlers change shape, since there is no Express:
+
+| `micro()` from `@expressots/adapter-express` | `@expressots/micro` |
+| --- | --- |
+| `import { micro, cloudflareAdapter } from "@expressots/adapter-express"` | `import { micro } from "@expressots/micro"` |
+| `export default cloudflareAdapter(app.getApp())` | `export default { fetch: app.handler }` |
+| `(req, res) => ...` | `(request, ctx) => ...`, returning the response |
+| `req.params`, `req.query` | `ctx.params`, `ctx.query` (no bracket syntax) |
+| `req.body` | `await ctx.body()` |
+| `res.status(201).json(user)` | `Response.json(user, { status: 201 })` |
+| `req.cloudflare.env`, `req.services.get(token)` | `ctx.env`, `servicesOf(ctx.env).get(token)`, with tokens from `@expressots/micro/cloudflare` |
+| `app.setErrorHandler({ problemJson: true })` | the default |
+| `validateBody(schema)` | validate in the handler or a middleware, for example with `schema.parse(await ctx.body())` |
+| `compatibility_flags = ["nodejs_compat"]` and the `iconv-lite` alias | neither |
+
+Express middleware does not run on `@expressots/micro`; write it as `(request, ctx, next) => ...`.
+
+### New in 4.5
+
+- [`@expressots/micro`](../guides/micro-runtime.mdx): the fetch-native runtime, with `@expressots/micro/cloudflare` and `@expressots/micro/node`.
+- [`expressots new --target cloudflare`](../cli/new.mdx#deployment-targets) builds new Workers on it.
+
 ## Upgrading from 4.3 to 4.4
 
 4.4 removes and renames nothing, and an application that lists its controllers in modules runs on it without edits. One change can stop an application from starting, and it comes first. The rest change what an application does in the places listed.
