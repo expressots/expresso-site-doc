@@ -98,7 +98,7 @@ Every error is answered with a problem document (RFC 9457, `application/problem+
 
 `app.setErrorHandler((error, request, ctx) => ...)` answers errors your way; when it returns nothing, the problem document is sent.
 
-The environment is `NODE_ENV`. When it is not set, it is development on Node, Bun and Deno, as in the rest of ExpressoTS, and production on Cloudflare Workers, which have no `NODE_ENV`. `micro({ environment })` sets it explicitly.
+The environment is `NODE_ENV`. When it is not set, it is development on Node, Bun and Deno, as in the rest of ExpressoTS, and production on Cloudflare Workers and AWS Lambda, which do not set `NODE_ENV` (on Lambda since 4.5.1). `micro({ environment })` sets it explicitly.
 
 ## Running it
 
