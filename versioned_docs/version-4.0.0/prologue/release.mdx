@@ -11,6 +11,13 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
+## 4.5.2 (2026-12-13)
+
+Two fixes to 4.5.1. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.5.2).
+
+- **`console.error(error)` in an application class prints the error again, not `{}`.** An `AppExpress` application replaces the console methods while it starts, so its banner shows first. The methods it left in place afterwards printed an `Error` without its message or stack, and filled in no placeholders such as `%s`. They now print as Node's own `console` does. This showed most in production with Express 5.3.0, which a new install of 4.5.1 picks up: an error no handler answered was logged as `{}`. Applications built with `micro()` were not affected.
+- **A validation error names a key the schema does not allow.** With a zod `strictObject`, a body carrying an unknown key was answered with `"field": ""`. Each unknown key is now its own error, with `"field"` set to its path, such as `role` or `profile.admin`, and the code `unrecognized_keys`.
+
 ## 4.5.1 (2026-12-05)
 
 Two fixes to 4.5.0. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.5.1).
