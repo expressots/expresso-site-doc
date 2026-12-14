@@ -20,6 +20,7 @@ Until 5.0, the preview can change between minor releases. Pin the exact version 
 - **A handler receives one object** (`body`, `params`, `query`, `request`, `principal`, `env`), each part checked against the route's schema and typed by it.
 - **Guards in a route's options type the caller.** Reading the principal on a route without a guard does not compile.
 - **It runs on Node and on Cloudflare Workers**, on the fetch-native runtime `@expressots/micro`.
+- **Studio reads it as data.** Served with `serve()` in development, an application shows in ExpressoTS Studio with its routes, guards and interceptors, recorded requests, and a map drawn from `describe()`.
 
 ## A first application
 
