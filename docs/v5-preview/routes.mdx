@@ -7,33 +7,38 @@ description: Controllers, route options and schemas, the handler's one object, w
 # Routes
 
 ```ts
-const UserParams = z.object({ id: z.coerce.number().int().positive() });
-const CreateUser = z.strictObject({ name: z.string().min(1), email: z.email() });
+// users/user.dto.ts
+export const UserParamsSchema = z.object({ id: z.coerce.number().int().positive() });
+export type UserParamsDTO = z.infer<typeof UserParamsSchema>;
+export const CreateUserRequestSchema = z.strictObject({ name: z.string().min(1), email: z.email() });
+export type CreateUserRequestDTO = z.infer<typeof CreateUserRequestSchema>;
 
-@Controller("/users")
+// users/user.controller.ts
+@controller("/users")
 export class UserController {
-  private readonly users = inject(UserService);
+  private readonly findUser = inject(FindUserUseCase);
+  private readonly createUser = inject(CreateUserUseCase);
 
-  @Get("/:id", { params: UserParams })
-  get({ params }: { params: { id: number } }): User {
-    const user = this.users.find(params.id);
-    if (!user) throw new HttpError(404, `No user has id ${params.id}`);
-    return user;
+  @GET("/:id", { params: UserParamsSchema })
+  get({ params }: { params: UserParamsDTO }): User {
+    return this.findUser.execute(params.id);
   }
 
-  @Post("/", { body: CreateUser, status: 201 })
-  create({ body }: { body: { name: string; email: string } }): User {
-    return this.users.create(body);
+  @POST("/", { body: CreateUserRequestSchema, status: StatusCode.Created })
+  create({ body }: { body: CreateUserRequestDTO }): Promise<User> {
+    return this.createUser.execute(body);
   }
 }
 ```
+
+A controller has the MVC pattern above, several routes calling use cases, or v4's SOLID pattern, one route and one use case per controller. Both work.
 
 ## Route options
 
 | Option | What it does |
 | ------ | ------------ |
-| `body`, `params`, `query` | A schema from any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The part is checked before the handler runs, and typed by the schema |
-| `status` | The status of a value the handler returns. Defaults to 200 |
+| `body`, `params`, `query`, `headers` | A schema from any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The part is checked before the handler runs, and typed by the schema. Header names are lower case |
+| `status` | The status of a value the handler returns, such as `StatusCode.Created`. Defaults to 200 |
 | `guards` | Who may call the route. See [Guards](./guards.mdx) |
 | `interceptors` | Code around the handler. See [Interceptors](./interceptors-events.mdx) |
 | `public` | The application's guards do not apply to this route |
@@ -41,18 +46,24 @@ export class UserController {
 
 ## The handler's object
 
-| Member | What it is |
-| ------ | ---------- |
-| `body` | Checked by the `body` schema, or the parsed body (`unknown`) without one |
-| `params`, `query` | Checked by their schemas, or strings without one |
-| `principal` | The caller, typed by the route's guards |
-| `request` | The Fetch `Request` |
-| `env` | The runtime's bindings: a Worker's `env` |
+Standard decorators have no parameter decorators, so v4's `@body()`, `@param()` and the rest become members of one object, with the same names:
+
+| Member | What it is | v4 |
+| ------ | ---------- | -- |
+| `body` | Checked by the `body` schema, or the parsed body (`unknown`) without one | `@body()`, `@validatedBody(schema)` |
+| `params`, `query` | Checked by their schemas, or strings without one | `@param()`, `@query()`, `@validatedParam()`, `@validatedQuery()` |
+| `headers` | Checked by the `headers` schema, or every header by its lower-case name | `@headers()`, `@validatedHeaders()` |
+| `cookies` | The cookies by name; the first of a name wins | `@cookies()` |
+| `principal` | The caller, typed by the route's guards | `@principal()` |
+| `request` | The Fetch `Request` | `@request()` |
+| `env` | The runtime's bindings: a Worker's `env` | |
+
+Headers and cookies are read only when a handler asks for them. There is no `@response()` or `@next()`: a handler returns its response, and code around it is an interceptor.
 
 A handler whose type does not fit its route's options does not compile. TypeScript reports `TS1241` and then the two types:
 
 ```ts
-@Get("/:id", { params: UserParams })
+@GET("/:id", { params: UserParamsSchema })
 get({ params }: { params: { id: string } }) {} // TS1241: the schema makes id a number
 ```
 
@@ -65,7 +76,7 @@ get({ params }: { params: { id: string } }) {} // TS1241: the schema makes id a 
 | `undefined` | 204 No Content |
 | A string | As text |
 
-Throw `HttpError(status, message)` to answer with an error. Every error is a problem document with a code.
+Throw `new AppError(message, StatusCode.NotFound)` to answer with an error, as in v4; its message is sent to the caller. Anything else thrown is a 500 with no detail in production. Every error is a problem document with a code.
 
 ## The validation error
 
@@ -93,11 +104,11 @@ It is the shape a v4 application answers, plus `in`: which part of the request w
 The same controller as data runs with no compiler, under Node's type stripping:
 
 ```ts
-export const UserController = controller("/users", {
+export const UserController = defineController("/users", {
   name: "UserController",
-  deps: { users: UserService },
+  deps: { findUser: FindUserUseCase },
   routes: (route) => ({
-    get: route.get("/:id", { params: UserParams }, ({ params }, { users }) => users.find(params.id)),
+    get: route.GET("/:id", { params: UserParamsSchema }, ({ params }, { findUser }) => findUser.execute(params.id)),
   }),
 });
 ```

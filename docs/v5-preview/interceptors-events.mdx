@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Interceptors and events
-description: Interceptors around a handler, and events with @OnEvent and EventEmitter in the v5 preview.
+description: Interceptors around a handler, and events with @onEvent handlers and EventEmitter in the v5 preview.
 ---
 
 # Interceptors and events
@@ -11,11 +11,11 @@ description: Interceptors around a handler, and events with @OnEvent and EventEm
 An interceptor runs around a route's handler: before it, after it, and around what it throws. It sees the route, the checked input and the principal.
 
 ```ts
-@Injectable()
-export class Timing implements Interceptor {
-  private readonly metrics = inject(Metrics);
+@provideSingleton()
+export class TimingInterceptor implements Interceptor {
+  private readonly metrics = inject(MetricsProvider);
 
-  async intercept(context: InterceptContext, next: () => Promise<unknown>): Promise<unknown> {
+  async intercept(context: InterceptorContext, next: () => Promise<unknown>): Promise<unknown> {
     const started = performance.now();
     try {
       return await next();
@@ -30,37 +30,44 @@ List it in the `interceptors` option of `createApp`, a controller or a route. Th
 
 | v4 | v5 preview |
 | -- | ---------- |
-| `@UseInterceptors(Timing)` | `{ interceptors: [Timing] }` in the options |
+| `@UseInterceptors(TimingInterceptor)` | `{ interceptors: [TimingInterceptor] }` in the options |
+| `IInterceptor`, `ExecutionContext` | `Interceptor`, `InterceptorContext` |
 | `context.getRequest()` | `context.request`, the Fetch `Request` |
 | `next.handle()` | `next()` |
 
 ## Events
 
+As in v4, an event is a class, and its handler is a class marked `@onEvent` with a `handle()` method:
+
 ```ts
+// users/user-created.event.ts
 export class UserCreated {
   constructor(readonly id: number, readonly email: string) {}
 }
 
-@Injectable()
-export class Welcome {
-  private readonly mailer = inject(Mailer);
+// mail/welcome-email.handler.ts
+@onEvent(UserCreated, { priority: 1 })
+export class WelcomeEmailHandler implements EventHandler<UserCreated> {
+  private readonly mail = inject(MailProvider);
 
-  @OnEvent(UserCreated, { priority: 1 })
-  async send(event: UserCreated): Promise<void> {
-    await this.mailer.welcome(event.email);
+  async handle(event: UserCreated): Promise<void> {
+    await this.mail.welcome(event.email);
   }
 }
 
-// in a service
+// mail/mail.module.ts: a handler is listed, so the application knows it
+export const MailModule = createModule([WelcomeEmailHandler]);
+
+// in a use case
 private readonly events = inject(EventEmitter);
 await this.events.emit(new UserCreated(user.id, user.email));
 ```
 
 - `EventEmitter` is provided by `createApp()`; no module lists it.
-- `emit()` runs the listeners in `priority` order and resolves when all have run. A listener that fails is reported, and the others still run.
-- `emit(event, { defer: true })` answers the request first and runs the listeners after it: through `waitUntil` on Workers, in the background on Node. Use it for work the caller need not wait for, such as an email.
-- A listener's provider lives once per application. One that is request-scoped stops the start with [EXP1008](../errors/codes/exp1008.mdx).
-- Without decorators: `module({ listeners: [on(UserCreated, { deps: { mailer: Mailer } }, (event, { mailer }) => mailer.welcome(event.email))] })`.
+- `emit()` runs the handlers in `priority` order and resolves when all have run. A handler that fails is reported, and the others still run.
+- `emit(event, { defer: true })` answers the request first and runs the handlers after it: through `waitUntil` on Workers, in the background on Node. Use it for work the caller need not wait for, such as an email.
+- A handler lives once per application; `@onEvent` alone makes it so. Adding `@provide()`, which is per request, stops the start with [EXP1008](../errors/codes/exp1008.mdx).
+- Without decorators: `createModule([on(UserCreated, { deps: { mail: MailProvider } }, (event, { mail }) => mail.welcome(event.email))])`.
 
 :::caution Not a queue
 The emitter is in memory. An event a process has not finished handling is lost if the process stops. Work that must not be lost belongs on a queue, such as Cloudflare Queues, SQS or BullMQ.

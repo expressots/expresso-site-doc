@@ -30,13 +30,13 @@ No matching bindings found for serviceIdentifier: Mailer
 `createApp()` in `@expressots/core/next` raises the same code when nothing provides a dependency, before anything starts:
 
 ```text
-UserController needs UserService, but no module provides it.
+UserController needs CreateUserUseCase, but nothing provides it.
   Requested by: UserController
-  Dependency chain: UserController --> UserService
-  Fix: Add UserService to a module's providers.
+  Dependency chain: UserController --> CreateUserUseCase
+  Fix: Mark CreateUserUseCase with @provide(), @provideSingleton() or @provideTransient().
   Code: EXP1001
 ```
 
-Add the class to the `providers` of any module in the application's tree. See [The application](../../v5-preview/application.mdx).
+As in v4, a class is provided by marking it: `@provideSingleton()` for one per application, `@provide()` for one per request. No module has to list it. A value under a token is listed in a module: `createModule([{ provide: API_KEY, useValue }])`. See [The application](../../v5-preview/application.mdx).
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

@@ -11,8 +11,8 @@ An authenticator says who is calling; guards decide whether that caller may go o
 ## Who is calling
 
 ```ts
-@Injectable()
-export class JwtAuth implements Authenticator<Account> {
+@provideSingleton()
+export class JwtAuthenticator implements Authenticator<Account> {
   private readonly tokens = inject(TokenService);
 
   async authenticate(request: Request): Promise<Identity<Account> | undefined> {
@@ -21,46 +21,51 @@ export class JwtAuth implements Authenticator<Account> {
   }
 }
 
-export const app = createApp(AppModule, { authenticate: JwtAuth });
+export const app = createApp([UserModule], { authenticate: JwtAuthenticator });
 ```
 
 - It runs at most once per request, and only on a route with guards. A public route never pays for it.
-- Return `undefined` for an anonymous or invalid request. Throw an `HttpError` to answer with it, such as `401 "The token has expired"`. Any other error is a 500, so an outage is never mistaken for a logged-out user.
+- Return `undefined` for an anonymous or invalid request. Throw an `AppError` to answer with it, such as `new AppError("The token has expired", StatusCode.Unauthorized)`. Any other error is a 500, so an outage is never mistaken for a logged-out user.
 - A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx).
+- It lives once per application: `@provide()`, which is per request, stops the start with [EXP1003](../errors/codes/exp1003.mdx).
+
+:::note Coming from v4
+v4's `AuthProvider.getUser()` returns an anonymous principal for a caller who is not signed in. v5 would take any returned value for a caller, so the v5 interface has another name, `Authenticator`, and an anonymous caller is `undefined`.
+:::
 
 ## Guards
 
 ```ts
-@Get("/me", { guards: [RequireAuth<Account>()] })
+@GET("/me", { guards: [requireAuth<Account>()] })
 me({ principal }: { principal: Principal<Account> }): Account {
   return principal.details;
 }
 
-@Delete("/:id", { params: UserParams, guards: [RequireRoles("admin")] })
-remove({ params }: { params: { id: number } }): void {}
+@DELETE("/:id", { params: UserParamsSchema, guards: [requireRoles("admin")] })
+remove({ params }: { params: UserParamsDTO }): void {}
 ```
 
 | Guard | Lets through |
 | ----- | ------------ |
-| `RequireAuth<T>()` | Any authenticated caller |
-| `RequireRoles(...roles)` | A caller holding one of the roles |
-| `allOf(...guards)` | A request every guard lets through |
-| `anyOf(...guards)` | A request some guard lets through |
+| `requireAuth<T>()` | Any authenticated caller |
+| `requireRoles(...roles)` | A caller holding one of the roles, as v4's `RequireRoles` |
+| `combineGuards(...guards)` | A request every guard lets through, as in v4 |
+| `anyGuards(...guards)` | A request some guard lets through |
 
 ## The principal is typed by the guard
 
-On a route with guards in its options, the handler's `principal` is `Principal<T>` and always present. With several guards, each one's type is kept: an untyped guard beside `RequireAuth<Account>()` leaves `Principal<Account>`. Without them, it is `Principal | undefined`. A handler that asks for `Principal<Account>` on a route with no guard does not compile, so a forgotten guard is caught by the compiler, not in production.
+On a route with guards in its options, the handler's `principal` is `Principal<T>` and always present. With several guards, each one's type is kept: an untyped guard beside `requireAuth<Account>()` leaves `Principal<Account>`. Without them, it is `Principal | undefined`. A handler that asks for `Principal<Account>` on a route with no guard does not compile, so a forgotten guard is caught by the compiler, not in production.
 
 The principal is plain data:
 
 ```ts
 principal.details;          // what the authenticator returned
 principal.roles;            // string[]
-principal.hasRole("admin"); // boolean, not a promise
+principal.isInRole("admin"); // boolean, not a promise
 ```
 
 :::note Coming from v4
-v4's `isAuthenticated()` returns a promise, so `if (principal.isAuthenticated())` without `await` is always true. The v5 principal has nothing to await: a guarded route's caller is authenticated.
+v4's `isAuthenticated()` returns a promise, so `if (principal.isAuthenticated())` without `await` is always true. The v5 principal has nothing to await: a guarded route's caller is authenticated, and `isInRole()` answers at once.
 :::
 
 ## Roles that must be spelled right
@@ -68,15 +73,15 @@ v4's `isAuthenticated()` returns a promise, so `if (principal.isAuthenticated())
 ```ts
 export const Roles = defineRoles(["admin", "editor"] as const);
 
-@Delete("/:id", { guards: [Roles.require("admin")] }) // Roles.require("admni") does not compile
+@DELETE("/:id", { guards: [Roles.require("admin")] }) // Roles.require("admni") does not compile
 ```
 
 ## Deny by default
 
 ```ts
-export const app = createApp(AppModule, { authenticate: JwtAuth, guards: [RequireAuth()] });
+export const app = createApp([AppModule], { authenticate: JwtAuthenticator, guards: [requireAuth()] });
 
-@Get("/health", { public: true })
+@GET("/health", { public: true })
 health() { return { ok: true }; }
 ```
 
@@ -85,10 +90,10 @@ Guards in `createApp` apply to every route except one marked `public: true`. `de
 ## Where guards go, and their order
 
 1. `createApp(..., { guards })`, unless the route is public.
-2. `@Controller("/admin", { guards })`. Its handlers see `Principal | undefined` unless their own route names a guard.
+2. `@controller("/admin", { guards })`. Its handlers see `Principal | undefined` unless their own route names a guard.
 3. The route's own.
 
-The first refusal answers. A guard that comes twice runs once: a route that repeats the application's `RequireAuth()` to type its principal does not check the caller twice.
+The first refusal answers. A guard that comes twice runs once: a route that repeats the application's `requireAuth()` to type its principal does not check the caller twice.
 
 ## Refusals
 
@@ -102,8 +107,8 @@ A 401 carries `WWW-Authenticate` (the authenticator's `scheme`, `Bearer` by defa
 ## Writing a guard
 
 ```ts
-@Injectable()
-export class OfficeHours implements Guard {
+@provideSingleton()
+export class OfficeHoursGuard implements Guard {
   readonly name = "OfficeHours";
   private readonly clock = inject(Clock);
 
@@ -112,20 +117,25 @@ export class OfficeHours implements Guard {
   }
 }
 
-@Post("/", { guards: [OfficeHours] })
+@POST("/", { guards: [OfficeHoursGuard] })
 ```
 
-A guard class is created by the container: list it in a route's options and it can `inject()`. `check` returns `false` to refuse (401 with no caller, 403 with one), or throws an `HttpError` to answer with its own status.
+A guard class is created by the container: list it in a route's options and it can `inject()`. `check` returns `false` to refuse (401 with no caller, 403 with one), or throws an `AppError` to answer with its own status. It returns a boolean, so an allowed request needs no promise; v4's `canActivate` is NestJS's name and is not used.
 
 ## Ownership
 
-Whether a caller owns a resource is checked in the service, after the route's schemas have checked the identifier:
+Whether a caller owns a resource is checked in the use case, after the route's schemas have checked the identifier:
 
 ```ts
-@Delete("/:id", { params: OrderParams, guards: [RequireAuth<Account>()] })
-async remove({ params, principal }: { params: { id: number }; principal: Principal<Account> }): Promise<void> {
-  const order = await this.orders.find(params.id);
-  if (order?.ownerId !== principal.details.id) throw new HttpError(404, "No such order");
+@DELETE("/:id", { params: OrderParamsSchema, guards: [requireAuth<Account>()] })
+remove({ params, principal }: { params: OrderParamsDTO; principal: Principal<Account> }): Promise<void> {
+  return this.deleteOrder.execute(params.id, principal.details.id);
+}
+
+// delete-order.usecase.ts
+async execute(id: number, ownerId: number): Promise<void> {
+  const order = await this.orders.find(id);
+  if (order?.ownerId !== ownerId) throw new AppError("No such order", StatusCode.NotFound);
   await this.orders.remove(order.id);
 }
 ```
