@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP4003: application did not start. What
 
 Answered with status 503, in every environment. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
 
-A provider's `onBootstrap()` failed, so the application answers no request until it is restarted. Seen on Workers and in tests, where the first request starts the application.
+A provider's `bootstrap()` failed, so the application answers no request until it is restarted. Seen on Workers and in tests, where the first request starts the application.
 
 ```json
 {
@@ -24,8 +24,8 @@ Outside production, `detail` adds the error's message: `The application did not 
 
 ## Fix
 
-- Read the logged error: it is what a provider's `onBootstrap()` threw.
+- Read the logged error: it is what a provider's `bootstrap()` threw.
 - Fix the cause (a database that is down, a missing secret), then restart the application. It does not retry on its own, so a broken start is not hidden behind a slow one.
-- With `serve()`, a failing `onBootstrap()` stops the start instead, and no port is opened.
+- With `serve()`, a failing `bootstrap()` stops the start instead, and no port is opened.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

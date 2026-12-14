@@ -12,13 +12,15 @@ A provider created once per application injects one created per request, which w
 ```text
 AuditLog is created once per application but injects RequestContext, which is created per request.
   Dependency chain: AuditLog --> RequestContext
-  Fix: Make AuditLog request-scoped ({ scope: "request" }), or pass the value as an argument.
+  Fix: Make AuditLog per request too (@provide(), or { scope: "request" } on a controller), make RequestContext @provideSingleton(), or pass the value as an argument.
   Code: EXP1003
 ```
 
 ## Fix
 
-- Make the provider request-scoped: `@Injectable({ scope: "request" })`, and the controller that injects it `@Controller(prefix, { scope: "request" })`.
+- If the injected class keeps no per-request state, mark it `@provideSingleton()`. This is the usual fix for a use case or a repository marked `@provide()`, which is per request, as in v4.
+- If it does keep per-request state, mark the class that injects it `@provide()` too. A controller needs nothing: it is made per request on its own when it injects something that is.
 - Or keep it once per application and pass the per-request value as an argument to the method that needs it.
+- An authenticator, guard or interceptor class is made once, at start: `@provide()` on one raises this code. Use `@provideSingleton()`, or no decorator.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

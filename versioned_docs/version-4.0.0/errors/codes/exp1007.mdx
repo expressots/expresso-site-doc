@@ -21,12 +21,12 @@ GET /api/users/me has guards, but createApp() was given no authenticate.
 Write an authenticator and name it in `createApp`:
 
 ```ts
-@Injectable()
-export class JwtAuth implements Authenticator<Account> {
+@provideSingleton()
+export class JwtAuthenticator implements Authenticator<Account> {
   authenticate(request: Request): Identity<Account> | undefined { /* ... */ }
 }
 
-export const app = createApp(AppModule, { authenticate: JwtAuth });
+export const app = createApp([UserModule], { authenticate: JwtAuthenticator });
 ```
 
 See [Guards and the principal](../../v5-preview/guards.mdx).

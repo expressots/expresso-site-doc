@@ -14,42 +14,52 @@ Until 5.0, the preview can change between minor releases. Pin the exact version 
 
 ## What changes
 
+- **v4's names, with v4's meanings.** Controllers, use cases, providers, DTOs, `createModule`, `@provide`, `@onEvent`, `AppError`: a v4 developer knows every file. A v4 habit either works the same or fails to compile.
 - **An application is data.** Its routes, modules, providers and who needs whom are plain values. Decorators only record them, and `app.describe()` lists them for tools, Studio and agents.
 - **Standard decorators**, the ones TypeScript compiles by default, with no `reflect-metadata`. Legacy `experimentalDecorators` work too, so a v4 project can move one controller at a time.
-- **One instance per application by default.** Wiring mistakes stop the start with a code and a fix, before a port opens.
-- **A handler receives one object** (`body`, `params`, `query`, `request`, `principal`, `env`), each part checked against the route's schema and typed by it.
+- **Wiring mistakes stop the start** with a code and a fix, before a port opens.
+- **A handler receives one object** (`body`, `params`, `query`, `headers`, `cookies`, `request`, `principal`, `env`), each part checked against the route's schema and typed by it. Standard decorators have no parameter decorators, so this object replaces `@body()`, `@param()` and the rest, with the same names.
 - **Guards in a route's options type the caller.** Reading the principal on a route without a guard does not compile.
 - **It runs on Node and on Cloudflare Workers**, on the fetch-native runtime `@expressots/micro`.
 - **Studio reads it as data.** Served with `serve()` in development, an application shows in ExpressoTS Studio with its routes, guards and interceptors, recorded requests, and a map drawn from `describe()`.
 
+## Requirements
+
+TypeScript 5.0 or later and Node.js 20.19 or later. Standard decorators need no compiler option: leave `experimentalDecorators` off. A v4 project that keeps it on can use the preview too, one controller at a time.
+
+## Try the template
+
+The `v5-preview` template is a complete application written this way: use cases and a repository, DTOs, modules per feature, deny-by-default guards, an authenticator, typed roles, an event handler run after the response, an interceptor, tests, and ExpressoTS Studio. From 4.6.0 it is in [expressots/templates](https://github.com/expressots/templates/tree/main/v5-preview); its README is a tour of the signatures.
+
+## Names
+
+What you call is camelCase, as v4's `@controller` and `@provide` are: `createModule`, `requireAuth()`, `@onEvent`. Types are PascalCase with no `I` prefix: `Guard`, `EventHandler`, `Bootstrap`. HTTP methods are spelled as HTTP spells them, `@GET` to `@DELETE`, because `delete` cannot name a function.
+
 ## A first application
 
 ```ts
-import { Controller, Get, Module, createApp, inject, Injectable } from "@expressots/core/next";
+import { GET, controller, createApp, createModule, inject, provideSingleton } from "@expressots/core/next";
 import { serve } from "@expressots/micro/node";
 import { z } from "zod";
 
-@Injectable()
-class Greeter {
-  greet(name: string): string {
+@provideSingleton()
+class GreetUseCase {
+  execute(name: string): string {
     return `Hello, ${name}`;
   }
 }
 
-@Controller("/hello")
+@controller("/hello")
 class HelloController {
-  private readonly greeter = inject(Greeter);
+  private readonly greet = inject(GreetUseCase);
 
-  @Get("/:name", { params: z.object({ name: z.string().min(1) }) })
+  @GET("/:name", { params: z.object({ name: z.string().min(1) }) })
   hello({ params }: { params: { name: string } }): { text: string } {
-    return { text: this.greeter.greet(params.name) };
+    return { text: this.greet.execute(params.name) };
   }
 }
 
-@Module({ controllers: [HelloController], providers: [Greeter] })
-class AppModule {}
-
-export const app = createApp(AppModule, { prefix: "/api" });
+export const app = createApp([createModule([HelloController])], { prefix: "/api" });
 await serve(app, { port: 3000 });
 ```
 
@@ -59,14 +69,17 @@ await serve(app, { port: 3000 });
 
 | v4 | v5 preview |
 | -- | ---------- |
-| `class App extends AppExpress`, `bootstrap(App)` | `createApp(AppModule, options)`, then `serve(app)` |
-| `@provide(Service)`, `@provideSingleton` | `@Injectable()`, listed in a module's `providers` |
-| Constructor injection by type | `inject(Service)` in a field or the constructor |
-| One instance per request by default | One instance per application by default |
-| `@body()`, `@param()`, `@query()`, `@validatedBody(schema)` | The route's options and the handler's one object |
-| `@UseGuards`, `@RequireRoles`, `@principal()` | `guards` in the route's options; `principal` in the handler's object, typed |
+| `class App extends AppExpress`, `bootstrap(App)` | `createApp([modules], options)`, then `serve(app)` |
+| `CreateModule([...])` | `createModule([...])`: controllers, event handlers and values |
+| `@provide(X)`, `@provideSingleton(X)`, `@provideTransient(X)` | The same, with no argument: `@provide()`. Still no module lists them |
+| `@controller("/users")`, `@Get`, `@Post` | `@controller("/users")`, `@GET`, `@POST` |
+| `constructor(@inject(X) private x: X)` | `private readonly x = inject(X)` |
+| `@body()`, `@param()`, `@query()`, `@headers()`, `@cookies()`, `@validatedBody(schema)` | The route's options and the handler's one object |
+| `@UseGuards`, `@RequireRoles`, `@principal()` | `guards` in the route's options: `requireAuth()`, `requireRoles()`; `principal` in the handler's object, typed |
 | `@UseInterceptors` | `interceptors` in options |
-| `AppError(message, status)` | `HttpError(status, message)` |
+| `@OnEvent(E)` with `IEventHandler` | `@onEvent(E)` with `EventHandler`, listed in a module |
+| `IBootstrap`, `IShutdown` | `Bootstrap`, `Shutdown`: the same `bootstrap()` and `shutdown()` |
+| `AppError(message, status)`, `StatusCode` | The same |
 | Express middleware | micro middleware `(request, ctx, next)` |
 
 ## What the preview does not have yet

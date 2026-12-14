@@ -1,23 +1,23 @@
 ---
-title: "EXP1008: Event listener on a short-lived provider"
-description: "ExpressoTS framework code EXP1008: event listener on a short-lived provider. What it means and how to fix it."
+title: "EXP1008: Event handler made per request"
+description: "ExpressoTS framework code EXP1008: event handler made per request. What it means and how to fix it."
 ---
 
-# EXP1008: Event listener on a short-lived provider
+# EXP1008: Event handler made per request
 
 Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
 
-A provider created per request or per injection has an `@OnEvent` listener, which needs an instance that lives as long as the application.
+An event handler (`@onEvent`) is created per request or per injection, and a handler needs an instance that lives as long as the application.
 
 ```text
-OrderAudit has an @OnEvent listener but is created per request.
-  Fix: Make OrderAudit application-scoped, or move the listener to a provider that is.
+OrderAuditHandler handles events (@onEvent) but is created per request.
+  Fix: Use @provideSingleton() on OrderAuditHandler, or leave @provide() off: @onEvent alone makes it once per application.
   Code: EXP1008
 ```
 
 ## Fix
 
-- Remove `scope: "request"` (or `"transient"`) from the provider's `@Injectable()`.
-- Or move the `@OnEvent` method to a provider that lives once per application, and have it call what it needs.
+- Remove `@provide()` (or `@provideTransient()`) from the handler: `@onEvent` alone makes it once per application.
+- If the handler needs something made per request, pass what it needs in the event instead.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

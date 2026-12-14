@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 title: The application
-description: createApp, modules, providers and typed tokens, the container's rules and scopes, the life cycle, and describe() in the v5 preview.
+description: createApp, createModule, @provide and typed tokens, scopes, the life cycle, and describe() in the v5 preview.
 ---
 
 # The application
@@ -9,121 +9,124 @@ description: createApp, modules, providers and typed tokens, the container's rul
 ## createApp
 
 ```ts
-export const app = createApp(AppModule, {
-  prefix: "/api",          // before every route
-  middleware: [cors()],    // micro middleware for every request
-  authenticate: JwtAuth,   // who is calling, on guarded routes
-  guards: [RequireAuth()], // for every route but those marked public
+export const app = createApp([AppModule, UserModule, AuditModule], {
+  prefix: "/api",                  // before every route
+  middleware: [cors()],            // micro middleware for every request
+  authenticate: JwtAuthenticator,  // who is calling, on guarded routes
+  guards: [requireAuth()],         // for every route but those marked public
+  interceptors: [TimingInterceptor],
 });
 ```
 
-`createApp()` reads the modules, creates every provider and controller that lives once per application, and registers the routes. It does no I/O: connecting to a database waits for `onBootstrap()`. A wiring mistake throws here, before anything starts, with a code and the fix.
+`createApp()` reads the modules, creates every provider and controller that lives once per application, and registers the routes. It does no I/O: connecting to a database waits for `bootstrap()`. A wiring mistake throws here, before anything starts, with a code and the fix.
 
 The result is a value:
 
 | Member | What it is |
 | ------ | ---------- |
 | `app.handler(request, env?, ctx?)` | The fetch handler: export it on Workers, or call it in a test with no server |
-| `app.start()` / `app.stop()` | Run the providers' `onBootstrap()` / `onShutdown()` |
+| `app.start()` / `app.stop()` | Run the providers' `bootstrap()` / `shutdown()` |
 | `app.routes()` | The routes, as `{ method, path }` |
 | `app.describe()` | The whole application as data |
 
 ## Modules
 
 ```ts
-@Module({
-  controllers: [UserController],
-  providers: [UserService, AuditLog, { provide: API_KEY, useValue: process.env.API_KEY }],
-  imports: [BillingModule],
-})
-export class UsersModule {}
+// users/user.module.ts
+export const UserModule = createModule([
+  UserController,
+  UserCreatedHandler,
+  { provide: API_KEY, useValue: process.env.API_KEY },
+]);
 ```
 
-Every provider and controller is listed in a module. Every provider in the tree of modules is visible to every class in it: there are no `exports` lists.
+As v4's `CreateModule`, a module lists controllers. It also lists event handlers, so the application knows them, and values under tokens. Use cases, repositories and providers need no listing: `@provide()` binds them. `combineModules(...)` joins modules into one; `createApp()` also takes a list. A module is named from its file (`user.module.ts` is `UserModule`), or with `createModule([...], { name })`.
 
 ## Providers and tokens
 
-| Provider | Created |
-| -------- | ------- |
-| `UserService` (a class) | By the container, with the scope from `@Injectable()` |
-| `{ provide: API_KEY, useValue: "..." }` | Given as it is |
-| `{ provide: Mailer, useClass: SmtpMailer }` | By the container, under another token |
-| `{ provide: Clock, useFactory: () => new SystemClock() }` | By calling the factory, which may call `inject()` |
+```ts
+@provideSingleton()
+export class CreateUserUseCase {
+  private readonly users = inject(UserRepository);
+
+  execute(payload: CreateUserRequestDTO): Promise<User> { ... }
+}
+```
+
+| Decorator | One instance |
+| --------- | ------------ |
+| `@provide()` | Per request, as in v4 |
+| `@provideSingleton()` | For the life of the application: for a use case, a repository or a provider that keeps no per-request state. A request costs no container work |
+| `@provideTransient()` | Each time it is injected |
+| `@provide(Token)` | The class is what `inject(Token)` gives, as `@provideSingleton(Repository)` on a `MemoryRepository` |
 
 A value is provided under a typed token, never a string, so what `inject()` returns has its type:
 
 ```ts
 export const API_KEY = token<string>("API_KEY");
 
-@Injectable()
-export class Payments {
+@provideSingleton()
+export class PaymentsProvider {
   private readonly key = inject(API_KEY); // string
 }
 ```
 
+| In a module | Created |
+| ----------- | ------- |
+| `{ provide: API_KEY, useValue: "..." }` | Given as it is |
+| `{ provide: Mailer, useClass: SmtpMailer }` | By the container, under another token |
+| `{ provide: Clock, useFactory: () => new SystemClock() }` | By calling the factory, which may call `inject()` |
+
 `inject(token)` works in a field or the constructor of anything the container creates. `inject(token, { optional: true })` gives `undefined` when nothing provides the token.
 
-## Scopes
+## Scopes and controllers
 
-| Scope | One instance |
-| ----- | ------------ |
-| `"application"` (the default) | For the life of the application. A request costs no container work |
-| `"request"` | Per request, for the routes that need one |
-| `"transient"` | Each time it is injected |
+Something made once per application cannot inject something made per request: that would carry one request's state into the next. It stops the start with [EXP1003](../errors/codes/exp1003.mdx).
 
-```ts
-@Injectable({ scope: "request" })
-export class RequestContext {}
-
-@Controller("/reports", { scope: "request" })
-export class ReportController {
-  private readonly context = inject(RequestContext);
-}
-```
-
-A provider that lives once per application cannot inject one created per request: that would carry one request's state into the next. It stops the start with [EXP1003](../errors/codes/exp1003.mdx).
+A controller sorts this out itself. It lives once per application unless it injects something made per request; then it is made per request. A controller made once per application is frozen, so a handler that keeps a caller's data on `this` throws instead of handing it to the next caller: keep it in the handler. `@controller("/reports", { scope: "request" })` asks for one per request.
 
 ## What stops the start
 
 | Code | When |
 | ---- | ---- |
 | [EXP1001](../errors/codes/exp1001.mdx) | Nothing provides a dependency |
-| [EXP1003](../errors/codes/exp1003.mdx) | A singleton injects a request-scoped provider |
+| [EXP1003](../errors/codes/exp1003.mdx) | Something made once per application injects something made per request |
 | [EXP1004](../errors/codes/exp1004.mdx) | Providers need each other in a cycle |
 | [EXP1005](../errors/codes/exp1005.mdx) | `inject()` is called outside the container |
 | [EXP1006](../errors/codes/exp1006.mdx) | Two modules provide the same token |
 | [EXP1007](../errors/codes/exp1007.mdx) | A route has guards and `createApp()` has no `authenticate` |
-| [EXP1008](../errors/codes/exp1008.mdx) | An `@OnEvent` listener is on a provider that does not live once per application |
+| [EXP1008](../errors/codes/exp1008.mdx) | An `@onEvent` handler is made per request |
 
 ## The life cycle
 
-Constructors and fields only wire. Side effects go in `onBootstrap()`:
+Constructors and fields only wire. Side effects go in `bootstrap()`, as v4's `IBootstrap`:
 
 ```ts
-@Injectable()
-export class Database {
-  async onBootstrap(): Promise<void> {
+@provideSingleton()
+export class DatabaseProvider implements Bootstrap, Shutdown {
+  async bootstrap(): Promise<void> {
     await this.pool.connect();
   }
-  async onShutdown(): Promise<void> {
+  async shutdown(): Promise<void> {
     await this.pool.end();
   }
 }
 ```
 
-- `serve(app)` runs every `onBootstrap()` before it listens, each provider after the ones it needs. If one fails, `serve()` rejects and no port is opened.
+- Only what lives once per application has these hooks run, as in v4.
+- `serve(app)` runs every `bootstrap()` before it listens, each provider after the ones it needs. If one fails, `serve()` rejects and no port is opened.
 - On Workers and in tests there is no `serve()`: the handler runs them on its first request. If one fails, every request answers 503 with [EXP4003](../errors/codes/exp4003.mdx) until the application restarts; it does not retry.
-- When the server closes, `onShutdown()` runs in the reverse order.
+- When the server closes, `shutdown()` runs in the reverse order.
 
 ## Tests
 
 ```ts
-const app = createApp(AppModule, { overrides: [{ provide: Mailer, useValue: fakeMailer }] });
+const app = createApp([UserModule], { overrides: [{ provide: MailProvider, useValue: fakeMail }] });
 const response = await app.handler(new Request("http://test/api/users/1"));
 ```
 
-`overrides` replaces a module's provider for the same token. `app.handler` needs no server and no port.
+`overrides` replaces a provider for the same token. `app.handler` needs no server and no port.
 
 ## describe()
 
-`app.describe()` returns the application as JSON-safe data: routes with their guards, interceptors and whether they are public; modules; providers with their scope; who needs whom; listeners; where each was written. It never contains a provider's value, so it can go to Studio, a report or an agent.
+`app.describe()` returns the application as JSON-safe data: routes with their guards, interceptors and whether they are public; modules; providers with their scope, including those `@provide()` bound; who needs whom; event handlers; where each was written. It never contains a provider's value, so it can go to Studio, a report or an agent.
