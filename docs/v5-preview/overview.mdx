@@ -22,6 +22,14 @@ Until 5.0, the preview can change between minor releases. Pin the exact version 
 - **It runs on Node and on Cloudflare Workers**, on the fetch-native runtime `@expressots/micro`.
 - **Studio reads it as data.** Served with `serve()` in development, an application shows in ExpressoTS Studio with its routes, guards and interceptors, recorded requests, and a map drawn from `describe()`.
 
+## Requirements
+
+TypeScript 5.0 or later and Node.js 20.19 or later. Standard decorators need no compiler option: leave `experimentalDecorators` off. A v4 project that keeps it on can use the preview too, one controller at a time.
+
+## Try the template
+
+The `v5-preview` template is a complete application written this way: deny-by-default guards, an authenticator, typed roles, checked routes, an event with a deferred listener, an interceptor, tests, and ExpressoTS Studio. From 4.6.0 it is in [expressots/templates](https://github.com/expressots/templates/tree/main/v5-preview); its README is a tour of the signatures.
+
 ## A first application
 
 ```ts

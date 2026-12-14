@@ -49,7 +49,7 @@ remove({ params }: { params: { id: number } }): void {}
 
 ## The principal is typed by the guard
 
-On a route with guards in its options, the handler's `principal` is `Principal<T>` and always present. Without them, it is `Principal | undefined`. A handler that asks for `Principal<Account>` on a route with no guard does not compile, so a forgotten guard is caught by the compiler, not in production.
+On a route with guards in its options, the handler's `principal` is `Principal<T>` and always present. With several guards, each one's type is kept: an untyped guard beside `RequireAuth<Account>()` leaves `Principal<Account>`. Without them, it is `Principal | undefined`. A handler that asks for `Principal<Account>` on a route with no guard does not compile, so a forgotten guard is caught by the compiler, not in production.
 
 The principal is plain data:
 
@@ -88,7 +88,7 @@ Guards in `createApp` apply to every route except one marked `public: true`. `de
 2. `@Controller("/admin", { guards })`. Its handlers see `Principal | undefined` unless their own route names a guard.
 3. The route's own.
 
-The first refusal answers.
+The first refusal answers. A guard that comes twice runs once: a route that repeats the application's `RequireAuth()` to type its principal does not check the caller twice.
 
 ## Refusals
 
