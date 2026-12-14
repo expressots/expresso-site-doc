@@ -1,0 +1,83 @@
+---
+sidebar_position: 1
+title: Overview
+description: The v5 API of ExpressoTS as a preview in 4.6, what changes from v4 and how to try it.
+---
+
+# The v5 preview
+
+ExpressoTS 4.6 ships the v5 API as a preview, imported from `@expressots/core/next`. Your v4 code keeps working unchanged: the preview sits beside it.
+
+:::caution Preview
+Until 5.0, the preview can change between minor releases. Pin the exact version of `@expressots/core` in a project that uses it.
+:::
+
+## What changes
+
+- **An application is data.** Its routes, modules, providers and who needs whom are plain values. Decorators only record them, and `app.describe()` lists them for tools, Studio and agents.
+- **Standard decorators**, the ones TypeScript compiles by default, with no `reflect-metadata`. Legacy `experimentalDecorators` work too, so a v4 project can move one controller at a time.
+- **One instance per application by default.** Wiring mistakes stop the start with a code and a fix, before a port opens.
+- **A handler receives one object** (`body`, `params`, `query`, `request`, `principal`, `env`), each part checked against the route's schema and typed by it.
+- **Guards in a route's options type the caller.** Reading the principal on a route without a guard does not compile.
+- **It runs on Node and on Cloudflare Workers**, on the fetch-native runtime `@expressots/micro`.
+
+## A first application
+
+```ts
+import { Controller, Get, Module, createApp, inject, Injectable } from "@expressots/core/next";
+import { serve } from "@expressots/micro/node";
+import { z } from "zod";
+
+@Injectable()
+class Greeter {
+  greet(name: string): string {
+    return `Hello, ${name}`;
+  }
+}
+
+@Controller("/hello")
+class HelloController {
+  private readonly greeter = inject(Greeter);
+
+  @Get("/:name", { params: z.object({ name: z.string().min(1) }) })
+  hello({ params }: { params: { name: string } }): { text: string } {
+    return { text: this.greeter.greet(params.name) };
+  }
+}
+
+@Module({ controllers: [HelloController], providers: [Greeter] })
+class AppModule {}
+
+export const app = createApp(AppModule, { prefix: "/api" });
+await serve(app, { port: 3000 });
+```
+
+`GET /api/hello/Ada` answers `{"text":"Hello, Ada"}`. On Workers, export the application instead of serving it: `export default app`.
+
+## From v4 to v5
+
+| v4 | v5 preview |
+| -- | ---------- |
+| `class App extends AppExpress`, `bootstrap(App)` | `createApp(AppModule, options)`, then `serve(app)` |
+| `@provide(Service)`, `@provideSingleton` | `@Injectable()`, listed in a module's `providers` |
+| Constructor injection by type | `inject(Service)` in a field or the constructor |
+| One instance per request by default | One instance per application by default |
+| `@body()`, `@param()`, `@query()`, `@validatedBody(schema)` | The route's options and the handler's one object |
+| `@UseGuards`, `@RequireRoles`, `@principal()` | `guards` in the route's options; `principal` in the handler's object, typed |
+| `@UseInterceptors` | `interceptors` in options |
+| `AppError(message, status)` | `HttpError(status, message)` |
+| Express middleware | micro middleware `(request, ctx, next)` |
+
+## What the preview does not have yet
+
+- `expressots new --preview` and generators for the v5 style.
+- Running a v4 application behind a v5 one in the same process.
+- v4's permission, attribute-based and conditional guards.
+- `expressots inspect` and `check` reading `describe()`.
+
+## Read on
+
+- [The application](./application.mdx): modules, providers, the container and the life cycle.
+- [Routes](./routes.mdx): controllers, schemas, the handler's object and the validation error.
+- [Guards and the principal](./guards.mdx).
+- [Interceptors and events](./interceptors-events.mdx).

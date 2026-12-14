@@ -25,4 +25,18 @@ No matching bindings found for serviceIdentifier: Mailer
 
 `expressots check` finds this without starting the server. See [check](../../cli/check.mdx).
 
+## In the v5 preview
+
+`createApp()` in `@expressots/core/next` raises the same code when nothing provides a dependency, before anything starts:
+
+```text
+UserController needs UserService, but no module provides it.
+  Requested by: UserController
+  Dependency chain: UserController --> UserService
+  Fix: Add UserService to a module's providers.
+  Code: EXP1001
+```
+
+Add the class to the `providers` of any module in the application's tree. See [The application](../../v5-preview/application.mdx).
+
 All codes are listed under [Error responses](../index.mdx#framework-codes).

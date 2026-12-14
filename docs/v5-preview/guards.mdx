@@ -1,0 +1,133 @@
+---
+sidebar_position: 4
+title: Guards and the principal
+description: Authentication, guards in route options, the typed principal, deny by default and refusals in the v5 preview.
+---
+
+# Guards and the principal
+
+An authenticator says who is calling; guards decide whether that caller may go on. Both run before a route's schemas, so a caller who is refused learns nothing about what the route expects.
+
+## Who is calling
+
+```ts
+@Injectable()
+export class JwtAuth implements Authenticator<Account> {
+  private readonly tokens = inject(TokenService);
+
+  async authenticate(request: Request): Promise<Identity<Account> | undefined> {
+    const account = await this.tokens.verify(request.headers.get("authorization"));
+    return account && { details: account, roles: account.roles };
+  }
+}
+
+export const app = createApp(AppModule, { authenticate: JwtAuth });
+```
+
+- It runs at most once per request, and only on a route with guards. A public route never pays for it.
+- Return `undefined` for an anonymous or invalid request. Throw an `HttpError` to answer with it, such as `401 "The token has expired"`. Any other error is a 500, so an outage is never mistaken for a logged-out user.
+- A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx).
+
+## Guards
+
+```ts
+@Get("/me", { guards: [RequireAuth<Account>()] })
+me({ principal }: { principal: Principal<Account> }): Account {
+  return principal.details;
+}
+
+@Delete("/:id", { params: UserParams, guards: [RequireRoles("admin")] })
+remove({ params }: { params: { id: number } }): void {}
+```
+
+| Guard | Lets through |
+| ----- | ------------ |
+| `RequireAuth<T>()` | Any authenticated caller |
+| `RequireRoles(...roles)` | A caller holding one of the roles |
+| `allOf(...guards)` | A request every guard lets through |
+| `anyOf(...guards)` | A request some guard lets through |
+
+## The principal is typed by the guard
+
+On a route with guards in its options, the handler's `principal` is `Principal<T>` and always present. Without them, it is `Principal | undefined`. A handler that asks for `Principal<Account>` on a route with no guard does not compile, so a forgotten guard is caught by the compiler, not in production.
+
+The principal is plain data:
+
+```ts
+principal.details;          // what the authenticator returned
+principal.roles;            // string[]
+principal.hasRole("admin"); // boolean, not a promise
+```
+
+:::note Coming from v4
+v4's `isAuthenticated()` returns a promise, so `if (principal.isAuthenticated())` without `await` is always true. The v5 principal has nothing to await: a guarded route's caller is authenticated.
+:::
+
+## Roles that must be spelled right
+
+```ts
+export const Roles = defineRoles(["admin", "editor"] as const);
+
+@Delete("/:id", { guards: [Roles.require("admin")] }) // Roles.require("admni") does not compile
+```
+
+## Deny by default
+
+```ts
+export const app = createApp(AppModule, { authenticate: JwtAuth, guards: [RequireAuth()] });
+
+@Get("/health", { public: true })
+health() { return { ok: true }; }
+```
+
+Guards in `createApp` apply to every route except one marked `public: true`. `describe()` lists which routes are public. In development, the start reports any POST, PUT, PATCH or DELETE route that no guard protects and that is not public; `EXPRESSOTS_DEV_WARNINGS=off` silences it.
+
+## Where guards go, and their order
+
+1. `createApp(..., { guards })`, unless the route is public.
+2. `@Controller("/admin", { guards })`. Its handlers see `Principal | undefined` unless their own route names a guard.
+3. The route's own.
+
+The first refusal answers.
+
+## Refusals
+
+| Status | When | Code |
+| ------ | ---- | ---- |
+| 401 | No caller, or an anonymous one | [EXP2005](../errors/codes/exp2005.mdx) |
+| 403 | The caller is refused | [EXP2006](../errors/codes/exp2006.mdx) |
+
+A 401 carries `WWW-Authenticate` (the authenticator's `scheme`, `Bearer` by default). Both carry `Cache-Control: no-store`, and neither says which role was missing.
+
+## Writing a guard
+
+```ts
+@Injectable()
+export class OfficeHours implements Guard {
+  readonly name = "OfficeHours";
+  private readonly clock = inject(Clock);
+
+  check(context: GuardContext): boolean {
+    return context.principal !== undefined && this.clock.isOpen();
+  }
+}
+
+@Post("/", { guards: [OfficeHours] })
+```
+
+A guard class is created by the container: list it in a route's options and it can `inject()`. `check` returns `false` to refuse (401 with no caller, 403 with one), or throws an `HttpError` to answer with its own status.
+
+## Ownership
+
+Whether a caller owns a resource is checked in the service, after the route's schemas have checked the identifier:
+
+```ts
+@Delete("/:id", { params: OrderParams, guards: [RequireAuth<Account>()] })
+async remove({ params, principal }: { params: { id: number }; principal: Principal<Account> }): Promise<void> {
+  const order = await this.orders.find(params.id);
+  if (order?.ownerId !== principal.details.id) throw new HttpError(404, "No such order");
+  await this.orders.remove(order.id);
+}
+```
+
+Answering 404 rather than 403 does not tell a caller that someone else's order exists.

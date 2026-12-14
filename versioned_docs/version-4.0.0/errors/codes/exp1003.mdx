@@ -1,0 +1,24 @@
+---
+title: "EXP1003: Singleton injects a request-scoped provider"
+description: "ExpressoTS framework code EXP1003: singleton injects a request-scoped provider. What it means and how to fix it."
+---
+
+# EXP1003: Singleton injects a request-scoped provider
+
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
+
+A provider created once per application injects one created per request, which would carry one request's state into the next.
+
+```text
+AuditLog is created once per application but injects RequestContext, which is created per request.
+  Dependency chain: AuditLog --> RequestContext
+  Fix: Make AuditLog request-scoped ({ scope: "request" }), or pass the value as an argument.
+  Code: EXP1003
+```
+
+## Fix
+
+- Make the provider request-scoped: `@Injectable({ scope: "request" })`, and the controller that injects it `@Controller(prefix, { scope: "request" })`.
+- Or keep it once per application and pass the per-request value as an argument to the method that needs it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

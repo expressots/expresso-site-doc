@@ -1,0 +1,30 @@
+---
+title: "EXP2006: Caller not allowed"
+description: "ExpressoTS framework code EXP2006: caller not allowed. What it means and how to fix it."
+---
+
+# EXP2006: Caller not allowed
+
+Answered with status 403, in every environment. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
+
+A route's guards refused the authenticated caller, for example because it lacks a role.
+
+```json
+{
+  "type": "https://doc.expresso-ts.com/docs/errors/forbidden",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "The caller is not allowed to do this.",
+  "instance": "/api/users/7",
+  "errorCode": "EXP2006"
+}
+```
+
+The response carries `Cache-Control: no-store`.
+
+## Fix
+
+- The response never says which role or check failed. Look at the route's guards in `app.describe()` or in Studio.
+- Give the caller the role the route requires, or call the route as a caller who has it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

@@ -1,0 +1,23 @@
+---
+title: "EXP1005: inject() called outside the application"
+description: "ExpressoTS framework code EXP1005: inject() called outside the application. What it means and how to fix it."
+---
+
+# EXP1005: inject() called outside the application
+
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
+
+`inject()` was called somewhere the container is not creating a provider or a controller, so there is nothing to inject from.
+
+```text
+inject(AuditLog) was called outside the application.
+  Fix: Call inject() in a field or the constructor of a provider or controller, which createApp() creates.
+  Code: EXP1005
+```
+
+## Fix
+
+- Call `inject()` in a field initializer or the constructor of a class the container creates: a provider listed in a module, or a controller.
+- Not in a method, a callback or at the top of a file. Keep the dependency in a field and use the field there.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).
