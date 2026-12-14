@@ -122,10 +122,10 @@ Imported from `@expressots/core`. See **[Guards & Authorization](./guards.mdx)**
 | `@Guard({ priority, cacheable })` | Mark a class as a guard. |
 | `@UseGuards(...guards)` | Apply guards to a controller class or method. |
 | `@RequireAuthentication()` | Shorthand for `@UseGuards(AuthenticatedGuard)`. |
-| `@RequireRoles(...roles)` | Require all the listed roles. |
+| `@RequireRoles(...roles)` | Require at least one of the listed roles. To require all of several, list one guard per role: `@UseGuards(RequireRole("a"), RequireRole("b"))`, since every guard must pass. |
 | `@RequirePermissions(...permissions)` | Require all the listed permissions. |
 | `@RequireOwnership(paramName)` | Require the principal to own the resource identified by `paramName`. |
-| `@RequireAuth()` / `@RequireRole(role)` / `@RequirePermission(perm)` / `@RequireResourceOwner(paramName)` / `@RequirePolicy(policyFn)` | Single-value variants for cleaner one-off checks. |
+| `RequireAuth()` / `RequireRole(...roles)` / `RequirePermission(perm)` / `RequireResourceOwner(paramName)` / `RequirePolicy(policyFn)` | Guard factories, not decorators: pass them to `@UseGuards(...)`, as in `@UseGuards(RequireRole("admin"))`. |
 
 ## Events
 
