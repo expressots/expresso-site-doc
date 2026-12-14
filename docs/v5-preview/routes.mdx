@@ -1,0 +1,105 @@
+---
+sidebar_position: 3
+title: Routes
+description: Controllers, route options and schemas, the handler's one object, what a handler returns and the validation error in the v5 preview.
+---
+
+# Routes
+
+```ts
+const UserParams = z.object({ id: z.coerce.number().int().positive() });
+const CreateUser = z.strictObject({ name: z.string().min(1), email: z.email() });
+
+@Controller("/users")
+export class UserController {
+  private readonly users = inject(UserService);
+
+  @Get("/:id", { params: UserParams })
+  get({ params }: { params: { id: number } }): User {
+    const user = this.users.find(params.id);
+    if (!user) throw new HttpError(404, `No user has id ${params.id}`);
+    return user;
+  }
+
+  @Post("/", { body: CreateUser, status: 201 })
+  create({ body }: { body: { name: string; email: string } }): User {
+    return this.users.create(body);
+  }
+}
+```
+
+## Route options
+
+| Option | What it does |
+| ------ | ------------ |
+| `body`, `params`, `query` | A schema from any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The part is checked before the handler runs, and typed by the schema |
+| `status` | The status of a value the handler returns. Defaults to 200 |
+| `guards` | Who may call the route. See [Guards](./guards.mdx) |
+| `interceptors` | Code around the handler. See [Interceptors](./interceptors-events.mdx) |
+| `public` | The application's guards do not apply to this route |
+| `middleware` | micro middleware for this route alone |
+
+## The handler's object
+
+| Member | What it is |
+| ------ | ---------- |
+| `body` | Checked by the `body` schema, or the parsed body (`unknown`) without one |
+| `params`, `query` | Checked by their schemas, or strings without one |
+| `principal` | The caller, typed by the route's guards |
+| `request` | The Fetch `Request` |
+| `env` | The runtime's bindings: a Worker's `env` |
+
+A handler whose type does not fit its route's options does not compile. TypeScript reports `TS1241` and then the two types:
+
+```ts
+@Get("/:id", { params: UserParams })
+get({ params }: { params: { id: string } }) {} // TS1241: the schema makes id a number
+```
+
+## What a handler returns
+
+| Returned | Sent |
+| -------- | ---- |
+| A value | JSON, with the route's `status` |
+| A `Response` | As it is |
+| `undefined` | 204 No Content |
+| A string | As text |
+
+Throw `HttpError(status, message)` to answer with an error. Every error is a problem document with a code.
+
+## The validation error
+
+A request that breaks a route's schema is answered with 400 before the handler runs:
+
+```json
+{
+  "type": "https://doc.expresso-ts.com/docs/errors/validation-failed",
+  "title": "Validation Failed",
+  "status": 400,
+  "detail": "2 validation errors in fields: name, role",
+  "instance": "/api/users",
+  "errorCode": "EXP3003",
+  "errors": [
+    { "in": "body", "field": "name", "message": "Too small: expected string to have >=1 characters", "code": "too_small" },
+    { "in": "body", "field": "role", "message": "Unrecognized key: \"role\"", "code": "unrecognized_keys" }
+  ]
+}
+```
+
+It is the shape a v4 application answers, plus `in`: which part of the request was wrong. A submitted value is never sent back.
+
+## Without decorators
+
+The same controller as data runs with no compiler, under Node's type stripping:
+
+```ts
+export const UserController = controller("/users", {
+  name: "UserController",
+  deps: { users: UserService },
+  routes: (route) => ({
+    get: route.get("/:id", { params: UserParams }, ({ params }, { users }) => users.find(params.id)),
+  }),
+});
+```
+
+Decorators are the taught style; the data style is there for generated code, tools and runtimes without a compiler. The two mix in one module.

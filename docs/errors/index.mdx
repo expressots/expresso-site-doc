@@ -91,15 +91,24 @@ An error or development warning that the framework raises ends with a line `Code
 | ---- | ------- | ---- |
 | [`EXP1001`](./codes/exp1001.mdx) | Dependency is not bound | Dependency injection |
 | [`EXP1002`](./codes/exp1002.mdx) | Constructor parameter type is unknown | Dependency injection |
+| [`EXP1003`](./codes/exp1003.mdx) | Singleton injects a request-scoped provider (v5 preview) | Dependency injection |
+| [`EXP1004`](./codes/exp1004.mdx) | Dependency cycle (v5 preview) | Dependency injection |
+| [`EXP1005`](./codes/exp1005.mdx) | `inject()` called outside the application (v5 preview) | Dependency injection |
+| [`EXP1006`](./codes/exp1006.mdx) | Provider listed twice (v5 preview) | Dependency injection |
+| [`EXP1007`](./codes/exp1007.mdx) | Guarded route with no authenticator (v5 preview) | Dependency injection |
+| [`EXP1008`](./codes/exp1008.mdx) | Event listener on a short-lived provider (v5 preview) | Dependency injection |
 | [`EXP2001`](./codes/exp2001.mdx) | Request body was not parsed | HTTP and routing |
 | [`EXP2002`](./codes/exp2002.mdx) | Unhandled error in a request handler | HTTP and routing |
 | [`EXP2003`](./codes/exp2003.mdx) | Route not found | HTTP and routing |
 | [`EXP2004`](./codes/exp2004.mdx) | Unsupported media type | HTTP and routing |
+| [`EXP2005`](./codes/exp2005.mdx) | No authenticated caller (v5 preview) | HTTP and routing |
+| [`EXP2006`](./codes/exp2006.mdx) | Caller not allowed (v5 preview) | HTTP and routing |
 | [`EXP3001`](./codes/exp3001.mdx) | Body type is unknown at runtime | Validation |
 | [`EXP3002`](./codes/exp3002.mdx) | Validation package is not available | Validation |
 | [`EXP3003`](./codes/exp3003.mdx) | Request failed validation | Validation |
 | [`EXP3004`](./codes/exp3004.mdx) | No validator can apply the schema | Validation |
 | [`EXP4001`](./codes/exp4001.mdx) | Port is in use | Configuration and boot |
 | [`EXP4002`](./codes/exp4002.mdx) | Controller is in no module | Configuration and boot |
+| [`EXP4003`](./codes/exp4003.mdx) | Application did not start (v5 preview) | Configuration and boot |
 
 Development warnings are printed once each, outside production. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.

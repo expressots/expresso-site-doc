@@ -1,0 +1,24 @@
+---
+title: "EXP1004: Dependency cycle"
+description: "ExpressoTS framework code EXP1004: dependency cycle. What it means and how to fix it."
+---
+
+# EXP1004: Dependency cycle
+
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
+
+Two or more providers need each other, so none of them can be created first.
+
+```text
+UserService needs AuditLog, which needs UserService.
+  Dependency chain: UserService --> AuditLog --> UserService
+  Fix: Move what they share into a third provider, or pass one of them as an argument.
+  Code: EXP1004
+```
+
+## Fix
+
+- Move what both need into a third provider that neither depends on in turn.
+- Or pass one of them as an argument to the method that needs it, instead of injecting it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

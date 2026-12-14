@@ -1,0 +1,8 @@
+{
+    "label": "V5 PREVIEW",
+    "position": 2.5,
+    "link": {
+        "type": "generated-index",
+        "description": "The v5 API, as a preview in 4.6: an application as data, standard decorators over it, our own container, guards with a typed principal. Import it from @expressots/core/next."
+    }
+}

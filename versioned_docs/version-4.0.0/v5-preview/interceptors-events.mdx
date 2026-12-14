@@ -1,0 +1,67 @@
+---
+sidebar_position: 5
+title: Interceptors and events
+description: Interceptors around a handler, and events with @OnEvent and EventEmitter in the v5 preview.
+---
+
+# Interceptors and events
+
+## Interceptors
+
+An interceptor runs around a route's handler: before it, after it, and around what it throws. It sees the route, the checked input and the principal.
+
+```ts
+@Injectable()
+export class Timing implements Interceptor {
+  private readonly metrics = inject(Metrics);
+
+  async intercept(context: InterceptContext, next: () => Promise<unknown>): Promise<unknown> {
+    const started = performance.now();
+    try {
+      return await next();
+    } finally {
+      this.metrics.record(`${context.route.method} ${context.route.path}`, performance.now() - started);
+    }
+  }
+}
+```
+
+List it in the `interceptors` option of `createApp`, a controller or a route. They run in that order, the application's outermost. A class is created by the container, so it can `inject()`. Guards run first: an interceptor never sees a refused request.
+
+| v4 | v5 preview |
+| -- | ---------- |
+| `@UseInterceptors(Timing)` | `{ interceptors: [Timing] }` in the options |
+| `context.getRequest()` | `context.request`, the Fetch `Request` |
+| `next.handle()` | `next()` |
+
+## Events
+
+```ts
+export class UserCreated {
+  constructor(readonly id: number, readonly email: string) {}
+}
+
+@Injectable()
+export class Welcome {
+  private readonly mailer = inject(Mailer);
+
+  @OnEvent(UserCreated, { priority: 1 })
+  async send(event: UserCreated): Promise<void> {
+    await this.mailer.welcome(event.email);
+  }
+}
+
+// in a service
+private readonly events = inject(EventEmitter);
+await this.events.emit(new UserCreated(user.id, user.email));
+```
+
+- `EventEmitter` is provided by `createApp()`; no module lists it.
+- `emit()` runs the listeners in `priority` order and resolves when all have run. A listener that fails is reported, and the others still run.
+- `emit(event, { defer: true })` answers the request first and runs the listeners after it: through `waitUntil` on Workers, in the background on Node. Use it for work the caller need not wait for, such as an email.
+- A listener's provider lives once per application. One that is request-scoped stops the start with [EXP1008](../errors/codes/exp1008.mdx).
+- Without decorators: `module({ listeners: [on(UserCreated, { deps: { mailer: Mailer } }, (event, { mailer }) => mailer.welcome(event.email))] })`.
+
+:::caution Not a queue
+The emitter is in memory. An event a process has not finished handling is lost if the process stops. Work that must not be lost belongs on a queue, such as Cloudflare Queues, SQS or BullMQ.
+:::

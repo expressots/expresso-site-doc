@@ -1,0 +1,31 @@
+---
+title: "EXP2005: No authenticated caller"
+description: "ExpressoTS framework code EXP2005: no authenticated caller. What it means and how to fix it."
+---
+
+# EXP2005: No authenticated caller
+
+Answered with status 401, in every environment. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
+
+A route's guards need an authenticated caller, and the request has none: no credentials, or credentials the authenticator did not accept.
+
+```json
+{
+  "type": "https://doc.expresso-ts.com/docs/errors/unauthorized",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "This route needs an authenticated caller.",
+  "instance": "/api/users/7",
+  "errorCode": "EXP2005"
+}
+```
+
+The response carries `Cache-Control: no-store`, and `WWW-Authenticate: Bearer` (the authenticator's scheme).
+
+## Fix
+
+- Send credentials the application's authenticator accepts, such as `Authorization: Bearer <token>`.
+- The response's `WWW-Authenticate` header names the scheme the application expects.
+- If the route should be open to everyone, mark it `{ public: true }` (when the guards come from `createApp`), or remove its guards.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).
