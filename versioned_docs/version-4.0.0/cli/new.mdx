@@ -23,6 +23,7 @@ The command clones the [`expressots/templates`](https://github.com/expressots/te
 | --- | --- |
 | `application` | Default REST/GraphQL API. `AppExpress` + DI container, four lifecycle hooks, controllers, middleware presets, Jest with `createTestApp`. |
 | `application-with-events` | Same as `application` plus the type-safe Event Bus example wired in (`UserCreatedEvent` + `WelcomeEmailHandler` + `setupEventSystemForExpress`). Selected via the `--events` flag or the interactive prompt. |
+| `v5-preview` | The v5 API from `@expressots/core/next`, with v4's names: `@controller`, `@GET`, `@provideSingleton()`, guards, events, Studio and an `AGENTS.md`. Selected with `--preview`. See [v5 preview](#v5-preview). |
 | `micro` | Single-file lightweight HTTP service. `micro()` fluent factory in `src/api.ts`, no DI. Ships serverless / circuit breaker / service mesh / service client examples in `examples/`. Supports `--target cloudflare` to scaffold for Cloudflare Workers instead of Node.js. |
 
 > The fourth template, `provider`, is scaffolded by **[`expressots create --provider`](./providers.mdx)**, not `expressots new`. Use it when you are publishing a reusable `@expressots/*`-style npm package.
@@ -36,6 +37,9 @@ expressots new my-api -t application -p npm -s api --events
 
 # Micro service
 expressots new my-edge -t micro -p npm
+
+# v5 preview
+expressots new my-api --preview -p npm
 ```
 
 ## Presets
@@ -70,6 +74,19 @@ src/events/
 expressots new my-api -t application -p npm -s api -e
 ```
 
+## v5 preview
+
+`--preview` scaffolds `v5-preview`: an application on the v5 API, which ships next to v4 in 4.6 under `@expressots/core/next`. See [v5 preview](../v5-preview/overview.mdx) for the API.
+
+```bash
+expressots new my-api --preview -p pnpm
+```
+
+- `--preview` stands for the template, so it takes `-p` and no `-t`.
+- It cannot be combined with `-t`, `--target`, `--preset` or `--events`. Each combination is refused with its reason before anything is written: the preview runs on Node.js, takes micro middleware in `createApp()` instead of a preset, and includes events.
+- In the interactive prompt it is the template "Application (v5 preview)".
+- The project's `expressots.config.ts` has `preview: "v5"`, so [`expressots generate`](./generate.mdx#v5-preview-projects) writes v5 code in it.
+
 ## Package managers
 
 Choices: `npm`, `yarn`, `pnpm`, `bun`. **`bun` is unavailable on Windows** for `expressots new`.
@@ -90,9 +107,10 @@ expressots new my-app -t application -p bun   # not on Windows
 | `--preset` | `-s` | `api` \| `web` \| `graphql` \| `microservice` \| `minimal` | Middleware preset (Application templates only). |
 | `--events` | `-e` | boolean | Use `application-with-events` (Application templates only). Pass the flag alone (`-e`), not `-e interactive`. |
 | `--target` | — | `cloudflare` | Deployment target (Micro template only). See [Deployment targets](#deployment-targets). |
+| `--preview` | — | boolean | Use the `v5-preview` template. Takes `-p`, not `-t`. See [v5 preview](#v5-preview). |
 | `--directory` | `-d` | string | Parent directory for the new project. |
 
-> **`-t` and `-p` go together.** The CLI requires both when you use either one (yargs `implies`). Example: `expressots new my-api -t application -p npm`. Pass neither flag to get the interactive prompts instead.
+> **`-t` and `-p` go together.** The CLI requires both when you use either one. Example: `expressots new my-api -t application -p npm`. With `--preview`, `-p` alone is enough. Pass none of them to get the interactive prompts instead.
 >
 > **`ex` is an alias** for `expressots` (same binary from `@expressots/cli`).
 
