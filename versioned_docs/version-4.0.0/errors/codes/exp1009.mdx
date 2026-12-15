@@ -1,0 +1,28 @@
+---
+title: "EXP1009: Two routes answer the same request"
+description: "ExpressoTS framework code EXP1009: two routes answer the same request. What it means and how to fix it."
+---
+
+# EXP1009: Two routes answer the same request
+
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
+
+Two routes have the same method and path, so only the first would ever run. The second handler, and the guards on it, would never apply: a guarded route could sit behind a public one with nothing in the logs. `createApp()` stops instead.
+
+Parameter names do not count: `GET /orders/:id` and `GET /orders/:orderId` answer the same requests. The same path with another method is another route.
+
+```text
+GET /api/orders/:orderId is answered by both OrdersController.find and AdminOrdersController.open.
+  Requested by: AdminOrdersController.open
+  Why: only the first would ever run, so the second's guards would never apply.
+  Fix: Change one path, or merge the two handlers.
+  Code: EXP1009
+```
+
+## Fix
+
+- Give one of the routes another path, for example under its own controller prefix.
+- If both handlers are meant for the same request, merge them into one, with the guards that request needs.
+- [`expressots check`](../../cli/check.mdx#v5-preview-applications) finds it without starting the application, and [`expressots inspect`](../../cli/inspect.mdx#v5-preview-applications) lists every route with its guards.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).
