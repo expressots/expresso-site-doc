@@ -125,6 +125,73 @@ scaffoldSchematics: {
 
 When the folder name is non-default in an opinionated project, the CLI **adds a TS path alias** to your tsconfigs so imports like `import { MyInterceptor } from "@aspects/my.interceptor"` work.
 
+## v5 preview projects
+
+In a project created with [`expressots new --preview`](./new.mdx#v5-preview), `expressots.config.ts` has `preview: "v5"`. `generate` then keeps v4's commands, aliases, path forms and file names, and writes the [v5 API](../v5-preview/overview.mdx) from `@expressots/core/next`. A project without `preview` gets v4 output, unchanged.
+
+| Schematic | Alias | Writes |
+| --- | --- | --- |
+| `service` | `s` | A controller, use case and DTO in a feature folder; the controller listed in the feature's module; a new module added to `createApp([...])` |
+| `controller` | `c` | `@controller` + `@GET("/")` (or the method given); listed in the module beside it |
+| `usecase` | `u` | A `@provideSingleton()` class with `execute()` |
+| `dto` | `d` | A zod `XRequestSchema` with its `XRequestDTO` type, and `XResponseDTO` |
+| `provider` | `p` | A `@provideSingleton()` class, in `providers/` |
+| `entity` | `e` | An interface, in `entities/` |
+| `module` | `mo` | `export const XModule = createModule([])` |
+| `interceptor` | `i` | A class implementing `Interceptor` with `intercept(context, next)`, in `interceptors/` |
+| `event` | `ev` | An event class, in `events/` |
+| `handler` | `h` | An `@onEvent(Event, { priority })` class implementing `EventHandler`, in `events/`; it imports the event from wherever `x.event.ts` is |
+| `guard` | `gu` | A `Guard` object, `{ name, check(context) }`, that refuses a request with no caller; in `guards/` |
+| `middleware` | `mi` | Refused: v5 takes micro middleware functions in `createApp(..., { middleware })`, and an interceptor does per-route work |
+| `config` | `cfg` | Refused: the preview has no config helper yet; read `env` from the handler object |
+
+Use cases and providers are `@provideSingleton()`: one per application, so a request costs no container work. They are not listed in a module; `inject()` finds them. Imports are relative, so no tsconfig path alias is added. `scaffoldSchematics` in the config still overrides a schematic's folder.
+
+### A service in a v5 project
+
+```bash
+expressots g s order-create post
+expressots g s order-list get
+```
+
+```text
+src/order/
+├── create/
+│   ├── create.controller.ts   # @controller("/order/create") + @POST("/", { body, status: 201 })
+│   ├── create.usecase.ts      # @provideSingleton() CreateUseCase
+│   └── create.dto.ts          # CreateRequestSchema (zod), CreateRequestDTO, CreateResponseDTO
+├── list/
+│   └── …                      # @controller("/order/list") + @GET("/")
+└── order.module.ts            # createModule([CreateController, ListController])
+src/app.ts                     # createApp([..., OrderModule], …)
+```
+
+```ts title="src/order/create/create.controller.ts"
+import { POST, StatusCode, controller, inject } from "@expressots/core/next";
+import { CreateUseCase } from "./create.usecase";
+import {
+    CreateRequestSchema,
+    type CreateRequestDTO,
+    type CreateResponseDTO,
+} from "./create.dto";
+
+@controller("/order/create")
+export class CreateController {
+    private readonly create = inject(CreateUseCase);
+
+    @POST("/", { body: CreateRequestSchema, status: StatusCode.Created })
+    execute({ body }: { body: CreateRequestDTO }): CreateResponseDTO {
+        return this.create.execute(body);
+    }
+}
+```
+
+- `put` and `patch` write `/:id` with a params schema and a body; `delete` writes `/:id` and answers 204.
+- The route ends with the resource's name, so `billing/invoice` and `billing/payment` get `/billing/invoice` and `/billing/payment`. (v4 uses the folder, `/billing`, for both.)
+- A feature folder that already has one module keeps it: the new controller is added to it.
+- A generated route sits behind the application's guards. In the preview template that is `requireAuth()`, so it answers 401 until a caller signs in; add `{ public: true }` to its options to open it.
+- The CLI edits `app.ts` and a module file only when it can read them. When it cannot, or when `createApp` already lists another module of the same name, it writes the files, leaves the existing file alone, and prints the lines to add.
+
 ## Examples
 
 ### Service slice (controller + usecase + dto + module)
