@@ -40,6 +40,7 @@ Modules
 | -------------- | ------- | ---------------------------------------------- |
 | `--json`       | off     | Print the whole report as one JSON object.     |
 | `--src <path>` | `./src` | The source directory to scan.                  |
+| `--app <file>` | `src/app.ts` | v5 preview projects: the file that exports the application. |
 
 ## JSON output
 
@@ -196,9 +197,37 @@ Use [`check`](./check.mdx) to find out whether such an application starts.
 Modules with no name, the middleware set up by calls, the routes of micro applications and `notRead` are reported since 4.4.1. In 4.4.0 only named modules, middleware classes and controllers' routes were read, so a new application showed "0 middleware, 0 modules" and a micro application showed no routes.
 :::
 
+## v5 preview applications
+
+In a [v5 preview](../v5-preview/overview.mdx) project (`preview: "v5"` in `expressots.config.ts`), `inspect` does not scan the source. It loads the application as [`check`](./check.mdx#v5-preview-applications) does and prints its `describe()`, the same data ExpressoTS Studio draws. Studio does not need to be installed.
+
+```text
+Routes (7, 1 public)
+  GET     /api/health         HealthController.check   public · TimingInterceptor
+  GET     /api/users/:id      UserController.get       params · requireAuth · TimingInterceptor
+  POST    /api/users          UserController.create    body · requireAuth · TimingInterceptor
+  DELETE  /api/users/:id      UserController.remove    params · requireAuth, requireRoles(admin) · TimingInterceptor
+Providers (11)
+  UserRepository      application  provide
+  TokenAuthenticator  application  createApp
+Modules (3)
+  UserModule   UserController
+  AuditModule  AdminController, UserCreatedHandler
+Events
+  UserCreated -> UserCreatedHandler (0)
+Authenticator: TokenAuthenticator
+```
+
+Each route lists what its schemas validate, then its guards (or `public`), then its interceptors.
+
+- `--json` prints `describe()` unchanged (`version: 1`): the shape Studio and agents read.
+- **Unlike v4's `inspect`, this runs code:** the top level of the app file and what it imports, as `check` and `dev` do. `main.ts` does not run, nothing listens, and no `bootstrap()` runs.
+- A wiring mistake prints the same failure as `check`, and the command exits with status 1.
+- `--app <file>` names the file that exports the application.
+
 ## Requirements
 
-The scan is the one ExpressoTS Studio uses, so the project needs `@expressots/studio` installed. Without it the command says how to install it and exits with status 1; it does not install anything itself.
+The scan is the one ExpressoTS Studio uses, so the project needs `@expressots/studio` installed (not in a v5 preview project). Without it the command says how to install it and exits with status 1; it does not install anything itself.
 
 ## Inspect or check
 

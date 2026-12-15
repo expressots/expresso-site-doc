@@ -43,6 +43,7 @@ The code at the end has its own page: see [Framework codes](../errors/index.mdx#
 | `--json`          | off     | Print the result as one JSON object and nothing else.                                                  |
 | `--timeout <n>`   | `60`    | Seconds to wait for the application. A check that runs out of time stops the application and fails.    |
 | `--runtime`, `-r` | auto    | `node` or `bun`. Bun is chosen when the project uses it and it is installed. `EXPRESSOTS_RUNTIME` also sets it. |
+| `--app <file>`    | `src/app.ts` | v5 preview projects: the file that exports the application. |
 
 ## JSON output
 
@@ -80,6 +81,35 @@ Code that runs when the entry file is imported also runs. If the application con
 
 Applications built with `micro()` or `createMicroAPI()` are supported: their routes are registered and the check stops before the port.
 
+## v5 preview applications
+
+In a [v5 preview](../v5-preview/overview.mdx) project (`preview: "v5"` in `expressots.config.ts`), `check` does not run `main.ts`. It loads `src/app.ts`, the module that calls `createApp()`, and reads the application it exports. `createApp()` validates the wiring when it is called, so loading it is the check.
+
+```bash
+expressots check
+```
+
+```text
+✔ Check passed in 38 ms: 3 modules, 3 controllers, 7 routes (1 public), 11 providers.
+```
+
+- Nothing listens, Studio does not start, and no provider's `bootstrap()` runs: the check opens no connection, so it needs no database or credentials in CI. A passing check says the wiring is right, not that the services it connects to are up.
+- The count of public routes is there to be read: each is open without a caller.
+- A failure prints the framework's message, with its code, and exits with status 1:
+
+```text
+Check failed: ListUsersUseCase needs UserRepository, but nothing provides it.
+  Requested by: ListUsersUseCase
+  Dependency chain: UserController --> ListUsersUseCase --> UserRepository
+  Fix: Mark UserRepository with @provide(), @provideSingleton() or @provideTransient().
+  Code: EXP1001
+```
+
+- `--json` prints one object: `{"ok":true,"modules":3,"controllers":3,"routes":7,"public":1,"providers":11,"durationMs":38}`, or `{"ok":false,"error":{…}}` with the `code`, `requestedBy`, `dependencyChain`, `why` and `fix` fields described above.
+- The app file must export the application, for example `export const app = createApp(...)`. `--app <file>` names another file. A file that exports none, or two, is refused with a message saying which.
+- Code at the top level of the app file and what it imports runs, as it does for `dev`.
+- The CLI runs its loader with the project's `tsx` (or Bun with `--runtime bun`).
+
 ## Requirements
 
-The project needs `@expressots/core` and `@expressots/adapter-express` 4.4.0 or later. On an older version the command says so and exits with status 1.
+The project needs `@expressots/core` and `@expressots/adapter-express` 4.4.0 or later; a v5 preview project needs `@expressots/core` and `@expressots/cli` 4.6.0 or later. On an older version the command says so and exits with status 1.
