@@ -15,7 +15,7 @@ Four CLI commands cover the full local lifecycle: write code with `dev`, compile
 | --------------- | ----------------------------------------------------------------------------- |
 | `dev`           | Hot-reload dev server via `tsx watch`                                         |
 | `build`         | `tsc -p tsconfig.build.json`; rewrites alias imports in opinionated projects   |
-| `prod`          | `node` against the compiled JavaScript                                        |
+| `prod`          | `node` against the compiled JavaScript, with `NODE_ENV=production`            |
 | `container-dev` | Docker-compose-based development workflow (`start`, `stop`, `attach`, `shell`, `status`, `logs`) |
 
 All four read `expressots.config.ts` from the project root and the compile path from `tsconfig.build.json`.
@@ -115,20 +115,37 @@ v3 required `register-path.js` at runtime. v4 removed that. Alias resolution is 
 
 ## prod
 
-Run the compiled output with plain Node.
+Run the compiled output with Node, as in production.
 
 ```bash
 expressots prod
 ```
 
-The exact invocation depends on whether the project is opinionated:
+Under the hood:
 
-| `opinionated` | Command                                            |
-| ------------- | -------------------------------------------------- |
-| `true`        | `node ./${outDir}/src/${entryPoint}.js`            |
-| `false`       | `node ./${outDir}/${entryPoint}.js`                |
+```bash
+NODE_ENV=production node ./<outDir>/<sourceRoot>/<entryPoint>.js   # dist/src/main.js in a new project
+```
 
-In either case the alias rewrite has already happened during `build`, so production startup is just `node <file>`.
+The alias rewrite has already happened during `build`, so production startup is just `node <file>`.
+
+### NODE_ENV
+
+From 4.6, `prod` sets `NODE_ENV=production`, so the Studio agent and other development features stay off. Before, it set nothing, and the application ran as in development.
+
+| `NODE_ENV` in your shell | The application gets |
+| ------------------------ | -------------------- |
+| Not set | `production` |
+| `development` | `production` |
+| Any other, such as `staging` | The same: `staging` |
+
+A `NODE_ENV=development` in a `.env` file does not change it: [the shell's `NODE_ENV` wins](../core/bootstrap.mdx#file-loading-order).
+
+:::caution Without the CLI, set it yourself
+`node dist/src/main.js` with no `NODE_ENV` runs as in development: if `@expressots/studio-agent` is installed, it starts and records request bodies. In a container or a process manager, set `NODE_ENV=production`.
+:::
+
+A [v5 preview](../v5-preview/overview.mdx#try-the-template) project builds to `dist/main.js`, where `expressots prod` does not look. Use its own script, `npm run prod`, which sets `NODE_ENV=production` too.
 
 ## container-dev
 
