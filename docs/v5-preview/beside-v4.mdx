@@ -1,0 +1,240 @@
+---
+sidebar_position: 6
+title: Move from v4 route by route
+description: Run a v4 AppExpress application behind a v5 one, in one process and on one port, with serve(app, { fallback }).
+---
+
+# Move from v4 route by route
+
+A v4 application does not have to switch to v5 in one step. On Node, `serve()` takes a `fallback`: a Node request listener that answers every request no v5 route matches. An Express application is such a listener, and so is a v4 one, so the two share one process and one port, with no proxy, while you move routes over.
+
+| Request | Answered by |
+| ------- | ----------- |
+| A v5 route matches | v5, including its own 401s and 404s |
+| No v5 route matches | The fallback |
+| No v5 route matches, and there is no `fallback` | v5, with the 404 problem document |
+
+`fallback` is new in 4.6. It works on Node only: Workers and the other Fetch runtimes have no Node request to pass on.
+
+## A complete example
+
+A v4 project with orders and users. `GET /api/users/:id` has moved to v5; everything else is still v4's.
+
+Add the packages v5 needs, `@expressots/micro` at the version of your `@expressots/core`, and zod if you do not have it. Leave `tsconfig.json` as it is: v5's decorators work with `experimentalDecorators` on.
+
+Move the v4 application to `src/v4/` and give `src/app.ts` to v5, where `expressots check` looks for it.
+
+```ts title="src/v4/app.ts"
+import { AppExpress, body, controller, Delete, Get, Http, param, Post } from "@expressots/adapter-express";
+import { CreateModule } from "@expressots/core";
+import { app } from "../app";
+
+@controller("/orders")
+class OrderController {
+  @Get("/:id")
+  find(@param("id") id: string) {
+    return { by: "v4", id };
+  }
+
+  @Post("/")
+  @Http(201)
+  create(@body() order: { item: string }) {
+    return { by: "v4", order };
+  }
+}
+
+@controller("/users")
+class LegacyUserController {
+  // GET /:id has moved to v5, and is deleted here.
+  @Delete("/:id")
+  remove(@param("id") id: string): void {
+    console.log(`v4 removes user ${id}`);
+  }
+}
+
+export class App extends AppExpress {
+  private readonly container = this.configContainer([
+    CreateModule([OrderController, LegacyUserController]),
+  ]);
+
+  globalConfiguration(): void {
+    this.setGlobalRoutePrefix("/api");
+  }
+
+  async configureServices(): Promise<void> {
+    this.Middleware.parse();
+    this.Middleware.setErrorHandler({ problemJson: true });
+  }
+
+  // New: v4 ends the process, so it runs the v5 providers' shutdown() first.
+  async serverShutdown(): Promise<void> {
+    await app.stop();
+  }
+}
+```
+
+```ts title="src/app.ts"
+import {
+  GET,
+  controller,
+  createApp,
+  createModule,
+  provideSingleton,
+  requireAuth,
+  type Authenticator,
+} from "@expressots/core/next";
+import { z } from "zod";
+
+@provideSingleton()
+class TokenAuthenticator implements Authenticator {
+  authenticate(request: Request) {
+    const token = process.env.API_TOKEN;
+    return token && request.headers.get("authorization") === `Bearer ${token}`
+      ? { details: { name: "Ada" } }
+      : undefined;
+  }
+}
+
+@controller("/users")
+class UserController {
+  @GET("/:id", { params: z.object({ id: z.string() }) })
+  find({ params }: { params: { id: string } }) {
+    return { by: "v5", id: params.id };
+  }
+}
+
+export const app = createApp([createModule([UserController], { name: "UserModule" })], {
+  prefix: "/api", // the same as v4's
+  authenticate: TokenAuthenticator,
+  guards: [requireAuth()],
+});
+```
+
+`AppExpress` builds its Express application inside `listen()`, and has no public method that returns a listener without opening a port. So `main.ts` starts it on a free port, closes that port, and passes requests to its server:
+
+```ts title="src/main.ts"
+import { bootstrap } from "@expressots/core";
+import { serve } from "@expressots/micro/node";
+import { app } from "./app";
+import { App } from "./v4/app";
+
+async function main(): Promise<void> {
+  const v4 = await bootstrap(App, { port: 0 });
+  const legacy = await v4.getHttpServer();
+  await new Promise((resolve) => legacy.close(resolve));
+
+  await serve(app, {
+    port: Number(process.env.PORT ?? 3000),
+    studio: false, // v4 starts the Studio agent
+    fallback: (req, res) => {
+      legacy.emit("request", req, res);
+    },
+  });
+}
+
+void main();
+```
+
+Start it with `API_TOKEN=secret`, then:
+
+```bash
+curl localhost:3000/api/users/1                                     # 401, from v5
+curl localhost:3000/api/users/1 -H 'authorization: Bearer secret'   # {"by":"v5","id":"1"}
+curl -X DELETE localhost:3000/api/users/1                           # 204, from v4: another method, same path
+curl localhost:3000/api/orders/7                                    # {"by":"v4","id":"7"}
+curl localhost:3000/api/nope                                        # 404, from v4
+```
+
+:::caution Close the v4 port
+While v4's own port is open, a caller can reach v4 directly, past v5. In the code above it is open while v4 starts, until its `postServerInitialization()` and its providers' `bootstrap()` have finished. Keep the `close()`, and do not expose other ports of the host.
+:::
+
+A plain Express application needs none of this: `serve(app, { port: 3000, fallback: expressApp })`.
+
+`serve()` runs the v5 providers' `bootstrap()` before it listens. If one fails, it rejects and the port is not opened.
+
+## Move a route
+
+1. Write the route in v5, with its guards. From then on v5 answers it.
+2. Delete the v4 method. A copy left behind is code nobody runs, and v4 middleware that rewrites requests, such as a method override, could still reach it.
+
+Methods move one at a time: in the example, v5 answers `GET /api/users/:id` and v4 answers `DELETE` on the same path. When v4 has no routes left, remove `fallback`, the v4 application and its packages.
+
+## What the fallback receives
+
+Node's own `IncomingMessage` and `ServerResponse`, with the URL and headers as they were sent and the body unread. v4's body parsers, uploads and streams work unchanged.
+
+- **v5 middleware runs first, for every request,** and can refuse one before v4 sees it.
+- **It must not read the body** of a request it lets through to v4: that request is answered with a 500 whose message says so. Read the body in a handler or in a route's own middleware.
+- **It cannot change v4's response,** which has already been sent. What `next()` returns then carries only the status, for logs and timing.
+- **v5 guards and interceptors do not run** for the fallback. v4 keeps its own.
+
+## Paths that are refused
+
+Some paths mean one thing to v5 and another to Express. `/users/..` is `/` in v5, as in a browser; in Express it is `/users/:id` with the id `..`. Handing it over could reach the old v4 copy of a route that v5 now guards. So when no v5 route matches such a path, v5 answers the 404 ([EXP2003](../errors/codes/exp2003.mdx)) itself:
+
+| In the path | Example |
+| ----------- | ------- |
+| A `.` or `..` segment, also written `%2e` | `/users/..`, `/users/%2e%2e` |
+| A backslash | `/orders\7` |
+| A raw `#` | `/orders/#/7` |
+| Two slashes at the end | `/orders/7//` |
+
+Browsers and HTTP clients do not normally send these. A query string is not affected, nor are names such as `/a..b` or `/.well-known`.
+
+v5 also keeps every request its own routes match, however it is written: `/Users/7/` is `/users/7`, `HEAD` goes with `GET`, and `OPTIONS` on a route's path is v5's.
+
+## Errors
+
+| The fallback | The caller gets |
+| ------------ | --------------- |
+| Throws, or returns a promise that rejects, before it answers | A 500 problem document, as for a v5 handler ([EXP2002](../errors/codes/exp2002.mdx)) |
+| Fails the same way after it has begun to answer | A closed connection: the status is already sent |
+| Has an error inside an Express or v4 handler | Express's answer, or that of v4's error handler |
+
+An error thrown later, in a timer or an event callback, reaches neither application and ends the process, as in any Node program.
+
+## CORS
+
+Each application sends the CORS headers of its own responses, so v4 keeps its CORS middleware and v5 needs one too. Preflights are different: v5 answers `OPTIONS` for every path that has a v5 route, listing v5's methods only. While a path is split between the two, answer preflights in v5's middleware, for both:
+
+```ts
+import type { Middleware } from "@expressots/micro";
+
+const ORIGIN = "https://shop.example";
+
+export const cors: Middleware = async (request, ctx, next) => {
+  if (request.method === "OPTIONS" && request.headers.has("access-control-request-method")) {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "access-control-allow-origin": ORIGIN,
+        "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE",
+        "access-control-allow-headers": "authorization, content-type",
+      },
+    });
+  }
+  const response = await next();
+  response.headers.set("access-control-allow-origin", ORIGIN); // v5's responses only
+  return response;
+};
+```
+
+Pass it as `createApp(..., { middleware: [cors] })`.
+
+## Studio
+
+Both applications start a Studio agent in development, on the same port. The second one retries for about four seconds and then gives up, so run one:
+
+- `serve(app, { studio: false })` keeps v4's, which shows v4's routes and requests.
+- `this.setStudio({ enabled: false })` in v4's `globalConfiguration()`, with `studio` left out of `serve()`, keeps v5's. In `configureServices()` it comes too late: the agent has started. v5's agent records the requests v5's routes answer, not those handed to the fallback.
+
+`EXPRESSOTS_STUDIO=false` turns both off.
+
+## Limits
+
+- **Stopping.** v4 handles `SIGTERM` and `SIGINT` and ends the process. It does not wait for requests v5 is still answering; have the load balancer drain them first. v4 logs "Server is not running" because its own port is already closed.
+- **`expressots check`** checks one application: v5's when `expressots.config.ts` has `preview: "v5"`, v4's without it.
+- **WebSockets** do not pass through `fallback`. Attach them to the server `serve()` returns.
+- **Your own server:** `toNodeHandler(app, { fallback })` gives the same listener for `https.createServer()`. Call `await app.start()` yourself before you listen.
+- **Cost:** a v5 route costs the same with a fallback as without. Handing a request over adds about 8 µs of CPU to Express's own cost, about 96 µs.
