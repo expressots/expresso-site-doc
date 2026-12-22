@@ -1,0 +1,36 @@
+---
+title: "EXP2007: Sign-in refused"
+description: "ExpressoTS framework code EXP2007: sign-in refused. What it means and how to fix it."
+---
+
+# EXP2007: Sign-in refused
+
+Answered with status 400 or 403, in every environment. Raised only in the [v5 preview](../../v5-preview/overview.mdx), by [`@expressots/auth`](../../v5-preview/sign-in.mdx).
+
+A sign-in did not finish: it expired, was started in another browser, was cancelled, or the account may not sign in.
+
+```json
+{
+  "type": "https://doc.expresso-ts.com/docs/errors/bad-request",
+  "title": "Sign-in failed",
+  "status": 400,
+  "detail": "This sign-in expired, or did not start in this browser at https://app.example.com. Sign in again.",
+  "instance": "/auth/github/callback",
+  "errorCode": "EXP2007"
+}
+```
+
+With `errorPath` set, the browser is sent to that page with `?error=EXP2007` instead.
+
+## Fix
+
+| Status | When | What to do |
+| ------ | ---- | ---------- |
+| 400 | More than ten minutes passed, or the callback was opened twice or in another browser | Sign in again |
+| 400 | The user opened the application at another address than `origin`, such as `127.0.0.1` for `localhost` | Open it at `origin`, or correct `origin` |
+| 400 | The user cancelled at the provider | Sign in again |
+| 400 | `returnTo` is not a path of this application, or is too long | Give a path, such as `/home` |
+| 403 | `onSignIn` returned `undefined` | Nothing, if the account is meant to be refused. Otherwise look at how `onSignIn` finds the user |
+| 403 | A page of another site tried to log the user out | Log out from a page of `origin` |
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

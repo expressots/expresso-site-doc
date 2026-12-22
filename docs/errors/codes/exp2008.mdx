@@ -1,0 +1,35 @@
+---
+title: "EXP2008: Sign-in provider failed"
+description: "ExpressoTS framework code EXP2008: sign-in provider failed. What it means and how to fix it."
+---
+
+# EXP2008: Sign-in provider failed
+
+Answered with status 502, in every environment. Raised only in the [v5 preview](../../v5-preview/overview.mdx), by [`@expressots/auth`](../../v5-preview/sign-in.mdx).
+
+The sign-in provider did not answer, refused the application, or sent an ID token that did not pass the checks.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Sign-in failed",
+  "status": 502,
+  "detail": "Sign-in with keycloak failed: its discovery document did not answer.",
+  "instance": "/auth/keycloak",
+  "errorCode": "EXP2008"
+}
+```
+
+`detail` says what to check, and the log has the same line. Neither repeats what the provider sent. With `errorPath` set, the browser is sent to that page with `?error=EXP2008` instead.
+
+## Fix
+
+| `detail` says | What to do |
+| ------------- | ---------- |
+| Check the client id and the client secret | Copy both again from the provider's console |
+| Register this application's callback URL with the provider | Register [`origin`, the prefix, then `/auth/<provider>/callback`](../../v5-preview/sign-in.mdx#register-the-callback-url) |
+| Its discovery document names another issuer | Write `issuer` exactly as the provider's `/.well-known/openid-configuration` does |
+| Something did not answer | See whether the provider is up and this server can reach it. It has ten seconds to answer |
+| Its ID token was refused | The reason follows. For "issued in the future", check this server's clock |
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

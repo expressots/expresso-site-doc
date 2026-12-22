@@ -10,6 +10,8 @@ ExpressoTS 4.6 ships the v5 API as a preview, imported from `@expressots/core/ne
 
 :::caution Preview
 Until 5.0, the preview can change between minor releases. Pin the exact version of `@expressots/core` in a project that uses it.
+
+4.6.0 is not on npm yet: the newest version there is 4.5.2. Until it is, [create an application from a checkout](#try-it-before-a-release).
 :::
 
 ## What changes
@@ -112,7 +114,7 @@ await serve(app, { port: 3000 });
 | `@OnEvent(E)` with `IEventHandler` | `@onEvent(E)` with `EventHandler`, listed in a module |
 | `IBootstrap`, `IShutdown` | `Bootstrap`, `Shutdown`: the same `bootstrap()` and `shutdown()` |
 | `AppError(message, status)`, `StatusCode` | The same |
-| Express middleware | micro middleware `(request, ctx, next)` |
+| Express middleware | micro middleware [`(request, ctx, next)`](./middleware.mdx#errors-in-middleware) |
 | helmet and CORS, from a middleware preset | [`secureHeaders()` and `cors({ origin })`](./middleware.mdx) |
 | `createTestApp(App)` | [`createTestApp(app)`](./testing.mdx) |
 
@@ -127,7 +129,8 @@ await serve(app, { port: 3000 });
 - [The application](./application.mdx): modules, providers, the container and the life cycle.
 - [Routes](./routes.mdx): controllers, schemas, the handler's object and the validation error.
 - [Guards and the principal](./guards.mdx).
+- [Sign in with Google, GitHub and OpenID Connect](./sign-in.mdx).
 - [Interceptors and events](./interceptors-events.mdx).
-- [CORS and security headers](./middleware.mdx).
+- [CORS, security headers and errors in middleware](./middleware.mdx).
 - [Testing](./testing.mdx).
 - [Move from v4 route by route](./beside-v4.mdx): a v4 application behind a v5 one, on one port.

@@ -1,0 +1,254 @@
+---
+sidebar_position: 4.5
+title: Sign in with Google, GitHub and OpenID Connect
+description: "@expressots/auth for the v5 preview: setup, the routes and the callback URL to register, onSignIn, sessions, Workers and the errors."
+---
+
+# Sign in with Google, GitHub and OpenID Connect
+
+`@expressots/auth` signs users in with Google, GitHub or any OpenID Connect provider, in a [v5 preview](./overview.mdx) application. It adds the routes, checks the provider's answer and keeps the session in a signed cookie. It runs on Node and on Workers, and has no dependency of its own.
+
+:::caution Preview, not on npm yet
+The package is new in 4.6.0, which is not released: the newest version on npm is 4.5.2, and `npm install @expressots/auth` fails until 4.6.0 is out. It works with `createApp()` from `@expressots/core/next`, not with a v4 application. Until 5.0 it can change between minor releases.
+:::
+
+:::danger Read this before you deploy
+- **Without `onSignIn`, every account of the provider is accepted.** Anyone with a Google account can sign in. [Refuse the others in `onSignIn`](#your-own-users-and-roles).
+- **Match users by `profile.id`, not by email.** An email can move to another person, and two providers can report the same one for different people.
+- **Logging out does not revoke a copied cookie.** It deletes the cookie from that browser only. A copy works until it [expires](#sessions).
+- **Use one secret per deployment.** Whoever learns a shared secret can sign sessions for every deployment that uses it.
+- **Limit the rate of `/auth/*` yourself**, in front of the application. The package does not.
+:::
+
+## Set it up
+
+From 4.6.0:
+
+```bash
+npm install @expressots/auth
+```
+
+```ts title="src/auth/auth.ts"
+import { createAuth, github, google } from "@expressots/auth";
+import { AccountSignInHandler } from "./account.sign-in";
+
+export const auth = createAuth({
+  origin: process.env.APP_ORIGIN, // "https://app.example.com", with no path
+  secret: process.env.AUTH_SECRET, // openssl rand -hex 32, its own for each deployment
+  providers: [
+    google({
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    }),
+    github({
+      clientId: process.env.GITHUB_CLIENT_ID,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET,
+    }),
+  ],
+  onSignIn: AccountSignInHandler, // who may sign in: see below
+});
+```
+
+```ts title="src/app.ts"
+import { createApp, requireAuth } from "@expressots/core/next";
+import { AppModule } from "./app.module";
+import { auth } from "./auth/auth";
+import { UserModule } from "./users/user.module";
+
+export const app = createApp([AppModule, UserModule, auth.module], {
+  prefix: "/api",
+  authenticate: auth.authenticator,
+  guards: [requireAuth()], // every route needs a caller unless it is public
+});
+```
+
+`auth.module` adds the routes, which are public. `auth.authenticator` reads the session on every guarded route.
+
+No setting has a default. If one is missing, the application does not start, and [EXP1011](../errors/codes/exp1011.mdx) names it. `createAuth()` reads its options when it is called, so in a test set the environment before the application is imported, for example in Jest's `setupFiles`.
+
+## Routes
+
+| Route | What it does |
+| ----- | ------------ |
+| `GET /auth/<provider>` | Sends the browser to the provider. `?returnTo=/path` says where to go afterwards; the default is `/` |
+| `GET /auth/<provider>/callback` | Where the provider sends the browser back |
+| `POST /auth/logout` | Deletes the session cookie. Answers 204, or a redirect with `?returnTo=/path` |
+
+`<provider>` is `google`, `github`, or the `id` you give `oidc()`. The routes come after `createApp()`'s `prefix`: with `prefix: "/api"` they are `/api/auth/google` and so on. `returnTo` is a whole path of this application, prefix included.
+
+```html
+<a href="/api/auth/google?returnTo=/api/me">Sign in with Google</a>
+<form method="post" action="/api/auth/logout?returnTo=/api"><button>Sign out</button></form>
+```
+
+Logging out works only from a page of `origin`. Another site that tries gets a 403.
+
+## Register the callback URL
+
+Register the application with each provider, and give it the callback URL: `origin`, then the prefix, then `/auth/<provider>/callback`. For the code above:
+
+| Provider | Register at | Callback URL |
+| -------- | ----------- | ------------ |
+| Google | [Google Cloud credentials](https://console.cloud.google.com/apis/credentials) | `https://app.example.com/api/auth/google/callback` |
+| GitHub | [GitHub developer settings](https://github.com/settings/developers) | `https://app.example.com/api/auth/github/callback` |
+
+On your machine, set `origin` to `http://localhost:3000` and register `http://localhost:3000/api/auth/google/callback`. Plain `http` is accepted for localhost only. The cookies are `Secure` there too: Chrome and Firefox accept that over `http`, Safari does not.
+
+The callback URL is made from `origin`, never from the request's `Host` header.
+
+## Your own users and roles
+
+`onSignIn` names a class that turns the provider's profile into your user. This is also where you refuse an account:
+
+```ts title="src/auth/account.sign-in.ts"
+import type { Profile, SignInHandler } from "@expressots/auth";
+import { inject, provideSingleton, type Identity } from "@expressots/core/next";
+import { UserRepository } from "../users/user.repository";
+
+/** What the session cookie holds: principal.details on every request. */
+export interface Account {
+  userId: number;
+}
+
+@provideSingleton()
+export class AccountSignInHandler implements SignInHandler<Account> {
+  private readonly users = inject(UserRepository);
+
+  async handle(profile: Profile): Promise<Identity<Account> | undefined> {
+    const user = await this.users.findByAccount(profile.id); // never by email
+    if (!user) return undefined; // 403
+    return { details: { userId: user.id }, roles: user.roles };
+  }
+}
+```
+
+To let new people in, create the user there instead of returning `undefined`.
+
+| `handle()` returns | What happens |
+| ------------------ | ------------ |
+| `{ details, roles }` | The session holds it. Keep it small: the cookie has a limit of 4096 bytes |
+| `undefined` | The account is refused with 403, [EXP2007](../errors/codes/exp2007.mdx). The session this browser had before ends too |
+| An error it throws | An `AppError` is answered with its status, anything else with 500 |
+| A `Response` | It is sent as it is, to start a session of your own. Then give `createApp()` your own [authenticator](./guards.mdx#who-is-calling) |
+
+| `profile` | What it is |
+| --------- | ---------- |
+| `id` | `"<provider>:<subject>"`, such as `google:1234`. The key to store an account by |
+| `provider`, `subject` | The two parts of `id` |
+| `name`, `email` | What the provider says. Either can be missing |
+| `emailVerified` | Whether the provider checked that the user owns the email. Check it before you use the email for anything |
+
+The second argument of `handle()` holds `claims` (all the provider said), `request` and `env`.
+
+:::warning One organization only
+Google's `params: { hd: "example.com" }` changes only the page Google shows. To admit one organization, check `claims.hd === "example.com"` in `onSignIn`.
+:::
+
+A route then reads who signed in, as with any [guard](./guards.mdx):
+
+```ts title="src/users/me.controller.ts"
+import { GET, controller, requireAuth, type Principal } from "@expressots/core/next";
+import type { Account } from "../auth/account.sign-in";
+
+@controller("/me")
+export class MeController {
+  @GET("/", { guards: [requireAuth<Account>()] })
+  me({ principal }: { principal: Principal<Account> }): Account {
+    return principal.details;
+  }
+}
+```
+
+Without `onSignIn`, `principal.details` is the `Profile`, and every account of the provider gets in.
+
+## Providers
+
+- `google({ clientId, clientSecret })`
+- `github({ clientId, clientSecret })`
+- `oidc({ id, issuer, clientId, clientSecret })`, for Keycloak, Auth0, Entra ID and others:
+
+```ts
+oidc({
+  id: "keycloak", // in the routes and in profile.id
+  issuer: "https://id.example.com/realms/main",
+  clientId: process.env.KEYCLOAK_CLIENT_ID,
+  clientSecret: process.env.KEYCLOAK_CLIENT_SECRET,
+});
+```
+
+Write `issuer` exactly as the provider's `/.well-known/openid-configuration` does. The profile comes from the ID token alone: a provider that puts the email only in its userinfo endpoint gives none.
+
+Each takes `scopes`, and `params` for more authorize parameters, such as `{ prompt: "select_account" }`. For an OAuth service with an API of its own, write a `Provider`: an object with `id`, `clientId`, `clientSecret`, `scopes`, `endpoints` and `user(get)`.
+
+The provider's access token is not kept or handed out. The package signs users in; it does not call APIs for them.
+
+## Sessions
+
+The session is in the cookie, not on the server.
+
+:::danger Logging out does not revoke the session
+It deletes the cookie from that browser. A copied cookie works until it expires, and its roles are those of the sign-in. Keep `sessionMaxAge` short. If you must revoke at once, start a session of your own in `onSignIn`.
+:::
+
+- The cookie is signed, not encrypted: the user can read what `onSignIn` returned.
+- It is `HttpOnly`, `Secure` and `SameSite=Lax`. Other sites cannot send it with a POST, so change data only in POST, PUT, PATCH and DELETE routes.
+- Your sibling subdomains can send it: `blog.example.com` is the same site as `app.example.com`. If you do not trust one, check the `Origin` header on those routes.
+
+| Option of `createAuth()` | Default | What it does |
+| ------ | ------- | ------------ |
+| `sessionMaxAge` | `28800` (8 hours) | Seconds until the user signs in again |
+| `errorPath` | A problem document | A page for failed sign-ins, such as `"/login"`. It gets `?error=EXP2007` |
+
+## The secret
+
+Use at least 32 random bytes, from `openssl rand -hex 32`, and **another one for each deployment**. A cookie from staging is refused in production even with the same secret, because `origin` is signed too. But whoever learns a shared secret can sign for both.
+
+To change it without signing everyone out, list both. The first signs, any verifies:
+
+```ts
+secret: [process.env.AUTH_SECRET, process.env.AUTH_SECRET_OLD],
+```
+
+Remove the old one after `sessionMaxAge`. If the secret leaked, do not list it: replace it at once.
+
+## On Workers
+
+Read the settings from the runtime. No `nodejs_compat` is needed:
+
+```ts
+import { createAuth, google } from "@expressots/auth";
+import { env } from "cloudflare:workers";
+
+export const auth = createAuth({
+  origin: env.APP_ORIGIN,
+  secret: env.AUTH_SECRET,
+  providers: [google({ clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET })],
+  onSignIn: AccountSignInHandler,
+});
+```
+
+A Worker starts on its first request. With a setting missing, every request is answered with 503, [EXP4003](../errors/codes/exp4003.mdx), and the log has EXP1011 with what is missing.
+
+## What it checks
+
+- **State** is random, in a signed cookie bound to the browser, the provider and `origin`. It lasts ten minutes, and the callback deletes it.
+- **PKCE** (S256) is used on every sign-in.
+- **ID tokens:** the signature (RS256 or ES256 only), issuer, audience, expiry, issue time and nonce.
+- **Discovery:** the document's issuer is the one you configured, and its endpoints are https.
+- **Redirects** go only to paths of `origin`.
+- **Errors and logs** never repeat what a provider sent. An answer over 1 MiB, or later than ten seconds, is refused.
+
+## Errors
+
+| Code | Status | Meaning | Fix |
+| ---- | ------ | ------- | --- |
+| [EXP1011](../errors/codes/exp1011.mdx) | None: the start stops | A setting is missing or cannot be used | The message names each one |
+| [EXP2007](../errors/codes/exp2007.mdx) | 400 | The sign-in expired, was cancelled, or began in another browser | Sign in again, at `origin` |
+| [EXP2007](../errors/codes/exp2007.mdx) | 403 | `onSignIn` refused the account, or another site tried to log out | |
+| [EXP2008](../errors/codes/exp2008.mdx) | 502 | The provider did not answer, refused the application, or its token was wrong | `detail` says what to check; the log has the same line |
+
+They are answered as problem documents, or at `errorPath` when you set it.
+
+## A whole application
+
+[`examples/16-oauth-sign-in`](https://github.com/expressots/expressots/tree/main/examples/16-oauth-sign-in) signs in with Google and GitHub, and its tests run the flow with no account. It needs the 4.6.0 packages too.

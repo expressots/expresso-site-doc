@@ -19,6 +19,10 @@ The framework owns the request lifecycle (verifying the request, extracting the 
 - **All examples:** [Example projects](./example-projects.mdx)
 :::
 
+:::tip Sign in with Google, GitHub or OpenID Connect
+For the v5 preview there is a package that does it: [`@expressots/auth`](../v5-preview/sign-in.mdx). It comes with 4.6.0, which is not on npm yet, and does not work with the v4 application of this guide.
+:::
+
 <img src={authFlow} alt="Authentication and authorization flow in ExpressoTS v4" />
 
 ## How the pieces fit
@@ -316,6 +320,7 @@ See [Testing](../features/testing.mdx) for the full surface (`createTestApp`, fl
 
 - [Guards](../features/guards.mdx): the full guard surface, including `UseGuards` composition.
 - [Authorization](../features/authorization.mdx): ABAC, permission hierarchy, guard caching.
+- [Sign in with Google, GitHub and OpenID Connect](../v5-preview/sign-in.mdx): `@expressots/auth`, for the v5 preview.
 - [Testing](../features/testing.mdx): `createTestServer` and the full test toolkit.
 
 ---
