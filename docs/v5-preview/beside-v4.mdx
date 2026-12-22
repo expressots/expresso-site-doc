@@ -126,6 +126,7 @@ async function main(): Promise<void> {
   await serve(app, {
     port: Number(process.env.PORT ?? 3000),
     studio: false, // v4 starts the Studio agent
+    shutdown: false, // v4 handles SIGTERM and SIGINT
     fallback: (req, res) => {
       legacy.emit("request", req, res);
     },
@@ -160,7 +161,7 @@ A plain Express application needs none of this: `serve(app, { port: 3000, fallba
 1. Write the route in v5, with its guards. From then on v5 answers it.
 2. Delete the v4 method. A copy left behind is code nobody runs, and v4 middleware that rewrites requests, such as a method override, could still reach it.
 
-Methods move one at a time: in the example, v5 answers `GET /api/users/:id` and v4 answers `DELETE` on the same path. When v4 has no routes left, remove `fallback`, the v4 application and its packages.
+Methods move one at a time: in the example, v5 answers `GET /api/users/:id` and v4 answers `DELETE` on the same path. When v4 has no routes left, remove `fallback`, `shutdown: false`, the v4 application and its packages.
 
 ## What the fallback receives
 
@@ -224,7 +225,7 @@ Both applications start a Studio agent in development, on the same port. The sec
 
 ## Limits
 
-- **Stopping.** v4 handles `SIGTERM` and `SIGINT` and ends the process. It does not wait for requests v5 is still answering; have the load balancer drain them first. v4 logs "Server is not running" because its own port is already closed.
+- **Stopping.** v4 handles `SIGTERM` and `SIGINT` and ends the process. It does not wait for requests v5 is still answering, and it ends the process before [`serve()`](./application.mdx#stopping) could finish them: have the load balancer drain them first. That is why the example passes `shutdown: false`. A plain Express application that handles no signals does not need it. v4 logs "Server is not running" because its own port is already closed.
 - **`expressots check`** checks one application: v5's when `expressots.config.ts` has `preview: "v5"`, v4's without it.
 - **WebSockets** do not pass through `fallback`. Attach them to the server `serve()` returns.
 - **Your own server:** `toNodeHandler(app, { fallback })` gives the same listener for `https.createServer()`. Call `await app.start()` yourself before you listen.

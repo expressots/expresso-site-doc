@@ -141,7 +141,8 @@ It shows where a module is going; it is not a finished migration. A file under `
 | `shadowed-route` | blocked | A route would also catch one of a module still on v4, since v5 answers first. Move both |
 | `shared-class` | blocked | A class is used by a module that moves and by one that stays, and each version would make its own |
 | `shutdown-signal` | changed | `shutdown()` reads the signal. v5 passes none |
-| `status-default` | changed | A route's status will differ, such as a returned text or an empty answer that was 201 |
+| `status-default` | changed | A route answered 204 and dropped the value its handler returns. It will answer 200 with it |
+| `string-html` | changed | A route returns a string. v4 sends it as `text/html`, v5 as `text/plain`. If it is HTML, return a [`Response`](../v5-preview/routes.mdx#what-a-handler-returns) |
 | `string-token` | blocked | A string or symbol token. Use a class |
 | `type-error` | blocked | The module, or a test of it, does not compile as rewritten. Gives the v4 line and TypeScript's message |
 | `unknown-code` | blocked | Code `upgrade` cannot read, such as a module list or a route path computed at run time. It does not guess |

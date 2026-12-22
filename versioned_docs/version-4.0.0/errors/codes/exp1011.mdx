@@ -1,0 +1,33 @@
+---
+title: "EXP1011: Sign-in is not configured"
+description: "ExpressoTS framework code EXP1011: sign-in is not configured. What it means and how to fix it."
+---
+
+# EXP1011: Sign-in is not configured
+
+Raised as an error by `createAuth()` from [`@expressots/auth`](../../v5-preview/sign-in.mdx), in every environment. Raised only in the [v5 preview](../../v5-preview/overview.mdx).
+
+`createAuth()` is missing a secret, or was given a setting it cannot use, so the application does not start. No setting has a default value: a sign-in that starts without one is not safe.
+
+```text
+createAuth() is missing settings it needs.
+  Requested by: createAuth()
+  Why: a sign-in that starts without them is not safe, so there are no default values.
+  Fix: Set these, from the environment:
+    - secret: at least 32 random bytes (each, in a list), e.g. from `openssl rand -hex 32`
+    - google's clientId: from the provider's console
+  Code: EXP1011
+```
+
+A mistake in the code, such as an empty `providers` list or two providers with one `id`, throws when `createAuth()` is called, so [`expressots check`](../../cli/check.mdx#v5-preview-applications) finds it. A missing value from the environment is found when the application starts, which `check` does not do.
+
+## Fix
+
+- Set each value the message names. It never repeats a value you gave.
+- **`origin`:** the address users open, with no path, such as `https://app.example.com`. `http` is accepted for localhost only.
+- **`secret`:** at least 32 random bytes, from `openssl rand -hex 32`. Use another one for each deployment.
+- **`clientId`, `clientSecret`:** from the provider's console.
+- **On Workers,** and in a test that calls `app.handler` itself, the application starts on its first request. Every request is then answered with 503, [EXP4003](./exp4003.mdx), and this error is in the log.
+- **"The session is larger than the 4096 bytes a browser keeps in a cookie":** this one is logged when a user signs in. Return less from `onSignIn`, such as only the user's id.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).
