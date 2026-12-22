@@ -11,14 +11,14 @@ description: createApp, createModule, @provide and typed tokens, scopes, the lif
 ```ts
 export const app = createApp([AppModule, UserModule, AuditModule], {
   prefix: "/api",                  // before every route
-  middleware: [cors()],            // micro middleware for every request
+  middleware: [secureHeaders(), cors({ origin: "https://app.example.com" })], // for every request
   authenticate: JwtAuthenticator,  // who is calling, on guarded routes
   guards: [requireAuth()],         // for every route but those marked public
   interceptors: [TimingInterceptor],
 });
 ```
 
-`createApp()` reads the modules, creates every provider and controller that lives once per application, and registers the routes. It does no I/O: connecting to a database waits for `bootstrap()`. A wiring mistake throws here, before anything starts, with a code and the fix.
+`createApp()` reads the modules, creates every provider and controller that lives once per application, and registers the routes. It does no I/O: connecting to a database waits for `bootstrap()`. A wiring mistake throws here, before anything starts, with a code and the fix. `cors()` and `secureHeaders()` come from [`@expressots/micro/middleware`](./middleware.mdx).
 
 The result is a value:
 
@@ -83,7 +83,18 @@ export class PaymentsProvider {
 
 Something made once per application cannot inject something made per request: that would carry one request's state into the next. It stops the start with [EXP1003](../errors/codes/exp1003.mdx).
 
-A controller sorts this out itself. It lives once per application unless it injects something made per request; then it is made per request. A controller made once per application is frozen, so a handler that keeps a caller's data on `this` throws instead of handing it to the next caller: keep it in the handler. `@controller("/reports", { scope: "request" })` asks for one per request.
+A controller sorts this out itself. It lives once per application unless it injects something made per request; then it is made per request. A controller made once per application is frozen, so a handler that keeps a caller's data on `this` throws instead of handing it to the next caller: keep it in the handler. A freeze is one level deep, so a field that holds an array, a plain object, a `Map` or a `Set` stops the start with [EXP1010](../errors/codes/exp1010.mdx):
+
+```ts
+@controller("/orders")
+export class OrderController {
+  private readonly orders = inject(OrderRepository);         // fine: what it injects is not checked
+  private readonly sizes = Object.freeze(["s", "m", "l"]);  // fine: a constant, frozen
+  private readonly recent: Order[] = [];                     // EXP1010: every caller would share it
+}
+```
+
+Keep state that callers are meant to share in a `@provideSingleton()` provider, and none in a `#private` field, which neither the check nor the freeze can see. `@controller("/reports", { scope: "request" })` asks for one per request.
 
 ## What stops the start
 
@@ -96,6 +107,9 @@ A controller sorts this out itself. It lives once per application unless it inje
 | [EXP1006](../errors/codes/exp1006.mdx) | Two modules provide the same token |
 | [EXP1007](../errors/codes/exp1007.mdx) | A route has guards and `createApp()` has no `authenticate` |
 | [EXP1008](../errors/codes/exp1008.mdx) | An `@onEvent` handler is made per request |
+| [EXP1009](../errors/codes/exp1009.mdx) | Two routes answer the same request |
+| [EXP1010](../errors/codes/exp1010.mdx) | A controller field holds something requests could change |
+| [EXP4006](../errors/codes/exp4006.mdx) | An option of `cors()` or `secureHeaders()` is not valid |
 
 ## The life cycle
 
@@ -119,6 +133,8 @@ export class DatabaseProvider implements Bootstrap, Shutdown {
 - When the server closes, `shutdown()` runs in the reverse order.
 
 ## Tests
+
+[`createTestApp(app)`](./testing.mdx) starts the application in a test, with requests, assertions and mocks. Without it, an application is a function of a request:
 
 ```ts
 const app = createApp([UserModule], { overrides: [{ provide: MailProvider, useValue: fakeMail }] });

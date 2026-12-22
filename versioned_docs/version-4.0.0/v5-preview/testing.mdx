@@ -1,0 +1,101 @@
+---
+sidebar_position: 5.6
+title: Testing
+description: Test a v5 preview application with createTestApp(app), in process and with no port, and what differs from testing a v4 application.
+---
+
+# Testing
+
+From 4.6, `createTestApp()` from `@expressots/core/testing` takes a v5 application: the `app` that `createApp()` returns, not a class. Requests are answered in process, with no server and no port.
+
+```ts title="test/users.spec.ts"
+import { randomBytes } from "node:crypto";
+import { createTestApp, type TestAppResult } from "@expressots/core/testing";
+import { app } from "../src/app";
+
+const ADMIN = randomBytes(32).toString("hex");
+const MEMBER = randomBytes(32).toString("hex");
+
+describe("users", () => {
+  let test: TestAppResult;
+  beforeAll(async () => {
+    test = await createTestApp(app, {
+      env: { ADMIN_TOKEN: ADMIN, MEMBER_TOKEN: MEMBER },
+      autoCleanup: false,
+    });
+  });
+  afterAll(() => test.cleanup());
+
+  it("denies a caller with no token", async () => {
+    await test.request
+      .get("/api/users")
+      .expectStatus(401)
+      .expectHeader("www-authenticate", "Bearer")
+      .expectBodyPath("errorCode", "EXP2005")
+      .execute();
+  });
+
+  it("creates a user", async () => {
+    const { body } = await test.request
+      .post("/api/users")
+      .auth(MEMBER)
+      .send({ name: "Grace", email: "grace@example.com" })
+      .expectStatus(201)
+      .execute();
+    expect(body.name).toBe("Grace");
+  });
+});
+```
+
+This runs against the [`v5-preview` template](./overview.mdx#try-the-template), whose own `test/app.spec.ts` tests more of it the same way.
+
+- **`.execute()` sends the request.** Without it nothing is sent and nothing is checked.
+- **Pass `autoCleanup: false` inside `beforeAll`**, and call `cleanup()` in `afterAll`. By default `createTestApp()` registers its own `afterAll`, which Jest allows only while tests are being defined.
+- **Each call makes the application again** from its modules and starts it, so tests share no instances, and an application that failed to start in one test starts in the next.
+- **`cleanup()`** waits for deferred work, such as `emit(event, { defer: true })`, then runs every `shutdown()` and puts the environment back.
+
+## Replace a provider
+
+```ts
+const test = await createTestApp(app, {
+  mockProviders: [
+    { provide: MailProvider, useValue: { welcome: jest.fn() } },
+    { provide: API_KEY, useValue: "test-key" }, // a token()
+  ],
+  autoCleanup: false,
+});
+```
+
+`provide` is a class or a typed token, with `useValue`, `useFactory` or `useClass`. The mock is in place before anything is created, so a singleton that injects it gets it too. `test.app.get(MailProvider)` gives the instance the application uses.
+
+## Set variables
+
+`env` sets `process.env` before the providers are created, so constructors and `bootstrap()` see it, and `NODE_ENV` is `test`. Code that ran when the test imported the application, such as `useValue: process.env.API_KEY` in a module, has already read its value: replace that provider instead.
+
+## A start that must fail
+
+When a provider's `bootstrap()` throws, `createTestApp()` rejects with its error:
+
+```ts
+await expect(createTestApp(app, { env: { ADMIN_TOKEN: "short" } })).rejects.toThrow("Set ADMIN_TOKEN");
+```
+
+A wiring mistake throws earlier, from `createApp()` itself, when the test imports `app`.
+
+## What differs from v4
+
+The requests, the assertions, `mockProviders`, `env`, `snapshotRequest()` and `loadTest()` are those of the [testing module](../features/testing.mdx). To move a v4 test, change `createTestApp(App)` to `createTestApp(app)`, then look for these:
+
+| | v4 | v5 preview |
+| -- | -- | ---------- |
+| `@POST` with no `status` | 201 | 200 |
+| A handler that returns `undefined` | 404 on a GET | 204 |
+| An error's body | A problem document with `problemJson: true` | Always a [problem document](../errors/index.mdx): read `title`, `detail` and `errorCode` |
+| A guard with no caller | 401 or 403 | 401 with `WWW-Authenticate`; 403 only for a known caller |
+| `port`, `baseUrl` | The server's | `port` is 0; `baseUrl` works only in `request()`, `snapshotRequest()` and `loadTest()` |
+| Headers a server adds, such as `content-length` and `date` | Present | Absent |
+| `getHttpServer()` | The server | Throws [EXP4007](../errors/codes/exp4007.mdx) |
+| `overrideProvider()`, `container.rebind()` | Replace a provider after the start | Throw EXP4007: use `mockProviders` |
+| Providers named by a string or symbol | Allowed | `get()` and `mockProviders` throw EXP4007: name the class or the `token()` |
+
+To test over a real socket, such as for WebSockets, use `serve(app, { port: 0 })` from `@expressots/micro/node`. A handler gets no `env` binding here: to pass a Worker's, call [`app.handler(request, env)`](./application.mdx#tests).

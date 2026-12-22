@@ -88,6 +88,18 @@ A middleware answers by returning a value, as a handler does, or lets the reques
 
 Express middleware does not run here: `(req, res, next)` functions need `micro()` from `@expressots/adapter-express`.
 
+### CORS and security headers
+
+From 4.6, `@expressots/micro/middleware` has both. Add them before the routes:
+
+```typescript
+import { cors, secureHeaders } from "@expressots/micro/middleware";
+
+app.use(secureHeaders(), cors({ origin: "https://app.example.com" }));
+```
+
+`origin` is required, and `cors()` answers preflight requests itself. `secureHeaders()` sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Cross-Origin-Resource-Policy`; HSTS and a content security policy are sent when you give them a value. A wrong option stops the start with [`EXP4006`](../errors/codes/exp4006.mdx). [CORS and security headers](../v5-preview/middleware.mdx) lists every option.
+
 ## Errors
 
 Every error is answered with a problem document (RFC 9457, `application/problem+json`), with the same types and codes as the rest of ExpressoTS:

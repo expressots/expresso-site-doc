@@ -46,7 +46,7 @@ The CLI is grouped by what stage of the app's life it serves.
 | ------- | ------ | -------------------------------------------------------- | ---- |
 | `dev`   | (none)  | Local dev server with `tsx watch`. Optional `--container` flag for the Docker flow. | [running](./running.mdx#dev) |
 | `build` | (none)  | Compile to JavaScript with `tsc`. Rewrites alias imports in opinionated projects. | [running](./running.mdx#build) |
-| `prod`  | (none)  | Run the compiled output with `node`                      | [running](./running.mdx#prod) |
+| `prod`  | (none)  | Run the compiled output with `NODE_ENV=production`       | [running](./running.mdx#prod) |
 | `container-dev` | `cdev`, `docker-dev` | Compose-based dev workflow (start, stop, attach, shell, status, logs). | [running](./running.mdx#container-dev) |
 
 ### Dependencies
@@ -73,6 +73,7 @@ The CLI is grouped by what stage of the app's life it serves.
 
 | Command     | Alias | Purpose                                                            | Page |
 | ----------- | ----- | ------------------------------------------------------------------ | ---- |
+| `upgrade`   | (none) | Report which modules of a v4 project can move to the v5 API, and what blocks the rest | [upgrade](./upgrade.mdx) |
 | `info`      | `i`   | Print OS, Node, CLI bundle version, and project info from `package.json` | [info](./info.mdx#info) |
 | `resources` | `r`   | Print the table of all commands and `generate` schematics (cheat sheet) | [info](./info.mdx#resources) |
 | `--help`    | (none) | yargs-generated help; works on every command (`expressots <cmd> --help`) | (none) |

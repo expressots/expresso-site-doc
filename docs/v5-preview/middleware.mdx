@@ -1,0 +1,115 @@
+---
+sidebar_position: 5.3
+title: CORS and security headers
+description: cors() and secureHeaders() from @expressots/micro/middleware, their defaults and options, for the v5 preview and for micro().
+---
+
+# CORS and security headers
+
+`@expressots/micro/middleware`, new in 4.6, has two middleware: `cors()` and `secureHeaders()`. They work in `createApp()` and in [`micro()` from `@expressots/micro`](../guides/micro-runtime.mdx), on Node and on Workers. An application that does not import the entry carries none of its code.
+
+```ts title="src/app.ts"
+import { createApp, requireAuth } from "@expressots/core/next";
+import { cors, secureHeaders } from "@expressots/micro/middleware";
+
+export const app = createApp([AppModule, UserModule], {
+  prefix: "/api",
+  middleware: [secureHeaders(), cors({ origin: "https://app.example.com" })],
+  authenticate: TokenAuthenticator,
+  guards: [requireAuth()],
+});
+```
+
+With `micro()`, add them before the routes:
+
+```ts
+app.use(secureHeaders(), cors({ origin: "https://app.example.com" }));
+```
+
+- **List them for the application, not on a route.** A browser's preflight request matches no route, so `cors()` on a route never sees it.
+- **They cover every answer of the application:** errors, a guard's 401 and 403, and 404s. `cors()` answers a preflight itself, so middleware listed after it does not run for one: list `secureHeaders()` first to have its headers there too.
+- **A header the handler sets on its own `Response` stays**, such as a policy with a nonce.
+- **What a [`fallback`](./beside-v4.mdx#cors) answers keeps its own headers.** Preflights are the exception: `cors()` answers those for every path.
+
+## cors()
+
+`origin` is required. There is no default, so no application is open to every site by accident:
+
+```ts
+cors({ origin: "https://app.example.com" });                                  // one origin
+cors({ origin: ["https://app.example.com", "https://admin.example.com"] });   // a list
+cors({ origin: "https://app.example.com", credentials: true });               // with cookies
+cors({ origin: (origin) => /^https:\/\/[a-z0-9-]+\.example\.com$/.test(origin) }); // a pattern
+cors({ origin: "*" });                                                        // any site, without cookies
+```
+
+The options have the names of the `cors` package:
+
+| Option | Default | Takes |
+| ------ | ------- | ----- |
+| `origin` | None: required | An origin, a list, `"*"`, or a function `(origin) => boolean`, which must not be async |
+| `credentials` | `false` | `true` lets the browser send cookies. Only with named origins or a function, never with `"*"` |
+| `methods` | GET, HEAD, POST, PUT, PATCH, DELETE | A list |
+| `allowedHeaders` | Content-Type, Authorization, X-Requested-With | A list. The headers a preflight asks for are never echoed back |
+| `exposedHeaders` | None | A list: the response headers a page may read |
+| `maxAge` | `600` | Seconds a browser keeps a preflight's answer; `0` keeps none |
+
+An origin is written as a browser sends it, a scheme and a host with no path: `https://app.example.com`, not `https://app.example.com/`.
+
+:::caution CORS is not access control
+It decides which pages may read an answer. The request is still handled, and a caller that is not a browser ignores it. Who may call a route is a [guard's](./guards.mdx) work.
+:::
+
+## secureHeaders()
+
+Four headers are sent by default:
+
+| Header | Value | Option |
+| ------ | ----- | ------ |
+| `X-Content-Type-Options` | `nosniff` | `xContentTypeOptions` |
+| `X-Frame-Options` | `SAMEORIGIN` | `xFrameOptions` |
+| `Referrer-Policy` | `no-referrer` | `referrerPolicy` |
+| `Cross-Origin-Resource-Policy` | `same-origin` | `crossOriginResourcePolicy` |
+
+Each option has helmet's name and takes the header's value, or `false` to leave the header out. helmet's other headers are sent only when you give them a value. Two of them are yours to decide:
+
+- **`strictTransportSecurity`**, when the domain is always served over HTTPS. A browser keeps to it until it expires.
+- **`contentSecurityPolicy`**, when the application serves HTML.
+
+```ts
+secureHeaders({
+  xFrameOptions: "DENY",
+  referrerPolicy: false,
+  strictTransportSecurity: "max-age=31536000; includeSubDomains",
+  contentSecurityPolicy: {
+    directives: { scriptSrc: ["'self'", "https://cdn.example.com"], upgradeInsecureRequests: null },
+    reportOnly: true,
+  },
+});
+```
+
+`contentSecurityPolicy` takes the whole policy as a string, or `{ directives }`: changes to helmet's default policy, where `null` leaves a directive out. `{}` sends helmet's policy as it is. `reportOnly: true` reports what the policy would block, and blocks nothing.
+
+The others are `crossOriginEmbedderPolicy`, `crossOriginOpenerPolicy`, `originAgentCluster`, `permissionsPolicy`, `xDnsPrefetchControl`, `xDownloadOptions`, `xPermittedCrossDomainPolicies` and `xXssProtection`.
+
+## A wrong option stops the start
+
+Both read their options once, when they are called. An option they cannot use throws [EXP4006](../errors/codes/exp4006.mdx) with its fix, before anything listens, so [`expressots check`](../cli/check.mdx#v5-preview-applications) finds it:
+
+```text
+cors() cannot use undefined as origin.
+  Requested by: cors({ origin })
+  Fix: Name the origins, e.g. origin: "https://app.example.com", or "*" for any site, without credentials.
+  Code: EXP4006
+```
+
+That is also the answer when `origin` comes from an environment variable that is not set: it never becomes `"*"`.
+
+## Coming from v4
+
+| v4 | v5 preview |
+| -- | ---------- |
+| `this.Middleware.security()`, or the `api` preset | `secureHeaders()` and `cors({ origin })` in `createApp()`'s `middleware` |
+| CORS for any origin, unless you name some | `origin` has to be written |
+| helmet's defaults, HSTS and CSP among them | Four headers; HSTS and CSP when you give them a value |
+| The preset's rate limit and compression | None: do it in your proxy, or write [middleware](../guides/micro-runtime.mdx#middleware) |

@@ -97,6 +97,17 @@ After editing framework code, re-run `pnpm pack:local` (fast — only changed pa
 ExpressoTS uses inversify + reflect-metadata for dependency injection. Symlink-based linking can load a second copy of reflect-metadata, which silently breaks decorator metadata and container resolution. Packed tarballs also exercise exactly what gets published — the `exports` map, dual CJS/ESM entry points, and the `files` whitelist.
 :::
 
+### A v5 preview application in one command
+
+```bash
+pnpm try-v5 ../my-v5-app              # --pm npm (default) | pnpm | yarn | bun
+cd ../my-v5-app && npm run dev        # then: curl http://localhost:3000/api/health
+```
+
+`try-v5` installs and builds the monorepo, scaffolds your checkout's `templates/v5-preview` with your CLI, as `expressots new my-v5-app --preview` does, and installs it from tarballs of your build. The folder must be new and outside the monorepo.
+
+After a change to the framework, `pnpm pack:local --link ../my-v5-app` rebuilds and reinstalls. It works for any application, and replaces the tarballs in `.local-packs/`: run it for an older application before you reinstall that one. To remove the application, delete its folder.
+
 ## Working on templates and examples
 
 The `templates/` directory in the monorepo is the **source of truth**. On every release it is synced to the standalone [expressots/templates](https://github.com/expressots/templates) repository and tagged, which is where the CLI scaffolds from. Open template PRs against the monorepo — never against the templates repository directly.
