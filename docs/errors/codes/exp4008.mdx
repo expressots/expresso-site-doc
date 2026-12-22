@@ -1,0 +1,31 @@
+---
+title: "EXP4008: Environment is not valid"
+description: "ExpressoTS framework code EXP4008: environment is not valid. What it means and how to fix it."
+---
+
+# EXP4008: Environment is not valid
+
+Raised as an error by [`defineEnv()`](../../v5-preview/environment.mdx) from `@expressots/core/next`, in every environment, when the application loads. Raised only in the [v5 preview](../../v5-preview/overview.mdx). The application does not start.
+
+Environment variables are missing, or the schema refuses them, or `defineEnv()` cannot use the schema. The message names every variable at once and shows no value.
+
+```text
+The environment is not valid: DATABASE_URL is missing; PORT is not valid (too_big).
+  Requested by: defineEnv()
+  Why: An empty variable counts as missing. Values are not shown, nor the schema's messages, which can repeat them.
+  Fix: Set DATABASE_URL, PORT as the schema asks: in .env (read only with node --env-file-if-exists=.env), the platform's settings, or a Worker's wrangler vars and secrets (.dev.vars locally).
+  Code: EXP4008
+```
+
+## Fix
+
+| The message says | Do this |
+| ---------------- | ------- |
+| A variable is missing | Set it, or give it a default in the schema. An empty one (`PORT=`) counts as missing: to accept it, write `.default("")` |
+| A variable is not valid | Set it as the schema asks. The word in brackets says what is wrong, such as `too_big` or `invalid_format` |
+| A variable is missing that is in `.env` | Start Node with `--env-file-if-exists=.env`. In a test, set it at the top of `jest.config.ts` |
+| `There is no process.env here` | On Workers, pass the bindings: `defineEnv(schema, env)`, with `env` from `cloudflare:workers` |
+| `the schema as a whole is not valid` | Use `z.object()`, not `z.strictObject()`: the environment always has other variables |
+| `defineEnv() got no result from its schema` | Pass one synchronous schema that reports a wrong value as an issue: `z.url()`, not a transform that calls `new URL()` |
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

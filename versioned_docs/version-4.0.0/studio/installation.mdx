@@ -102,7 +102,7 @@ export class App extends AppExpress {
 }
 ```
 
-`setStudio()` accepts `enabled`, `port`, `dbPath`, and `serviceName`. Call it before the server starts listening (e.g. in `globalConfiguration()`) so the agent picks the config up during initialization.
+`setStudio()` accepts `enabled`, `port`, `dbPath`, and `serviceName`. Call it in `globalConfiguration()`. The agent starts before `configureServices()`, so settings made there are ignored.
 
 ## Environment variables
 

@@ -1,0 +1,105 @@
+---
+sidebar_position: 2.5
+title: Environment variables
+description: defineEnv() checks and types the environment variables a v5 preview application needs, on Node and on Workers, and how to inject and test them.
+---
+
+# Environment variables
+
+`defineEnv(schema)` checks the variables your application needs when it loads, and types them. It is new in 4.6.0, which is not on npm yet.
+
+```ts title="src/env.ts"
+import { defineEnv, token } from "@expressots/core/next";
+import { z } from "zod";
+
+export const env = defineEnv(
+  z.object({
+    DATABASE_URL: z.url(),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  }),
+);
+
+export const ENV = token<typeof env>("ENV"); // to inject it: see below
+```
+
+```ts title="src/main.ts"
+import { serve } from "@expressots/micro/node";
+import { app } from "./app";
+import { env } from "./env";
+
+void serve(app, { port: env.PORT }); // a number
+```
+
+The schema is any synchronous [Standard Schema](https://standardschema.dev) of an object: zod, valibot, arktype. A variable is text, so write a number as `z.coerce.number()` and a boolean as `z.stringbool()`. The result is frozen.
+
+An application that does not call `defineEnv()` carries none of its code.
+
+## A missing or wrong variable stops the start
+
+[EXP4008](../errors/codes/exp4008.mdx) names all of them at once:
+
+```text
+The environment is not valid: DATABASE_URL is missing; PORT is not valid (too_big).
+  Requested by: defineEnv()
+  Why: An empty variable counts as missing. Values are not shown, nor the schema's messages, which can repeat them.
+  Fix: Set DATABASE_URL, PORT as the schema asks: in .env (read only with node --env-file-if-exists=.env), the platform's settings, or a Worker's wrangler vars and secrets (.dev.vars locally).
+  Code: EXP4008
+```
+
+- **It never shows a value**, nor the schema's own messages, which can repeat one.
+- **An empty variable counts as missing**, as `PORT=` in a `.env` file. The default applies, or the start is refused. To accept an empty one, write `.default("")`.
+- **[`expressots check`](../cli/check.mdx#v5-preview-applications) finds it too**, when `src/app.ts` or a file it imports calls `defineEnv()`.
+
+## Where the variables come from
+
+**Node:** `process.env`. Node itself reads the file: `node --env-file-if-exists=.env`. The `dev` and `prod` scripts of the [`v5-preview` template](./overview.mdx#try-the-template) do this.
+
+An application moved by [`expressots upgrade`](./migrate-to-v5.mdx) has a `src/env.ts` already, which calls `loadEnvSync()`. Keep that call, and write `defineEnv()` after it in the same file.
+
+**Workers:** pass the bindings as the second argument.
+
+```ts title="src/env.ts"
+import { defineEnv } from "@expressots/core/next";
+import { env as bindings } from "cloudflare:workers";
+import { z } from "zod";
+
+export const env = defineEnv(z.object({ API_URL: z.url() }), bindings);
+```
+
+## In a class
+
+List the value in a module, and inject it by its token:
+
+```ts title="src/app.module.ts"
+import { createModule } from "@expressots/core/next";
+import { ENV, env } from "./env";
+import { HealthController } from "./health.controller";
+
+export const AppModule = createModule([HealthController, { provide: ENV, useValue: env }]);
+```
+
+```ts title="src/database.provider.ts"
+import { inject, provideSingleton } from "@expressots/core/next";
+import { ENV } from "./env";
+
+@provideSingleton()
+export class DatabaseProvider {
+  private readonly url = inject(ENV).DATABASE_URL; // string
+}
+```
+
+## In a test
+
+Replace it with [`mockProviders`](./testing.mdx#replace-a-provider):
+
+```ts
+const test = await createTestApp(app, {
+  mockProviders: [{ provide: ENV, useValue: { DATABASE_URL: "postgres://localhost/test", PORT: 3000 } }],
+});
+```
+
+The variables are read when the test imports `app.ts`, before `createTestApp()` runs, so its `env` option comes too late for them. A variable with no default needs a test value at the top of `jest.config.ts`:
+
+```ts title="jest.config.ts"
+process.env.DATABASE_URL ??= "postgres://localhost/test";
+```

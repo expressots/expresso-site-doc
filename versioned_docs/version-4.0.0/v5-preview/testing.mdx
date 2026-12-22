@@ -68,7 +68,7 @@ const test = await createTestApp(app, {
 
 ## Set variables
 
-`env` sets `process.env` before the providers are created, so constructors and `bootstrap()` see it, and `NODE_ENV` is `test`. Code that ran when the test imported the application, such as `useValue: process.env.API_KEY` in a module, has already read its value: replace that provider instead.
+`env` sets `process.env` before the providers are created, so constructors and `bootstrap()` see it, and `NODE_ENV` is `test`. Code that ran when the test imported the application, such as `useValue: process.env.API_KEY` in a module, has already read its value: replace that provider instead. That is also so for [`defineEnv()`](./environment.mdx#in-a-test).
 
 ## A start that must fail
 

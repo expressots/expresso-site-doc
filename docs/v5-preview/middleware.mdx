@@ -1,12 +1,23 @@
 ---
 sidebar_position: 5.3
-title: CORS and security headers
-description: cors() and secureHeaders() from @expressots/micro/middleware, their defaults and options, and errors in middleware, for the v5 preview and for micro().
+title: Middleware
+description: CORS, security headers, a rate limit, a request log and the logs of production, for the v5 preview and for micro().
 ---
 
-# CORS and security headers
+# Middleware
 
-`@expressots/micro/middleware`, new in 4.6.0, which is not on npm yet, has two middleware: `cors()` and `secureHeaders()`. They work in `createApp()` and in [`micro()` from `@expressots/micro`](../guides/micro-runtime.mdx), on Node and on Workers. An application that does not import the entry carries none of its code.
+Four middleware are new in 4.6.0, which is not on npm yet:
+
+| Middleware | Import from | What it does |
+| ---------- | ----------- | ------------ |
+| [`cors()`](#cors) | `@expressots/micro/middleware` | Says which sites may read an answer |
+| [`secureHeaders()`](#secureheaders) | `@expressots/micro/middleware` | Sends security headers |
+| [`requestLog()`](#request-log) | `@expressots/micro/middleware` | Writes a line for each answered request |
+| [`rateLimit()`](#rate-limit) | `@expressots/micro/node` | Limits how often one client may call. Node only |
+
+## CORS and security headers
+
+`cors()` and `secureHeaders()` work in `createApp()` and in [`micro()` from `@expressots/micro`](../guides/micro-runtime.mdx), on Node and on Workers. An application carries only the ones it imports.
 
 ```ts title="src/app.ts"
 import { createApp, requireAuth } from "@expressots/core/next";
@@ -93,9 +104,125 @@ secureHeaders({
 
 The others are `crossOriginEmbedderPolicy`, `crossOriginOpenerPolicy`, `originAgentCluster`, `permissionsPolicy`, `xDnsPrefetchControl`, `xDownloadOptions`, `xPermittedCrossDomainPolicies` and `xXssProtection`.
 
+## Rate limit
+
+`rateLimit()` from `@expressots/micro/node` answers a client past 100 requests a minute with 429, a problem document with `Retry-After`. It runs before guards, schemas and the handler. Put it on the routes that need it, such as sign-in, not on the whole application: people behind one address share a limit.
+
+```ts
+import { POST, controller, inject } from "@expressots/core/next";
+import { rateLimit } from "@expressots/micro/node";
+
+@controller("/sessions")
+export class SessionController {
+  private readonly openSession = inject(OpenSessionUseCase);
+
+  @POST("/", { public: true, body: SignInSchema, middleware: [rateLimit({ windowMs: 60_000, max: 10 })] })
+  signIn({ body }: { body: SignInDTO }): Promise<Session> {
+    return this.openSession.execute(body);
+  }
+}
+```
+
+:::warning Behind a proxy or a load balancer, set `trustProxy`
+Without it every client has the proxy's address, so all of them share one limit. See [Behind a proxy](#behind-a-proxy).
+:::
+
+| Option | Default | Takes |
+| ------ | ------- | ----- |
+| `windowMs` | `60000` | The window in milliseconds, 1000 or more |
+| `max` | `100` | Requests a client may make in it, 1 or more |
+
+- **`max` requests may come at once**, and they come back evenly: with 10 a minute, one every six seconds.
+- **Each call is a limit of its own.** To share one between routes, keep it in a variable: `const signInLimit = rateLimit()`.
+- **Each process counts for itself.** With four processes a client gets up to four times the limit, and a restart forgets the counts. For one limit across processes, use your proxy's.
+- **An IPv6 client** is counted by its /64, since one subscriber has that many addresses.
+- **Memory is bounded:** at most 100,000 clients for each of two windows, about 14 MiB, or 30 with IPv6. Past that the client seen first is forgotten.
+- **Without a client address**, as in a [test](./testing.mdx), requests share one limit, and a warning says so.
+- **On Workers**, use Cloudflare's own rate limiting: a Worker's memory is not shared between its instances.
+
+The routes of `@expressots/auth` need [a middleware around it](./sign-in.mdx#limit-the-rate-of-sign-ins).
+
+## Behind a proxy
+
+`clientAddress(request)`, from `@expressots/micro/node`, is the caller's IP address, in a handler, a guard or an authenticator. In middleware and in `micro()` it is `ctx.clientAddress`:
+
+```ts
+import { clientAddress } from "@expressots/micro/node";
+
+@GET("/whoami", { public: true })
+whoami({ request }: { request: Request }): { address?: string } {
+  return { address: clientAddress(request) };
+}
+```
+
+It is the address at the other end of the socket, so behind a proxy it is the proxy's, for every client. `X-Forwarded-For` is ignored, since anyone can send it. Say which proxies are yours:
+
+```ts
+await serve(app, { port: 3000, trustProxy: 1 }); // one proxy or load balancer in front
+await serve(app, { port: 3000, trustProxy: ["10.0.0.0/8", "2001:db8:1::/48"] }); // or their addresses
+```
+
+The header is then read from its right end, past your proxies and no further.
+
+:::caution Give the exact number
+With a number too high, a client can choose its address. Give a number only when clients cannot reach the application around the proxies.
+:::
+
+- **A setting that would trust everyone**, such as `true` or `"0.0.0.0/0"`, stops the start with [EXP4006](../errors/codes/exp4006.mdx).
+- **A request that did not come through that many proxies** has the socket's address.
+- **Left out**, the first request with the header is reported in the log. `trustProxy: false` says there is no proxy.
+- **`toNodeHandler(app, { trustProxy })`** takes it too.
+- **It is `undefined`** on a Unix socket without `trustProxy`, on a copy of the request (`request.clone()`) and on other runtimes. On Workers, read `request.headers.get("cf-connecting-ip")`: Cloudflare sets it there, and only there.
+
+## Request log
+
+`requestLog()` writes one line for each answered request. Without it, requests are not logged. It works on every runtime:
+
+```ts
+import { cors, requestLog } from "@expressots/micro/middleware";
+
+export const app = createApp([AppModule], {
+  middleware: [requestLog(), cors({ origin: "https://app.example.com" })],
+});
+```
+
+```text
+GET /api/users/7 200 3.12 ms 203.0.113.9
+```
+
+That is the method, the path, the status, the duration and the client's address. In production it is [a line of JSON](#logs-in-production).
+
+- **Put it first.** It logs what is answered after it: 404s, refusals, 429s, preflights and errors too. What a middleware before it answers is not logged.
+- **It never logs the query string, headers, cookies or bodies.** It logs the path, so do not put a secret in one.
+- **The client's address is personal data** in many countries. `requestLog({ clientAddress: false })` leaves it out. Behind a proxy it needs [`trustProxy`](#behind-a-proxy).
+- **The duration** runs until the response is made, not until it is sent. On Workers the clock moves only when the Worker waits for something.
+- **A request Node cannot read as HTTP**, or whose URL is not valid, is answered with 400 before any middleware, and is not logged.
+
+## Logs in production
+
+From 4.6, what the framework logs in production is one line of JSON for each entry, so a log collector keeps a stack together. That covers unexpected errors, failed event handlers and `waitUntil()` work, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [The environment](./application.mdx#the-environment) decides which.
+
+```json
+{"time":"2026-12-22T10:00:00.000Z","level":"info","severity":"INFO","message":"Listening on http://[::]:3000","address":"::","port":3000,"routes":12,"environment":"production"}
+{"time":"2026-12-22T10:00:07.120Z","level":"error","severity":"ERROR","message":"Unhandled error in GET /api/users/7","method":"GET","path":"/api/users/7","error":{"message":"no rows","name":"Error","stack":"Error: no rows\n    at ..."}}
+```
+
+| Field | What it is |
+| ----- | ---------- |
+| `time`, `message` | ISO 8601 in UTC, and what happened |
+| `level`, `severity` | `info`, `warn` or `error`, and the same in Google Cloud's words |
+| `error` | `name`, `message`, `stack` and `cause`, which is an error again |
+| `method`, `path` | The request's. The path has no query string |
+| `statusCode`, `durationMs`, `clientAddress` | From [`requestLog()`](#request-log) |
+| `address`, `port`, `routes`, `environment` | From the start of `serve()`; `routes` is a count |
+
+Errors and warnings go to stderr, the rest to stdout. An error's message is logged as it is: do not put a password or a token in one.
+
+This is not a logger for your own code, and there is nothing to configure or inject: use `console` or the library you like.
+
 ## A wrong option stops the start
 
-Both read their options once, when they are called. An option they cannot use throws [EXP4006](../errors/codes/exp4006.mdx) with its fix, before anything listens, so [`expressots check`](../cli/check.mdx#v5-preview-applications) finds it:
+Each middleware reads its options once, when it is called. An option it cannot use throws [EXP4006](../errors/codes/exp4006.mdx) with its fix, before anything listens, so [`expressots check`](../cli/check.mdx#v5-preview-applications) finds it:
 
 ```text
 cors() cannot use undefined as origin.
@@ -137,4 +264,6 @@ Read `response.status` instead. To answer errors your own way in a `micro()` app
 | `this.Middleware.security()`, or the `api` preset | `secureHeaders()` and `cors({ origin })` in `createApp()`'s `middleware` |
 | CORS for any origin, unless you name some | `origin` has to be written |
 | helmet's defaults, HSTS and CSP among them | Four headers; HSTS and CSP when you give them a value |
-| The preset's rate limit and compression | None: do it in your proxy, or write [middleware](../guides/micro-runtime.mdx#middleware) |
+| The preset's rate limit, for the whole application | [`rateLimit()`](#rate-limit) on the routes that need it, or your proxy's |
+| `this.Middleware.logger()`, or the preset's | [`requestLog()`](#request-log) |
+| The preset's compression | None: do it in your proxy, or write [middleware](../guides/micro-runtime.mdx#middleware) |

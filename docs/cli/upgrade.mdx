@@ -1,18 +1,19 @@
 ---
 sidebar_position: 2.3
 title: Upgrade
-description: expressots upgrade reports which modules of a v4 project can move to the v5 API, what blocks the rest, and what each ready module becomes, as a diff.
+description: expressots upgrade shows what a v4 project becomes on the v5 API and what blocks it, module by module, and with --write changes the files.
 ---
 
 # Upgrade
 
-`expressots upgrade` reads a v4 project and reports, module by module, what stands between it and the [v5 API](../v5-preview/overview.mdx) (`@expressots/core/next`). For a module with nothing in its way, it shows what the code becomes, as a diff.
+`expressots upgrade` moves a v4 project to the [v5 API](../v5-preview/overview.mdx) (`@expressots/core/next`). It reports, module by module, what stands in the way, and shows what the code becomes, as a diff. With `--write` it changes the files, once every module is ready.
 
-It writes no file and runs none of your code. Available since 4.6.
+Without `--write` it writes no file and runs none of your code. It is new in 4.6.0, which is not on npm yet. [Migrate to v5](../v5-preview/migrate-to-v5.mdx) has the steps, and the fix of each finding.
 
 ```bash
-expressots upgrade                        # every module
+expressots upgrade                        # what would change, for every module
 expressots upgrade UserModule             # one module; the others stay on v4
+expressots upgrade --write                # change the files
 expressots upgrade --without rate-limit   # accept losing middleware v5 does not have
 expressots upgrade --json                 # one JSON object, for CI and agents
 ```
@@ -33,8 +34,12 @@ BLOCKED  src/users/user.controller.ts:9  empty-get
   GET /api/users/:id can return `undefined`. v4 answers 404, v5 204.
   Fix: In UserController.find, throw new AppError("Not found", StatusCode.NotFound) when there is nothing to return. Then run upgrade again.
 
+CHANGED  src/app.ts:17  error-shape
+  Error documents lose the members `code` and `error`, which say `status` and `detail` again. Validation errors gain `in`, and guards refuse with another `detail`.
+  Fix: Let clients read `status`, and `errorCode` where there is one.
+
 CHANGED  src/app.ts:32  express-middleware
-  configureServices() applies the preset "api": helmet, CORS. secureHeaders() and cors() of @expressots/micro/middleware will do it.
+  configureServices() applies the preset "api": helmet, CORS. secureHeaders() and cors() of @expressots/micro/middleware will do it. …
   Fix: Compare the response headers before and after, above all if you pass options.
 
 Next: fix what is blocked, then expressots upgrade
@@ -57,7 +62,8 @@ An application made with `micro()` or `createMicroAPI()` has no modules to move,
 
 | Option | What it does |
 | ------ | ------------ |
-| `[modules..]` | The modules to move, by name, such as `UserModule`. Default: every module |
+| `--write` | Change the files, once every module is ready and git has them committed. See [Write the change](#write-the-change) |
+| `[modules..]` | The modules to look at, by name, such as `UserModule`. Default: every module |
 | `--without <names>` | Accept losing application-wide middleware that v5 does not have, separated by commas: `--without rate-limit,session`. The finding that blocks names what to write |
 | `--json` | Print the result as one JSON object and nothing else |
 
@@ -67,31 +73,38 @@ An application made with `micro()` or `createMicroAPI()` has no modules to move,
 
 | Status | Meaning |
 | ------ | ------- |
-| `0` | No finding is `BLOCKED` |
-| `1` | Something is blocked |
-| `2` | The command could not run: no `expressots.config.ts`, packages that are not installed or older than 4.6, no module of that name, or not a v4 application |
+| `0` | Nothing is left to do by hand: no finding is `BLOCKED` |
+| `1` | Something is blocked. With `--write`, also when only some modules were named |
+| `2` | The command could not run: no `expressots.config.ts`, packages that are not installed or older than 4.6, no module of that name, or not a v4 application. With `--write`, also uncommitted changes, no git, or an `expressots check` that fails |
 
-An option that does not exist also exits with `1`, with a message and no report.
+Whenever it is not `0`, no file has changed. An option that does not exist also exits with `1`, with a message and no report.
 
 ## The diff
 
 ```diff
 --- a/src/users/user.controller.ts
 +++ b/src/users/user.controller.ts
-@@ -1,10 +1,11 @@
- import { controller, Get, param } from "@expressots/adapter-express";
+@@ -1,13 +1,14 @@
+-import { controller, Get, param } from "@expressots/adapter-express";
 -import { AppError, inject, StatusCode } from "@expressots/core";
++import { controller, GET, inject } from "@expressots/core/next";
++import { z } from "zod";
 +import { AppError, StatusCode } from "@expressots/core";
-+import { inject } from "@expressots/core/next";
  import { User, UserRepository } from "./user.repository";
 
  @controller("/users")
  export class UserController {
 -    constructor(@inject(UserRepository) private readonly users: UserRepository) {}
 +    private readonly users = inject(UserRepository);
+
+-    @Get("/:id")
+-    find(@param("id") id: string): User {
++    @GET("/:id", { params: z.object({ id: z.string() }) })
++    find({ params: { id } }: { params: { id: string } }): User {
+         const user = this.users.find(id);
 ```
 
-It covers injection, providers, modules, events and the life cycle:
+What the code becomes:
 
 | v4 | v5 |
 | -- | -- |
@@ -100,56 +113,92 @@ It covers injection, providers, modules, events and the life cycle:
 | `CreateModule([...])` | `createModule([...])`, with the event handlers v4 found by their import |
 | `@OnEvent(E)`, `IEventHandler` | `@onEvent(E)`, `EventHandler`, with v4's order written out |
 | `IBootstrap`, `IShutdown` | `Bootstrap`, `Shutdown` |
+| `@validatedBody(S) dto: T`, `@Http(202)` | `{ body: S, status: 202 }` on the route, and `{ body: dto }: { body: T }` |
+| `@RequireAuthentication()`, `@RequireRoles("admin")`, `@UseGuards(G)`, `@UseInterceptors(I)` | `{ guards: [requireAuth(), requireRoles("admin"), G], interceptors: [I] }` |
+| `IGuard.canActivate()`, `IInterceptor.intercept(context, next)` | `Guard.check()` answering true or false, `Interceptor.intercept()` where `next` is a function |
+| `class App extends AppExpress` with its hooks | `export const app = createApp([...], { prefix, authenticate, guards, middleware, maxBodySize })` |
+| `loadEnvSync(); void bootstrap(App);` | `import "./env";` first, then `void serve(app, { port })` |
+| `createTestApp(App)` | `createTestApp(app)` |
+
+- **Path parameters and query values** get a schema where the project has zod 3.24 or later: `id: number` becomes `z.coerce.number()`, so `/abc` answers 400.
+- **A guard class** moves if it reads only the caller and the path. An interceptor class moves if it returns what `next.handle()` gives.
+- **An application with an authenticator** denies by default, with `guards: [requireAuth()]`, and each route v4 left open says `public: true`.
+- **`package.json`** gets `@expressots/micro` and loses the Express packages nothing imports any more. **`tsconfig.json`** loses its legacy decorator settings if nothing needs them. **`expressots.config.ts`** gets `preview: "v5"`. Comments and order stay.
 
 The whole project, tests included, is type-checked in memory with these changes. A module is `ready` only when they bring no new error; otherwise it is blocked with `type-error`.
 
-### What is not finished
+### When only some modules move
 
-Routes, guards, interceptors and the application class are not rewritten yet. The report ends with their files, and `--json` lists them as `unfinished` on each module:
+The application class moves only with every module. While one stays on v4, a file of a ready module can be left part v4: it holds the application class, or still names a type of v4's. `--json` lists such files as `unfinished` on the module, and the report ends with them:
 
 ```text
-Not rewritten yet: routes, guards, interceptors and the application class. They are in
-  src/users/user.controller.ts
+Still part v4, by the application class or a type of v4's:
+  src/app.ts
 ```
 
-:::caution Do not apply the diff as it is
-It shows where a module is going; it is not a finished migration. A file under `unfinished` is part v4 and part v5, and the v4 application class cannot take a v5 module: a `createModule()` in `configContainer([...])` does not compile, even when `src/app.ts` is not listed. To run v5 routes today, [move them one at a time](../v5-preview/beside-v4.mdx) beside the v4 application.
+:::caution Do not apply that diff as it is
+The v4 application class cannot take a v5 module: a `createModule()` in `configContainer([...])` does not compile, even when `src/app.ts` is not listed. To run v5 routes before every module is ready, [move them one at a time](../v5-preview/beside-v4.mdx) beside the v4 application.
 :::
+
+## Write the change
+
+```bash
+expressots upgrade --write
+npm install
+npm test
+```
+
+```text
+Upgraded to v5: 11 files written. It compiles and passes expressots check.
+
+  written  AppModule   2 files, 3 routes
+  written  UserModule  3 files, 1 route
+```
+
+- **It changes all files or none.** With one module still blocked, or when only some modules are named, it changes nothing and exits with `1`.
+- **git must have every file it changes, as it is now.** Commit first. A file that is a link is refused.
+- **`expressots check` must pass before.** It runs again on the result. If that fails, a write fails or you press Ctrl+C, every file goes back byte for byte. A file someone saved in the meantime is left alone and named.
+- **If the machine stops midway,** run `git restore .` and delete the new `src/env.ts`.
+- **It never installs.** Run `npm install` after it, and your tests. `git diff` shows every change.
+- **`@expressots/micro` must be installed.** If the command says it is not, install it at the version of `@expressots/core`, commit, and run it again.
 
 ## Findings
 
+Each rule links to its fix.
+
 | Rule | Level | What it found |
 | ---- | ----- | ------------- |
-| `agents-file` | changed | `AGENTS.md` teaches v4 |
-| `app-hook` | blocked | A hook of the application class, such as `postServerInitialization()`, has code of its own |
-| `auth-provider` | blocked | Guards need a v5 `Authenticator`, and the project has none, or two. The v4 `AuthProvider` is never rewritten: write the new class next to it |
-| `class-schema` | blocked | A schema is a class-validator class, or not a Standard Schema. Use zod 3.24 or later, valibot, or yup 1.7 or later |
-| `controller-state` | changed | A controller keeps data in a field. It stays one per request, with `{ scope: "request" }` |
-| `empty-get` | blocked, changed | A GET can return `undefined` (404 in v4, 204 in v5) or `null`. `changed` when it returns `any`, so nobody can tell |
-| `error-shape` | changed | Errors are not problem documents yet. In v5 they are |
-| `event-options` | blocked | Events use what v5 does not have: `@When()`, `@OnEvents()`, an option other than `priority`, a method other than `emit()` |
-| `express-guard` | blocked | A guard reads Express's request, or refuses with an error of its own |
-| `express-interceptor` | blocked | An interceptor reads v4's context, or does more with `next` than call `handle()` |
-| `express-middleware` | blocked, changed | Express middleware on a route or the application. `changed` for helmet and CORS, which v5 replaces |
-| `express-response` | blocked | A handler takes `@request()`, `@response()`, `@next()`, or a parameter with no decorator |
-| `guard-status` | changed | An anonymous caller got 403 and will get 401 |
-| `legacy-decorators` | changed | Another library's decorators keep `experimentalDecorators` in `tsconfig.json` |
-| `middleware-dropped` | changed | What goes with nothing in its place: compression, request logging, the start banner, and what `--without` accepted |
-| `no-v5-form` | blocked | A v4 name with no v5 form, such as `@FileUpload()`, `@Version()` or `@RequirePermissions()`, or a path with a pattern |
-| `param-type` | blocked, changed | A parameter's type says more than the text it holds, such as `@query("page") page: number`. `changed` where a number or boolean path parameter will be converted, or answered with 400 |
-| `request-scope` | blocked, changed | A class that keeps data in its fields, or injects one that does. `changed` when it can stay one per request |
-| `shadowed-route` | blocked | A route would also catch one of a module still on v4, since v5 answers first. Move both |
-| `shared-class` | blocked | A class is used by a module that moves and by one that stays, and each version would make its own |
-| `shutdown-signal` | changed | `shutdown()` reads the signal. v5 passes none |
-| `status-default` | changed | A route answered 204 and dropped the value its handler returns. It will answer 200 with it |
-| `string-html` | changed | A route returns a string. v4 sends it as `text/html`, v5 as `text/plain`. If it is HTML, return a [`Response`](../v5-preview/routes.mdx#what-a-handler-returns) |
-| `string-token` | blocked | A string or symbol token. Use a class |
-| `type-error` | blocked | The module, or a test of it, does not compile as rewritten. Gives the v4 line and TypeScript's message |
-| `unknown-code` | blocked | Code `upgrade` cannot read, such as a module list or a route path computed at run time. It does not guess |
-| `unlisted-controller` | blocked | No module lists the controller, so v4 does not serve it. Upgrading must not open a route |
-| `unresolved-import` | blocked | An import leads nowhere, so its types are missing and a problem could be missed. Blocks every module |
-| `unvalidated-body` | blocked | `@body()` with a type nothing checks. Use `@validatedBody(schema)`; the fix often gives a zod schema that fits |
-| `v4-test` | changed | A test starts the v4 application. After the upgrade it takes `app`: see [Testing](../v5-preview/testing.mdx) |
+| [`agents-file`](../v5-preview/migrate-to-v5.mdx#agents-file) | changed | `AGENTS.md` teaches v4 |
+| [`app-hook`](../v5-preview/migrate-to-v5.mdx#app-hook) | blocked | A hook of the application class, such as `postServerInitialization()`, has code of its own |
+| [`auth-provider`](../v5-preview/migrate-to-v5.mdx#auth-provider) | blocked, changed | Guards need a v5 `Authenticator`, and the project has none, or two. The v4 `AuthProvider` is never rewritten: write the new class next to it. `changed` once the application moves and nothing uses v4's class |
+| [`body-parsing`](../v5-preview/migrate-to-v5.mdx#body-parsing) | changed | v4 is not told to read JSON or form bodies, and a route takes one. v5 reads both where a route has a body schema |
+| [`class-schema`](../v5-preview/migrate-to-v5.mdx#class-schema) | blocked | A schema is a class-validator class, or not a Standard Schema. Use zod 3.24 or later, valibot, or yup 1.7 or later |
+| [`controller-state`](../v5-preview/migrate-to-v5.mdx#controller-state) | changed | A controller keeps data in a field. It stays one per request, with `{ scope: "request" }` |
+| [`empty-get`](../v5-preview/migrate-to-v5.mdx#empty-get) | blocked, changed | A GET can return `undefined` (404 in v4, 204 in v5) or `null`. `changed` when it returns `any`, so nobody can tell |
+| [`error-shape`](../v5-preview/migrate-to-v5.mdx#error-shape) | changed | Always reported. Errors become problem documents; with `problemJson: true` they lose the members `code` and `error` |
+| [`event-options`](../v5-preview/migrate-to-v5.mdx#event-options) | blocked | Events use what v5 does not have: `@When()`, `@OnEvents()`, an option other than `priority`, a method other than `emit()` |
+| [`express-guard`](../v5-preview/migrate-to-v5.mdx#express-guard) | blocked | A guard reads Express's request, or refuses with an error of its own |
+| [`express-interceptor`](../v5-preview/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or does more with `next` than call `handle()`. `changed` when it catches errors |
+| [`express-middleware`](../v5-preview/migrate-to-v5.mdx#express-middleware) | blocked, changed | Express middleware on a route or the application. `changed` for helmet and CORS, which v5 replaces |
+| [`express-response`](../v5-preview/migrate-to-v5.mdx#express-response) | blocked | A handler takes `@request()`, `@response()`, `@next()`, or a parameter with no decorator |
+| [`guard-status`](../v5-preview/migrate-to-v5.mdx#guard-status) | changed | An anonymous caller got 403 and will get 401, or a guard throws |
+| [`legacy-decorators`](../v5-preview/migrate-to-v5.mdx#legacy-decorators) | changed | Decorators of v4 or of another library keep `experimentalDecorators` in `tsconfig.json` |
+| [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped) | changed | What goes: compression, request logging, the start banner, and what `--without` accepted. For request logging, v5 has [`requestLog()`](../v5-preview/middleware.mdx#request-log) |
+| [`no-v5-form`](../v5-preview/migrate-to-v5.mdx#no-v5-form) | blocked | A v4 name with no v5 form, such as `@FileUpload()`, `@Version()` or `@RequirePermissions()`, or a path with a pattern |
+| [`param-type`](../v5-preview/migrate-to-v5.mdx#param-type) | blocked, changed | A parameter's type says more than the text it holds, such as `@query("page") page: number`. `changed` where a number or boolean path parameter will be converted, or answered with 400 |
+| [`request-scope`](../v5-preview/migrate-to-v5.mdx#request-scope) | blocked, changed | A class that keeps data in its fields, or injects one that does. `changed` when it can stay one per request |
+| [`shadowed-route`](../v5-preview/migrate-to-v5.mdx#shadowed-route) | blocked | A route would also catch one of a module still on v4, since v5 answers first. Move both |
+| [`shared-class`](../v5-preview/migrate-to-v5.mdx#shared-class) | blocked | A class is used by a module that moves and by one that stays, and each version would make its own |
+| [`shutdown-signal`](../v5-preview/migrate-to-v5.mdx#shutdown-signal) | changed | `shutdown()` reads the signal. v5 passes none |
+| [`status-default`](../v5-preview/migrate-to-v5.mdx#status-default) | changed | A route answered 204 and dropped the value its handler returns. It will answer 200 with it |
+| [`string-html`](../v5-preview/migrate-to-v5.mdx#string-html) | changed | A route returns a string. v4 sends it as `text/html`, v5 as `text/plain`. If it is HTML, return a [`Response`](../v5-preview/routes.mdx#what-a-handler-returns) |
+| [`string-token`](../v5-preview/migrate-to-v5.mdx#string-token) | blocked | A string or symbol token. Use a class |
+| [`type-error`](../v5-preview/migrate-to-v5.mdx#type-error) | blocked | The module, or a test of it, does not compile as rewritten. Gives the v4 line and TypeScript's message |
+| [`unknown-code`](../v5-preview/migrate-to-v5.mdx#unknown-code) | blocked | Code `upgrade` cannot read, such as a module list or a route path computed at run time. It does not guess |
+| [`unlisted-controller`](../v5-preview/migrate-to-v5.mdx#unlisted-controller) | blocked | No module lists the controller, so v4 does not serve it. Upgrading must not open a route |
+| [`unresolved-import`](../v5-preview/migrate-to-v5.mdx#unresolved-import) | blocked | An import leads nowhere, so its types are missing and a problem could be missed. Blocks every module |
+| [`unvalidated-body`](../v5-preview/migrate-to-v5.mdx#unvalidated-body) | blocked | `@body()` with a type nothing checks. Use `@validatedBody(schema)`; the fix often gives a zod schema that fits |
+| [`v4-test`](../v5-preview/migrate-to-v5.mdx#v4-test) | changed | A test starts the v4 application. After the upgrade it takes `app`: see [Testing](../v5-preview/testing.mdx) |
 
 A rule is not an `EXP` code: those name failures of a running application.
 
@@ -184,8 +233,7 @@ Shortened, one finding and one change of several:
         {
             "name": "UserModule",
             "status": "ready",
-            "files": ["src/users/user.controller.ts", "src/users/user.module.ts", "src/users/user.repository.ts"],
-            "unfinished": ["src/users/user.controller.ts"]
+            "files": ["src/users/user.controller.ts", "src/users/user.module.ts", "src/users/user.repository.ts"]
         }
     ],
     "findings": [
@@ -212,16 +260,20 @@ Shortened, one finding and one change of several:
 | Member | What it holds |
 | ------ | ------------- |
 | `ok` | `true` when nothing is blocked: exit status 0 |
-| `modules[].status` | `ready`, `blocked`, or `v5` for a module already on it |
-| `modules[].unfinished` | Of a ready module, the files `changes` leaves part v4. Absent when there are none |
+| `mode` | `dry-run`, or `write` with `--write` |
+| `modules[].status` | `ready`, `written`, `blocked`, or `v5` for a module already on it |
+| `modules[].unfinished` | While another module stays on v4, the files `changes` leaves part v4. Absent when there are none |
 | `findings[].module` | The module; `"*"` when the finding concerns every module; absent when it concerns none, such as a test |
 | `changes[].edits` | Whole lines: `line` is the v4 line, `old` what goes (empty where lines are only added before it), `new` what comes |
-| `next` | The command to run once the blocked findings are fixed. Empty when `ok` |
+| `changes[].created` | `true` for a file that is not there yet |
+| `written` | With `--write`: the files written. `changes` is then empty |
+| `next` | The command to run next: `upgrade` again once the blocked findings are fixed, `upgrade --write` when every module is ready, or `npm install` after it. Empty when there is nothing to do |
 
 When the command cannot run, the object is `{"ok":false,"error":{"name":"UpgradeError","message":"…","fix":"…"}}` and the exit status is 2.
 
 ## See also
 
+- [Migrate to v5](../v5-preview/migrate-to-v5.mdx): the steps, what the application becomes, and the fix of each finding.
 - [The v5 preview](../v5-preview/overview.mdx): what changes, and v4's names beside v5's.
 - [Move from v4 route by route](../v5-preview/beside-v4.mdx): both versions on one port.
 - [`check`](./check.mdx) and [`inspect`](./inspect.mdx): both read v4 and v5 applications.

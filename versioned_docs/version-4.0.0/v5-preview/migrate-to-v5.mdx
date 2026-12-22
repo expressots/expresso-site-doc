@@ -1,0 +1,219 @@
+---
+sidebar_position: 5.8
+title: Migrate to v5
+description: Move a v4 application to the v5 API with expressots upgrade --write, and what each finding means and how to fix it.
+---
+
+# Migrate to v5
+
+`expressots upgrade` rewrites a v4 application to `@expressots/core/next`. It shows the change first. With `--write` it changes the files, once nothing is blocked.
+
+:::caution Preview, not on npm yet
+The command is new in 4.6.0, which is not released: the newest version on npm is 4.5.2. The result is a [v5 preview](./overview.mdx) application, whose API can change between minor releases until 5.0.
+:::
+
+It needs `@expressots/core`, `@expressots/adapter-express` and `@expressots/cli` 4.6 or later, and the project's packages installed. `--write` also needs the project in git.
+
+```bash
+npx expressots upgrade           # shows what would change; writes nothing
+npx expressots upgrade --write   # changes the files, once nothing is blocked
+npm install
+npm test
+```
+
+1. Run `expressots upgrade`. Each finding has a rule, a place and a fix.
+2. Fix what is `BLOCKED`. Most fixes are valid v4, so your tests keep passing.
+3. Read what is `CHANGED`: a caller may notice it.
+4. Commit, then run it with `--write`.
+
+`--write` changes all files or none. The result must compile and pass [`expressots check`](../cli/check.mdx#v5-preview-applications). If anything fails, every file goes back as it was. If the machine stops midway, run `git restore .` and delete the new `src/env.ts`.
+
+It moves every module at once. A project where only some modules are ready is refused: clear the findings of the others first, or [move route by route](./beside-v4.mdx), with v4 and v5 in one process.
+
+The [`upgrade` command](../cli/upgrade.mdx) page has the options, the exit status and the JSON output.
+
+## What the application becomes
+
+```ts title="src/app.ts"
+export const app = createApp([createModule([AppController])], {
+  prefix: "/api",
+  middleware: [secureHeaders(), cors({ origin: "*" })],
+  maxBodySize: 10 * 1024 * 1024,
+});
+```
+
+```ts title="src/main.ts"
+import "./env"; // loads .env before app.ts builds the application
+import { serve } from "@expressots/micro/node";
+import { app } from "./app";
+
+void serve(app, { port: Number(process.env.PORT ?? 3000) });
+```
+
+`src/env.ts` is new and calls `loadEnvSync()`. It is there only if `main.ts` called it before.
+
+With an authenticator, the application gets `guards: [requireAuth()]`, and each route that was open says `public: true`. A route you add later needs a caller unless you mark it public.
+
+Two headers of Express go, with no finding: `X-Powered-By`, and `ETag` with its 304 answers.
+
+## Findings
+
+A finding that is blocked keeps its module on v4. One that is changed does not. Some rules can be either.
+
+### agents-file
+
+Changed. `AGENTS.md` teaches v4. Take the one of the [v5 template](https://github.com/expressots/expressots/blob/main/templates/v5-preview/AGENTS.md).
+
+### app-hook
+
+Blocked. A hook of `App`, such as `postServerInitialization()`, has code of its own. Move it to `bootstrap()` of a `@provideSingleton()` class that implements `IBootstrap`, and list the class in a module. Code of `serverShutdown()` goes to `shutdown()` of a class that implements `IShutdown`.
+
+### auth-provider
+
+Blocked where guards need an authenticator: v4's reads Express's request and is never rewritten. Write a v5 one next to it, and `upgrade` passes it to `createApp()`. Return `undefined` for an anonymous caller:
+
+```ts
+import { provideSingleton, type Authenticator } from "@expressots/core/next";
+
+@provideSingleton()
+export class TokenAuthenticator implements Authenticator {
+  authenticate(request: Request) {
+    const user = verify(request.headers.get("authorization"));
+    return user ? { details: user, roles: user.roles } : undefined;
+  }
+}
+```
+
+Also blocked where two classes implement `Authenticator`: keep one.
+
+Changed once the application moves: v4's class is no longer used. Delete it, keep the types others import, and run `upgrade --write` once more to clean up `package.json` and `tsconfig.json`.
+
+### body-parsing
+
+Changed. v4 reads a body only when `parse()` or a preset says so. v5 reads JSON and forms where a route has a body schema. Nothing to do if they should be read.
+
+### class-schema
+
+Blocked. A class-validator class is not a Standard Schema. Write it with zod or valibot.
+
+### controller-state
+
+Changed. v4 made a controller per request; v5 makes one per application. A controller that keeps data gets `scope: "request"`. Better: move the data to a provider, and remove `scope`.
+
+### empty-get
+
+Blocked. A `GET` can return `undefined` or `null`. v4 answers 404. v5 answers 204, or 200 with `null`. Throw instead: `throw new AppError("No such user", StatusCode.NotFound)`.
+
+Changed, not blocked, where the handler returns `any`: declare its return type.
+
+### error-shape
+
+Changed, for every application. Without `problemJson: true`, errors were `{ code, error }` and become [problem documents](../errors/index.mdx). With it, the documents lose `code` and `error`: read `status` and `detail`. Validation errors gain `in`, and guards refuse with another `detail`.
+
+### event-options
+
+Blocked. v5's events have only `priority`, and only `emit()`. Retry inside `handle()` or use a queue, test a condition in `handle()`, and write one handler per event.
+
+### express-guard
+
+Blocked. A guard reads Express's request, or refuses with an error of its own. Read only `context.principal` and `context.route.params`, or write a v5 guard, `{ name, check(context) }`. To refuse, return `false`, or `GuardResult.deny()` with no argument.
+
+### express-interceptor
+
+Blocked. An interceptor uses Express's context, or returns something other than what `next.handle()` gives. Return it unchanged and shape the answer in the handler.
+
+Changed where it catches errors: v5 gives it the handler's, so throw them again.
+
+### express-middleware
+
+Blocked for middleware `upgrade` does not replace, such as a rate limit. Do it in your proxy, or write `(request, ctx, next)` middleware. Then accept the loss by name: `--without rate-limit`. For the routes that need a limit, such as sign-in, v5 has [`rateLimit()`](./middleware.mdx#rate-limit).
+
+Also blocked for Express middleware on a route: write it as a guard or an interceptor, or do it in the service.
+
+Changed for helmet and CORS, which [`secureHeaders()` and `cors()`](./middleware.mdx#cors-and-security-headers) replace:
+
+- `secureHeaders()` sends four headers. Give it a value for others, such as `contentSecurityPolicy: {}` for helmet's policy.
+- `cors({ origin: "*" })` allows no cookies. If your pages send them, use `cors({ origin: "https://app.example.com", credentials: true })`.
+- `cors()` is left out if the `cors` package is not installed, since v4 sent no header either.
+
+### express-response
+
+Blocked. A handler takes `@response()`, `@next()` or Express's `@request()`. Return the value, use `@Http(n)` for a status, and throw errors.
+
+### guard-status
+
+Changed. An anonymous caller whom a guard refused with 403 gets 401. So does one who reached a handler that takes the caller, on a route whose guards do not ask for one.
+
+A guard that throws answered 403 for any error. v5 answers an `AppError` with its own status, and any other error with 500. Return `false` to refuse.
+
+### legacy-decorators
+
+Changed. A class uses a decorator of v4 or of another library, so `experimentalDecorators` and `emitDecoratorMetadata` stay in `tsconfig.json`. Nothing to do: v5's decorators work with both settings.
+
+### middleware-dropped
+
+Changed. Request logging, compression, the start banner, `setStudio()` and what `--without` named go. Do it in your proxy if you need it. For a line for each request, v5 has [`requestLog()`](./middleware.mdx#request-log).
+
+### no-v5-form
+
+Blocked. The fix depends on the name. For `@Version`, put `/v1` in the path. For `@RequireOwnership`, check the owner in the service. Keep `@FileUpload` and `@Render` on v4.
+
+### param-type
+
+Changed. `id: number` becomes `z.coerce.number()`: `/abc` was `NaN` and answers 400. A query value sent twice also answers 400.
+
+Blocked where the type has no known conversion, or the project has no zod 3.24 or later: declare a string and convert it.
+
+### request-scope
+
+Changed: a provider that keeps data stays one per request. Mark it `@provideSingleton()` if it should live as long as the application.
+
+Blocked: something made once per application injects a class made per request. Mark that class `@provideSingleton()` if one instance may serve every caller.
+
+### shadowed-route
+
+Blocked. A route that moves would catch one that stays on v4. Upgrade both modules.
+
+### shared-class
+
+Blocked. A class is used by a module that stays on v4. Clear that module's findings first.
+
+### shutdown-signal
+
+Changed. `shutdown(signal)` gets no argument in v5. Do the same for every signal.
+
+### status-default
+
+Changed. `PUT`, `PATCH` and `DELETE` answered 204 and dropped the returned value. They answer 200 with it. To keep 204, return nothing.
+
+### string-html
+
+Changed. A returned string was sent as `text/html` and becomes `text/plain`. For HTML, return `new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })`.
+
+### string-token
+
+Blocked. v5 has no string or symbol tokens. Use a class as the token: `@provide(Token)` on the implementation, `@inject(Token)` where it is used.
+
+### type-error
+
+Blocked. The upgraded code does not compile. The finding has TypeScript's message at the v4 line. Often a query value may be missing, or a type is too narrow.
+
+### unknown-code
+
+Blocked. `upgrade` does not know this shape and does not guess. The finding names the form it expects.
+
+### unlisted-controller
+
+Blocked. No module lists a controller, so v4 does not serve it, and upgrading must not open it. List it or delete it.
+
+### unresolved-import
+
+Blocked. An import leads nowhere, so types are missing. Install the packages, or restore the file.
+
+### unvalidated-body
+
+Blocked. `@body()` checks nothing, and in v5 a body without a schema is `unknown`. Use `@validatedBody(schema)`.
+
+### v4-test
+
+Changed. `createTestApp(App)` becomes [`createTestApp(app)`](./testing.mdx) and its assertions stay. Update those on an answer another finding names, and replace providers with `createTestApp(app, { mockProviders })`.
