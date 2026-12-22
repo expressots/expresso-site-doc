@@ -40,7 +40,7 @@ A controller keeps no state: one instance answers every request, unless it is ma
 | Option | What it does |
 | ------ | ------------ |
 | `body`, `params`, `query`, `headers` | A schema from any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The part is checked before the handler runs, and typed by the schema. Header names are lower case |
-| `status` | The status of a value the handler returns, such as `StatusCode.Created`. Defaults to 200, for a `@POST` too. With 204, 205 or 304 the value is dropped |
+| `status` | The status of everything the handler returns but a `Response`, which has its own: `StatusCode.Created`, for example. Without it: 200, for a `@POST` too, or 204 when nothing is returned. With 204, 205 or 304 the value is dropped |
 | `guards` | Who may call the route. See [Guards](./guards.mdx) |
 | `interceptors` | Code around the handler. See [Interceptors](./interceptors-events.mdx) |
 | `public` | The application's guards do not apply to this route |
@@ -75,9 +75,19 @@ get({ params }: { params: { id: string } }) {} // TS1241: the schema makes id a 
 | -------- | ---- |
 | A value | JSON, with the route's `status` |
 | A `Response` | As it is |
-| `undefined` | 204 No Content |
-| A string | As text |
+| `undefined` | No body, with the route's `status`, or 204 without one |
+| A string | `text/plain; charset=utf-8`, with the route's `status` |
+| Bytes, a `Blob` or a stream | The body, with the route's `status` |
 | Anything but a `Response`, on a route with `status: 204`, `205` or `304` | That status with no body: the value is dropped |
+
+A string is text, not HTML, so one that quotes the request cannot run a script in a browser. To send HTML, return a `Response` with its own content type:
+
+```ts
+@GET("/", { public: true })
+home(): Response {
+  return new Response("<h1>Hello</h1>", { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+```
 
 Throw `new AppError(message, StatusCode.NotFound)` to answer with an error, as in v4; its message is sent to the caller. Anything else thrown is a 500 with no detail in production. Every error is a problem document with a code.
 

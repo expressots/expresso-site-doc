@@ -42,10 +42,16 @@ What a handler returns is the response. The status does not depend on the method
 | Returned | Response |
 | --- | --- |
 | a `Response` | sent as it is, so a status, headers or a stream are yours to set |
-| a string | `text/html` |
+| a string | `text/plain; charset=utf-8` (`text/html` before 4.6) |
 | `undefined` | 204 No Content |
 | a `ReadableStream`, `Blob`, `ArrayBuffer` or typed array | the body, streamed |
 | anything else | JSON |
+
+From 4.6 a string is text, so one made from what a caller sent cannot run a script in a browser. 4.6.0 is not on npm yet; 4.5.2 still sends `text/html`. To send HTML, return a `Response` with its own content type, which works in every version:
+
+```typescript
+app.get("/", () => new Response("<h1>Hello</h1>", { headers: { "content-type": "text/html; charset=utf-8" } }));
+```
 
 ## The context
 
@@ -86,11 +92,13 @@ app.get("/orders/:id", loadOrder, showOrder);
 
 A middleware answers by returning a value, as a handler does, or lets the request go on by returning `next()` (whose response it may change) or by returning nothing. It runs in the order it was added among the routes, as in Express: middleware added after a route does not run for requests that route answers. Middleware for one route goes before its handler.
 
+From 4.6.0, which is not on npm yet, `next()` resolves with the response to an error thrown further in, and never rejects. What a middleware does to a response, it does to a 404 or a 500 too. So a `try` / `catch` around `next()` no longer sees an error: read `response.status`, or answer errors in [`setErrorHandler()`](#errors). In 4.5 `next()` rejects with the error.
+
 Express middleware does not run here: `(req, res, next)` functions need `micro()` from `@expressots/adapter-express`.
 
 ### CORS and security headers
 
-From 4.6, `@expressots/micro/middleware` has both. Add them before the routes:
+From 4.6, `@expressots/micro/middleware` has both. Add them first, before the routes and other middleware:
 
 ```typescript
 import { cors, secureHeaders } from "@expressots/micro/middleware";
@@ -110,7 +118,7 @@ Every error is answered with a problem document (RFC 9457, `application/problem+
 
 `app.setErrorHandler((error, request, ctx) => ...)` answers errors your way; when it returns nothing, the problem document is sent.
 
-The environment is `NODE_ENV`. When it is not set, it is development on Node, Bun and Deno, as in the rest of ExpressoTS, and production on Cloudflare Workers and AWS Lambda, which do not set `NODE_ENV` (on Lambda since 4.5.1). `micro({ environment })` sets it explicitly.
+The environment is `micro({ environment })` when given, else `NODE_ENV`. When neither is set, it is development on Node, Bun and Deno, as in the rest of ExpressoTS, and production on Cloudflare Workers and AWS Lambda, which do not set `NODE_ENV` (on Lambda since 4.5.1). `createApp()` in the [v5 preview](../v5-preview/application.mdx#the-environment) follows the same rule.
 
 ## Running it
 
@@ -148,6 +156,15 @@ await serve(app, { port: 3000 });
 ```
 
 `toNodeHandler(app)` gives a `node:http` request listener for a server you create yourself. Request and response bodies stream in both directions, each `Set-Cookie` stays its own header, and a request's `signal` aborts when the client goes away.
+
+From 4.6.0, which is not on npm yet, `serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work for up to 10 seconds, runs the application's `stop()` if it has one, for up to as long again, and ends the process. The exit status is 0, or 1 when something was cut off or failed. In 4.5 a signal ends the process at once.
+
+```typescript
+await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds
+await serve(app, { port: 3000, shutdown: false });              // your own code handles signals
+```
+
+Pass `shutdown: false` if your code already handles these signals, since `serve()` ends the process. Keep twice the timeout below what your platform waits before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. Windows has no SIGTERM: there only Ctrl+C runs this.
 
 From 4.6, `fallback` hands every request no route matches to another Node request listener, such as an Express application, instead of answering 404:
 

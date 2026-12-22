@@ -1,12 +1,12 @@
 ---
 sidebar_position: 5.3
 title: CORS and security headers
-description: cors() and secureHeaders() from @expressots/micro/middleware, their defaults and options, for the v5 preview and for micro().
+description: cors() and secureHeaders() from @expressots/micro/middleware, their defaults and options, and errors in middleware, for the v5 preview and for micro().
 ---
 
 # CORS and security headers
 
-`@expressots/micro/middleware`, new in 4.6, has two middleware: `cors()` and `secureHeaders()`. They work in `createApp()` and in [`micro()` from `@expressots/micro`](../guides/micro-runtime.mdx), on Node and on Workers. An application that does not import the entry carries none of its code.
+`@expressots/micro/middleware`, new in 4.6.0, which is not on npm yet, has two middleware: `cors()` and `secureHeaders()`. They work in `createApp()` and in [`micro()` from `@expressots/micro`](../guides/micro-runtime.mdx), on Node and on Workers. An application that does not import the entry carries none of its code.
 
 ```ts title="src/app.ts"
 import { createApp, requireAuth } from "@expressots/core/next";
@@ -26,8 +26,9 @@ With `micro()`, add them before the routes:
 app.use(secureHeaders(), cors({ origin: "https://app.example.com" }));
 ```
 
+- **List them first.** They cover every answer given after them, so middleware listed before them answers without their headers.
 - **List them for the application, not on a route.** A browser's preflight request matches no route, so `cors()` on a route never sees it.
-- **They cover every answer of the application:** errors, a guard's 401 and 403, and 404s. `cors()` answers a preflight itself, so middleware listed after it does not run for one: list `secureHeaders()` first to have its headers there too.
+- **They cover every answer of the application:** errors, a guard's 401 and 403, 404s, and the 503 of an [application that did not start](../errors/codes/exp4003.mdx). `cors()` answers a preflight itself, so middleware listed after it does not run for one: list `secureHeaders()` first to have its headers there too.
 - **A header the handler sets on its own `Response` stays**, such as a policy with a nonce.
 - **What a [`fallback`](./beside-v4.mdx#cors) answers keeps its own headers.** Preflights are the exception: `cors()` answers those for every path.
 
@@ -104,6 +105,30 @@ cors() cannot use undefined as origin.
 ```
 
 That is also the answer when `origin` comes from an environment variable that is not set: it never becomes `"*"`.
+
+## Errors in middleware
+
+From 4.6, `next()` resolves with the error's response and never rejects. So middleware can add headers to a 401, 403, 404 or 500 as to any other answer:
+
+```ts
+import type { Middleware } from "@expressots/micro";
+
+export const timing: Middleware = async (request, ctx, next) => {
+  const started = Date.now();
+  const response = await next(); // the problem document, when something failed
+  response.headers.set("server-timing", `total;dur=${Date.now() - started}`);
+  if (response.status >= 500) console.warn(`${request.method} ${ctx.url.pathname}: ${response.status}`);
+  return response;
+};
+
+export const app = createApp([AppModule], {
+  middleware: [secureHeaders(), cors({ origin: "https://app.example.com" }), timing],
+});
+```
+
+:::warning `try` / `catch` around `next()` sees no error
+Read `response.status` instead. To answer errors your own way in a `micro()` application, use [`app.setErrorHandler()`](../guides/micro-runtime.mdx#errors). `createApp()` has no such method: throw an `AppError`, or catch in an [interceptor](./interceptors-events.mdx#interceptors), whose `next()` does reject.
+:::
 
 ## Coming from v4
 

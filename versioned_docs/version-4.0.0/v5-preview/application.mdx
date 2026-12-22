@@ -29,6 +29,16 @@ The result is a value:
 | `app.routes()` | The routes, as `{ method, path }` |
 | `app.describe()` | The whole application as data |
 
+### The environment
+
+`environment` decides what an error response tells. The first of these that is set counts:
+
+1. `createApp(..., { environment })`.
+2. `NODE_ENV`.
+3. The runtime: production on AWS Lambda and Cloudflare Workers, development elsewhere.
+
+`micro()` follows the same rule. In production an unexpected error's message is not sent. The message of a failed `bootstrap()` is held back more strictly: see [The life cycle](#the-life-cycle).
+
 ## Modules
 
 ```ts
@@ -109,6 +119,7 @@ Keep state that callers are meant to share in a `@provideSingleton()` provider, 
 | [EXP1008](../errors/codes/exp1008.mdx) | An `@onEvent` handler is made per request |
 | [EXP1009](../errors/codes/exp1009.mdx) | Two routes answer the same request |
 | [EXP1010](../errors/codes/exp1010.mdx) | A controller field holds something requests could change |
+| [EXP1011](../errors/codes/exp1011.mdx) | [`createAuth()`](./sign-in.mdx) is missing a setting |
 | [EXP4006](../errors/codes/exp4006.mdx) | An option of `cors()` or `secureHeaders()` is not valid |
 
 ## The life cycle
@@ -129,8 +140,29 @@ export class DatabaseProvider implements Bootstrap, Shutdown {
 
 - Only what lives once per application has these hooks run, as in v4.
 - `serve(app)` runs every `bootstrap()` before it listens, each provider after the ones it needs. If one fails, `serve()` rejects and no port is opened.
-- On Workers and in tests there is no `serve()`: the handler runs them on its first request. If one fails, every request answers 503 with [EXP4003](../errors/codes/exp4003.mdx) until the application restarts; it does not retry.
+- On Workers and in tests there is no `serve()`: the handler runs them on its first request. If one fails, every request answers 503 with [EXP4003](../errors/codes/exp4003.mdx) until the application restarts; it does not retry. The answer has the error's message only when `environment` or `NODE_ENV` says `"development"`, since it may quote a connection string. The log has it everywhere.
 - When the server closes, `shutdown()` runs in the reverse order.
+
+### Stopping
+
+From 4.6.0, which is not on npm yet, `serve()` does this on SIGTERM and SIGINT. It:
+
+1. stops accepting requests,
+2. finishes those in progress and their `waitUntil()` work, for up to 10 seconds, and cuts off what is left,
+3. runs `app.stop()`, which runs every `shutdown()`, for up to 10 seconds more,
+4. ends the process.
+
+So `shutdown()` runs in a container, and you write no signal handler.
+
+```ts
+await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds, for step 2 and again for step 3
+await serve(app, { port: 3000, shutdown: false });              // leave signals to your own code
+```
+
+- **The exit status** is 0, or 1 when something was cut off, `stop()` failed or `stop()` took too long.
+- **Keep twice the timeout below what the platform waits** before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. The default suits Kubernetes; for `docker stop`, set 4 seconds or give it more time with `docker stop -t 30`.
+- **Pass `shutdown: false` if your code already handles these signals**, since `serve()` ends the process when it has finished.
+- **Windows has no SIGTERM:** there only Ctrl+C runs this.
 
 ## Tests
 

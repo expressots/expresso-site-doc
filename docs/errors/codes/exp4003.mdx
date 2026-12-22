@@ -14,13 +14,15 @@ A provider's `bootstrap()` failed, so the application answers no request until i
   "type": "about:blank",
   "title": "Service Unavailable",
   "status": 503,
-  "detail": "The application did not start.",
+  "detail": "The application did not start. The error is in its log.",
   "instance": "/api/users/7",
   "errorCode": "EXP4003"
 }
 ```
 
-Outside production, `detail` adds the error's message: `The application did not start: connection refused at db.internal:5432`. The error itself is logged once, with its stack.
+The message of the error can quote a connection string, so `detail` has it only when `environment` or `NODE_ENV` says `"development"`: `The application did not start: connection refused at db.internal:5432`. An unset `NODE_ENV` is not enough. The error itself is logged once, with its stack, in every environment.
+
+The answer goes through the application's middleware, so `cors()` and `secureHeaders()` set their headers on it.
 
 ## Fix
 

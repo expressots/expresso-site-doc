@@ -6,7 +6,7 @@ description: Test a v5 preview application with createTestApp(app), in process a
 
 # Testing
 
-From 4.6, `createTestApp()` from `@expressots/core/testing` takes a v5 application: the `app` that `createApp()` returns, not a class. Requests are answered in process, with no server and no port.
+From 4.6.0, which is not on npm yet, `createTestApp()` from `@expressots/core/testing` takes a v5 application: the `app` that `createApp()` returns, not a class. Requests are answered in process, with no server and no port.
 
 ```ts title="test/users.spec.ts"
 import { randomBytes } from "node:crypto";
@@ -21,7 +21,6 @@ describe("users", () => {
   beforeAll(async () => {
     test = await createTestApp(app, {
       env: { ADMIN_TOKEN: ADMIN, MEMBER_TOKEN: MEMBER },
-      autoCleanup: false,
     });
   });
   afterAll(() => test.cleanup());
@@ -50,7 +49,7 @@ describe("users", () => {
 This runs against the [`v5-preview` template](./overview.mdx#try-the-template), whose own `test/app.spec.ts` tests more of it the same way.
 
 - **`.execute()` sends the request.** Without it nothing is sent and nothing is checked.
-- **Pass `autoCleanup: false` inside `beforeAll`**, and call `cleanup()` in `afterAll`. By default `createTestApp()` registers its own `afterAll`, which Jest allows only while tests are being defined.
+- **Call `cleanup()` in `afterAll`.** `autoCleanup` is off for a v5 application, so `createTestApp(app)` works inside `beforeAll`, where Jest accepts no further hook. With `autoCleanup: true` it registers its own `afterAll`, which works only while tests are being defined.
 - **Each call makes the application again** from its modules and starts it, so tests share no instances, and an application that failed to start in one test starts in the next.
 - **`cleanup()`** waits for deferred work, such as `emit(event, { defer: true })`, then runs every `shutdown()` and puts the environment back.
 
@@ -62,7 +61,6 @@ const test = await createTestApp(app, {
     { provide: MailProvider, useValue: { welcome: jest.fn() } },
     { provide: API_KEY, useValue: "test-key" }, // a token()
   ],
-  autoCleanup: false,
 });
 ```
 
@@ -92,6 +90,7 @@ The requests, the assertions, `mockProviders`, `env`, `snapshotRequest()` and `l
 | A handler that returns `undefined` | 404 on a GET | 204 |
 | An error's body | A problem document with `problemJson: true` | Always a [problem document](../errors/index.mdx): read `title`, `detail` and `errorCode` |
 | A guard with no caller | 401 or 403 | 401 with `WWW-Authenticate`; 403 only for a known caller |
+| `autoCleanup` | On | Off: call `cleanup()` in `afterAll` |
 | `port`, `baseUrl` | The server's | `port` is 0; `baseUrl` works only in `request()`, `snapshotRequest()` and `loadTest()` |
 | Headers a server adds, such as `content-length` and `date` | Present | Absent |
 | `getHttpServer()` | The server | Throws [EXP4007](../errors/codes/exp4007.mdx) |

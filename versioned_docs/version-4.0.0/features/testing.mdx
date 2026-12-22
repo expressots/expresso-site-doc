@@ -74,7 +74,7 @@ const {
 ```
 
 :::tip v5 preview
-From 4.6, `createTestApp()` also takes a v5 application: `createTestApp(app)`, answered in process with no port. See [Testing](../v5-preview/testing.mdx) in the v5 preview for what differs.
+From 4.6.0, which is not on npm yet, `createTestApp()` also takes a v5 application: `createTestApp(app)`, answered in process with no port. `autoCleanup` is off there, so call `cleanup()` in `afterAll`. See [Testing](../v5-preview/testing.mdx) in the v5 preview for what differs.
 :::
 
 ## Fluent HTTP Testing
