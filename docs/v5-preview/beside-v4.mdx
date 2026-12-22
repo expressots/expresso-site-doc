@@ -155,6 +155,8 @@ A plain Express application needs none of this: `serve(app, { port: 3000, fallba
 
 ## Move a route
 
+[`expressots upgrade`](../cli/upgrade.mdx) shows what each v4 module becomes, and what to change in v4 first.
+
 1. Write the route in v5, with its guards. From then on v5 answers it.
 2. Delete the v4 method. A copy left behind is code nobody runs, and v4 middleware that rewrites requests, such as a method override, could still reach it.
 
@@ -196,31 +198,20 @@ An error thrown later, in a timer or an event callback, reaches neither applicat
 
 ## CORS
 
-Each application sends the CORS headers of its own responses, so v4 keeps its CORS middleware and v5 needs one too. Preflights are different: v5 answers `OPTIONS` for every path that has a v5 route, listing v5's methods only. While a path is split between the two, answer preflights in v5's middleware, for both:
+Each application sends the CORS headers of its own responses, so v4 keeps its CORS middleware and v5 needs one too. Preflights are different: without CORS middleware, v5 answers `OPTIONS` for every path that has a v5 route, listing v5's methods only. [`cors()`](./middleware.mdx#cors) answers every preflight, for both applications:
 
 ```ts
-import type { Middleware } from "@expressots/micro";
+import { cors } from "@expressots/micro/middleware";
 
-const ORIGIN = "https://shop.example";
-
-export const cors: Middleware = async (request, ctx, next) => {
-  if (request.method === "OPTIONS" && request.headers.has("access-control-request-method")) {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "access-control-allow-origin": ORIGIN,
-        "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE",
-        "access-control-allow-headers": "authorization, content-type",
-      },
-    });
-  }
-  const response = await next();
-  response.headers.set("access-control-allow-origin", ORIGIN); // v5's responses only
-  return response;
-};
+export const app = createApp([UserModule], {
+  prefix: "/api",
+  middleware: [cors({ origin: "https://shop.example" })],
+  authenticate: TokenAuthenticator,
+  guards: [requireAuth()],
+});
 ```
 
-Pass it as `createApp(..., { middleware: [cors] })`.
+Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4's routes too: v4's own CORS middleware no longer sees a preflight. The defaults allow GET, HEAD, POST, PUT, PATCH and DELETE, with `Content-Type`, `Authorization` and `X-Requested-With`.
 
 ## Studio
 

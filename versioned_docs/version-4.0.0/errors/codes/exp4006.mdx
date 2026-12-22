@@ -1,0 +1,34 @@
+---
+title: "EXP4006: Middleware option is not valid"
+description: "ExpressoTS framework code EXP4006: middleware option is not valid. What it means and how to fix it."
+---
+
+# EXP4006: Middleware option is not valid
+
+Raised as an error by [`cors()` and `secureHeaders()`](../../v5-preview/middleware.mdx) from `@expressots/micro/middleware`, in every environment, when they are called. The application does not start.
+
+An option has a value the middleware cannot use, or a name it does not have. Sending no header, or a wrong one, would look like protection that is not there.
+
+```text
+cors() cannot use true as credentials.
+  Requested by: cors({ credentials })
+  Why: with any origin allowed, every site could act as the signed-in user.
+  Fix: Use true or false, and with true name the origins: origin: "https://app.example.com".
+  Code: EXP4006
+```
+
+## Fix
+
+Do what the message's `Fix` line says. The usual causes:
+
+| Given | Write |
+| ----- | ----- |
+| `cors()`, or an `origin` from a variable that is not set | `origin: "https://app.example.com"`, or `"*"` for any site |
+| `origin: "https://app.example.com/"` | The origin with no path or final slash |
+| `origin: "https://*.example.com"` | A function: `(origin) => boolean` |
+| `origin: "*"` with `credentials: true` | The origins by name |
+| `middleware: [cors]` | A call: `cors({ origin })` |
+| `strictTransportSecurity: "31536000"` | `"max-age=31536000; includeSubDomains"` |
+| `scriptSrc: ["self"]` | The keyword in single quotes: `["'self'"]` |
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

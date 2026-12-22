@@ -98,6 +98,7 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP1007`](./codes/exp1007.mdx) | Guarded route with no authenticator (v5 preview) | Dependency injection |
 | [`EXP1008`](./codes/exp1008.mdx) | Event handler made per request (v5 preview) | Dependency injection |
 | [`EXP1009`](./codes/exp1009.mdx) | Two routes answer the same request (v5 preview) | Routing |
+| [`EXP1010`](./codes/exp1010.mdx) | Controller field shared between requests (v5 preview) | Dependency injection |
 | [`EXP2001`](./codes/exp2001.mdx) | Request body was not parsed | HTTP and routing |
 | [`EXP2002`](./codes/exp2002.mdx) | Unhandled error in a request handler | HTTP and routing |
 | [`EXP2003`](./codes/exp2003.mdx) | Route not found | HTTP and routing |
@@ -111,5 +112,7 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4001`](./codes/exp4001.mdx) | Port is in use | Configuration and boot |
 | [`EXP4002`](./codes/exp4002.mdx) | Controller is in no module | Configuration and boot |
 | [`EXP4003`](./codes/exp4003.mdx) | Application did not start (v5 preview) | Configuration and boot |
+| [`EXP4006`](./codes/exp4006.mdx) | Middleware option is not valid (v5 preview) | Configuration and boot |
+| [`EXP4007`](./codes/exp4007.mdx) | Not possible on a v5 test application (v5 preview) | Testing |
 
 Development warnings are printed once each, outside production. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.

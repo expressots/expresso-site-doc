@@ -86,6 +86,9 @@ expressots new my-api --preview -p pnpm
 - It cannot be combined with `-t`, `--target`, `--preset` or `--events`. Each combination is refused with its reason before anything is written: the preview runs on Node.js, takes micro middleware in `createApp()` instead of a preset, and includes events.
 - In the interactive prompt it is the template "Application (v5 preview)".
 - The project's `expressots.config.ts` has `preview: "v5"`, so [`expressots generate`](./generate.mdx#v5-preview-projects) writes v5 code in it.
+- It writes the project's `.env`, readable by you alone, with a random `ADMIN_TOKEN` and `MEMBER_TOKEN` for the demo authenticator, so `npm run dev` starts at once. The application refuses to start while either is shorter than 32 bytes. `.env` is in `.gitignore`; in production, set both in the environment.
+
+To try the preview from the framework's `main` branch before a release, see [Try it before a release](../v5-preview/overview.mdx#try-it-before-a-release).
 
 ## Package managers
 
@@ -181,7 +184,7 @@ For preview CLIs (`-preview.x`, `-alpha.x`, `-beta.x`, `-rc.x`), if the template
 
 1. Resolve the template ref (`v${BUNDLE_VERSION}`, then `feature/v4.0` for previews, then `EXPRESSOTS_TEMPLATE_REF` if set).
 2. `degit expressots/templates/<template>#<ref>` into the project folder.
-3. **For `application` / `application-with-events`**: inject preset deps into `package.json`, drop preset-specific files (e.g. `graphql/schema.ts` for the GraphQL preset), and replace `// __MIDDLEWARE_PRESET_PLACEHOLDER__` in `src/app.ts` with the matching `Middleware.applyPreset(...)` call.
+3. **For `application` / `application-with-events`**: inject preset deps into `package.json`, drop preset-specific files (e.g. `graphql/schema.ts` for the GraphQL preset), and replace `// __MIDDLEWARE_PRESET_PLACEHOLDER__` in `src/app.ts` with the matching `Middleware.applyPreset(...)` call. **For `v5-preview`**: write `.env` with random tokens.
 4. `<pm> install` (skipped under `EXPRESSOTS_SKIP_INSTALL=1`).
 5. Rewrite `package.json#name` to the project folder name.
 

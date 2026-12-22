@@ -1,0 +1,39 @@
+---
+title: "EXP1010: Controller field shared between requests"
+description: "ExpressoTS framework code EXP1010: controller field shared between requests. What it means and how to fix it."
+---
+
+# EXP1010: Controller field shared between requests
+
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
+
+A controller made once per application has a field that holds an array, a plain object, a `Map` or a `Set`. Every request would share it, and any of them could change it, so one caller's data could reach the next. `createApp()` stops instead, and names the field.
+
+```ts
+@controller("/orders")
+export class OrderController {
+  private readonly recent: Order[] = []; // EXP1010: shared by every caller
+}
+```
+
+```text
+OrderController.recent can change, and every request shares it.
+  Requested by: OrderController
+  Why: one caller's data would reach the next.
+  Fix: Use a local variable, a @provideSingleton() provider, or Object.freeze() for a constant.
+  Code: EXP1010
+```
+
+## Fix
+
+- **Data of one request:** use a local variable in the handler.
+- **State every caller is meant to share**, such as a cache: keep it in a `@provideSingleton()` provider, and inject it.
+- **A constant:** move it to a `const` outside the class, or freeze it: `readonly sizes = Object.freeze(["s", "m"])`. Freeze nested arrays and objects too. A frozen `Map` or `Set` can still change, so it is refused: move it out of the class.
+
+What the controller injects is not checked, nor is a controller made per request (`@controller("/reports", { scope: "request" })`).
+
+:::caution `#private` fields are not seen
+JavaScript hides `#private` fields from this check, and from the freeze that protects the other fields. Keep no state in one.
+:::
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

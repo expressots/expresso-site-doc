@@ -1,0 +1,28 @@
+---
+title: "EXP4007: Not possible on a v5 test application"
+description: "ExpressoTS framework code EXP4007: not possible on a v5 test application. What it means and how to fix it."
+---
+
+# EXP4007: Not possible on a v5 test application
+
+Raised as an error in a test that uses [`createTestApp()`](../../v5-preview/testing.mdx) with a [v5 preview](../../v5-preview/overview.mdx) application.
+
+The test asked for something a v5 application does not have. Its requests are answered in process, so there is no HTTP server, and its providers are wired before the first request, so none can be replaced afterwards.
+
+```text
+overrideProvider() cannot change a v5 application: its providers are already wired.
+  Fix: Pass createTestApp(app, { mockProviders: [{ provide, useValue }] }).
+  Code: EXP4007
+```
+
+## Fix
+
+| The test | Instead |
+| -------- | ------- |
+| Calls `overrideProvider()`, or `container.bind()`, `rebind()` or `unbind()` | `createTestApp(app, { mockProviders: [{ provide, useValue }] })` |
+| Calls `getHttpServer()` | The `request` that `createTestApp()` returns, or `serve(app, { port: 0 })` from `@expressots/micro/node` for a real socket |
+| Names a provider by a string or a symbol | The class, or the `token()` its module lists |
+| Lists a mock with nothing to put in its place | Add `useValue`, `useFactory` or `useClass` |
+| Sends a request after `cleanup()` | Send it before, or call `createTestApp()` again |
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).
