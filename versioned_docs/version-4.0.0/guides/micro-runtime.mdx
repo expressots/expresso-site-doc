@@ -137,6 +137,20 @@ await serve(app, { port: 3000 });
 
 `toNodeHandler(app)` gives a `node:http` request listener for a server you create yourself. Request and response bodies stream in both directions, each `Set-Cookie` stays its own header, and a request's `signal` aborts when the client goes away.
 
+From 4.6, `fallback` hands every request no route matches to another Node request listener, such as an Express application, instead of answering 404:
+
+```typescript
+import express from "express";
+
+const legacy = express();
+legacy.use(express.json());
+legacy.post("/orders", (req, res) => res.status(201).json(req.body));
+
+await serve(app, { port: 3000, fallback: legacy });
+```
+
+The listener gets Node's own request with its body unread. This application's middleware runs first and must not read the body of a request it lets through. `toNodeHandler(app, { fallback })` takes it too. [Move from v4 route by route](../v5-preview/beside-v4.mdx) has the details: the paths that are never handed over, errors, CORS and Studio.
+
 ## Compared with `micro()` on Express
 
 | | `@expressots/micro` | `micro()` from `@expressots/adapter-express` |

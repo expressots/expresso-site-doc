@@ -16,7 +16,7 @@ Until 5.0, the preview can change between minor releases. Pin the exact version 
 
 - **v4's names, with v4's meanings.** Controllers, use cases, providers, DTOs, `createModule`, `@provide`, `@onEvent`, `AppError`: a v4 developer knows every file. A v4 habit either works the same or fails to compile.
 - **An application is data.** Its routes, modules, providers and who needs whom are plain values. Decorators only record them, and `app.describe()` lists them for tools, Studio and agents.
-- **Standard decorators**, the ones TypeScript compiles by default, with no `reflect-metadata`. Legacy `experimentalDecorators` work too, so a v4 project can move one controller at a time.
+- **Standard decorators**, the ones TypeScript compiles by default, with no `reflect-metadata`. Legacy `experimentalDecorators` work too, so a v4 project can [move one route at a time](./beside-v4.mdx).
 - **Wiring mistakes stop the start** with a code and a fix, before a port opens.
 - **A handler receives one object** (`body`, `params`, `query`, `headers`, `cookies`, `request`, `principal`, `env`), each part checked against the route's schema and typed by it. Standard decorators have no parameter decorators, so this object replaces `@body()`, `@param()` and the rest, with the same names.
 - **Guards in a route's options type the caller.** Reading the principal on a route without a guard does not compile.
@@ -90,7 +90,6 @@ await serve(app, { port: 3000 });
 
 ## What the preview does not have yet
 
-- Running a v4 application behind a v5 one in the same process.
 - v4's permission, attribute-based and conditional guards.
 
 ## Read on
@@ -99,3 +98,4 @@ await serve(app, { port: 3000 });
 - [Routes](./routes.mdx): controllers, schemas, the handler's object and the validation error.
 - [Guards and the principal](./guards.mdx).
 - [Interceptors and events](./interceptors-events.mdx).
+- [Move from v4 route by route](./beside-v4.mdx): a v4 application behind a v5 one, on one port.
