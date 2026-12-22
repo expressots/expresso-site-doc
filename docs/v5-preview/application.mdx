@@ -168,7 +168,7 @@ From 4.6.0, which is not on npm yet, `serve()` does this on SIGTERM and SIGINT. 
 
 1. stops accepting requests,
 2. finishes those in progress and their `waitUntil()` work, for up to 10 seconds, and cuts off what is left,
-3. runs `app.stop()`, which runs every `shutdown()`, for up to 10 seconds more,
+3. runs `app.stop()`, which runs every `shutdown()`, then stops a v4 application [behind this one](./beside-v4.mdx#stopping): for up to 10 seconds more, together,
 4. ends the process.
 
 So `shutdown()` runs in a container, and you write no signal handler.
@@ -178,7 +178,7 @@ await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds,
 await serve(app, { port: 3000, shutdown: false });              // leave signals to your own code
 ```
 
-- **The exit status** is 0, or 1 when something was cut off, `stop()` failed or `stop()` took too long.
+- **The exit status** is 0, or 1 when something was cut off, or step 3 failed or took too long.
 - **Keep twice the timeout below what the platform waits** before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. The default suits Kubernetes; for `docker stop`, set 4 seconds or give it more time with `docker stop -t 30`.
 - **Pass `shutdown: false` if your code already handles these signals**, since `serve()` ends the process when it has finished. A v4 application [behind this one](./beside-v4.mdx) does not need it.
 - **Windows has no SIGTERM:** there only Ctrl+C runs this.

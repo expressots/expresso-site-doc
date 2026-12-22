@@ -186,7 +186,7 @@ await serve(app, { port: 3000 });
 
 `toNodeHandler(app)` gives a `node:http` request listener for a server you create yourself. Request and response bodies stream in both directions, each `Set-Cookie` stays its own header, and a request's `signal` aborts when the client goes away.
 
-From 4.6.0, which is not on npm yet, `serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work for up to 10 seconds, runs the application's `stop()` if it has one, for up to as long again, and ends the process. The exit status is 0, or 1 when something was cut off or failed. In 4.5 a signal ends the process at once.
+From 4.6.0, which is not on npm yet, `serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work for up to 10 seconds, runs the application's `stop()` if it has one, for up to as long again, and ends the process. A v4 application given as [`fallback`](#hand-requests-to-another-application) is stopped after it, within the same time. The exit status is 0, or 1 when something was cut off or failed. In 4.5 a signal ends the process at once.
 
 ```typescript
 await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds
@@ -227,7 +227,9 @@ legacy.post("/orders", (req, res) => res.status(201).json(req.body));
 await serve(app, { port: 3000, fallback: legacy });
 ```
 
-The listener gets Node's own request with its body unread. This application's middleware runs first and must not read the body of a request it lets through. `toNodeHandler(app, { fallback })` takes it too. [Move from v4 route by route](../v5-preview/beside-v4.mdx) has the details: the paths that are never handed over, errors, CORS and Studio.
+The listener gets Node's own request with its body unread. This application's middleware runs first and must not read the body of a request it lets through. `toNodeHandler(app, { fallback })` takes it too.
+
+`serve()` stops a v4 application given as `fallback: await v4.getRequestListener()`. Any other listener is yours to stop, and `toNodeHandler()` stops nothing. [Move from v4 route by route](../v5-preview/beside-v4.mdx) has the details: the paths that are never handed over, errors, CORS and Studio.
 
 ## Compared with `micro()` on Express
 

@@ -70,6 +70,25 @@ const test = await createTestApp(app, {
 
 `env` sets `process.env` before the providers are created, so constructors and `bootstrap()` see it, and `NODE_ENV` is `test`. Code that ran when the test imported the application, such as `useValue: process.env.API_KEY` in a module, has already read its value: replace that provider instead. That is also so for [`defineEnv()`](./environment.mdx#in-a-test).
 
+## The client address
+
+Requests in a test come from `127.0.0.1`, in `clientAddress(request)` and in `ctx.clientAddress`. So [`rateLimit()`](./middleware.mdx#rate-limit) counts all requests of a test application together.
+
+A limiter made when a module is imported, as in a route's `middleware: [rateLimit()]`, keeps its count when you call `createTestApp(app)` again in the same test file.
+
+To test with another address, start the application with `serve()` and send `X-Forwarded-For`:
+
+```ts
+import type { AddressInfo } from "node:net";
+import { serve } from "@expressots/micro/node";
+
+const server = await serve(app, { port: 0, trustProxy: 1 });
+const { port } = server.address() as AddressInfo;
+
+await fetch(`http://localhost:${port}/api/users`, { headers: { "x-forwarded-for": "203.0.113.9" } });
+server.close();
+```
+
 ## A start that must fail
 
 When a provider's `bootstrap()` throws, `createTestApp()` rejects with its error:

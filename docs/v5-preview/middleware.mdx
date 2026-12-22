@@ -137,7 +137,7 @@ Without it every client has the proxy's address, so all of them share one limit.
 - **Each process counts for itself.** With four processes a client gets up to four times the limit, and a restart forgets the counts. For one limit across processes, use your proxy's.
 - **An IPv6 client** is counted by its /64, since one subscriber has that many addresses.
 - **Memory is bounded:** at most 100,000 clients for each of two windows, about 14 MiB, or 30 with IPv6. Past that the client seen first is forgotten.
-- **Without a client address**, as in a [test](./testing.mdx), requests share one limit, and a warning says so.
+- **In a [test](./testing.mdx#the-client-address)** with `createTestApp(app)`, every request comes from `127.0.0.1`, so they share one limit. A test that calls `app.handler()` itself gives no address: those requests share one limit too, and a warning says so.
 - **On Workers**, use Cloudflare's own rate limiting: a Worker's memory is not shared between its instances.
 
 The routes of `@expressots/auth` need [a middleware around it](./sign-in.mdx#limit-the-rate-of-sign-ins).

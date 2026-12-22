@@ -102,7 +102,7 @@ Changed. v4 made a controller per request; v5 makes one per application. A contr
 
 ### empty-get
 
-Blocked. A `GET` can return `undefined` or `null`. v4 answers 404. v5 answers 204, or 200 with `null`. Throw instead: `throw new AppError("No such user", StatusCode.NotFound)`.
+Blocked. A `GET` can return `undefined` or `null`. v4 answers 404. v5 answers 204, or 200 with `null`, unless the route has `@Http(204)`. Throw instead: `throw new AppError("No such user", StatusCode.NotFound)`.
 
 Changed, not blocked, where the handler returns `any`: declare its return type.
 
@@ -126,11 +126,32 @@ Changed where it catches errors: v5 gives it the handler's, so throw them again.
 
 ### express-middleware
 
-Blocked for middleware `upgrade` does not replace, such as a rate limit. Do it in your proxy, or write `(request, ctx, next)` middleware. Then accept the loss by name: `--without rate-limit`. For the routes that need a limit, such as sign-in, v5 has [`rateLimit()`](./middleware.mdx#rate-limit).
+**For the whole application,** blocked for middleware `upgrade` does not replace. Accept the loss by the name the finding gives, such as `--without rate-limit`. Then:
 
-Also blocked for Express middleware on a route: write it as a guard or an interceptor, or do it in the service.
+- **A rate limit:** once upgraded, put [`rateLimit()`](./middleware.mdx#rate-limit) on single routes such as sign-in: `@POST("/sign-in", { middleware: [rateLimit()] })`. Behind a proxy, set [`trustProxy`](./middleware.mdx#behind-a-proxy) in `serve()`, or all clients share one limit.
+- **`morgan` or `pino-http`:** once upgraded, add [`requestLog()`](./middleware.mdx#request-log) to the `middleware` of `createApp()`.
+- **Anything else:** do it in your proxy, or write `(request, ctx, next)` middleware.
 
-Changed for helmet and CORS, which [`secureHeaders()` and `cors()`](./middleware.mdx#cors-and-security-headers) replace:
+**On a route,** blocked for every Express middleware, and `--without` does not accept it there. Write it as a guard or an interceptor, or do it in the service.
+
+A rate limit on a single route can stay until the v5 route has its own:
+
+1. Move it, here `signInLimit`, from the route to `configureServices()`, one call for each path. Leave out the global prefix. It then covers every method, and the paths below:
+
+   ```ts
+   this.Middleware.add({ path: "/users/sign-in", middlewares: [signInLimit] });
+   ```
+
+2. Run `upgrade` with its name: `--without sign-in-limit`. `middleware-dropped` then lists it with its path.
+3. Once upgraded, give the v5 route `rateLimit()` from `@expressots/micro/node`, with your `windowMs` and `max`:
+
+   ```ts
+   @POST("/sign-in", { status: StatusCode.Created, middleware: [rateLimit({ windowMs: 60_000, max: 3 })] })
+   ```
+
+`morgan` or `pino-http` on a route takes the same steps, with `requestLog()`.
+
+**helmet and CORS** passed to `Middleware.add()` are blocked too, since their options are not read. Accept them by name, and add [`secureHeaders()` and `cors()`](./middleware.mdx#cors-and-security-headers) yourself. Where a preset or `security()` turns them on, they are changed, and `upgrade` writes the two:
 
 - `secureHeaders()` sends four headers. Give it a value for others, such as `contentSecurityPolicy: {}` for helmet's policy.
 - `cors({ origin: "*" })` allows no cookies. If your pages send them, use `cors({ origin: "https://app.example.com", credentials: true })`.
@@ -152,7 +173,11 @@ Changed. A class uses a decorator of v4 or of another library, so `experimentalD
 
 ### middleware-dropped
 
-Changed. Request logging, compression, the start banner, `setStudio()` and what `--without` named go. Do it in your proxy if you need it. For a line for each request, v5 has [`requestLog()`](./middleware.mdx#request-log).
+Changed. Request logging, compression, the start banner, `setStudio()` and what `--without` named go. If you need them:
+
+- **Request logging:** add [`requestLog()`](./middleware.mdx#request-log) to the `middleware` of `createApp()`.
+- **A rate limit:** put [`rateLimit()`](./middleware.mdx#rate-limit) on the routes that need it.
+- **Compression:** v5 has none. Do it in your proxy.
 
 ### no-v5-form
 
@@ -184,7 +209,9 @@ Changed. `shutdown(signal)` gets no argument in v5. Do the same for every signal
 
 ### status-default
 
-Changed. `PUT`, `PATCH` and `DELETE` answered 204 and dropped the returned value. They answer 200 with it. To keep 204, return nothing.
+Changed. A `PUT`, `PATCH` or `DELETE` route with no `@Http()` answered 204 and dropped the returned value. It answers 200 with it. To keep 204, return nothing.
+
+A route marked `@Http(204)` is not reported. It becomes `status: 204` and its answer stays empty, whatever the handler returns.
 
 ### string-html
 
