@@ -249,13 +249,17 @@ delete(@param("id") id: string) {
 The framework does not ship a login controller. You write the one your app needs. The pattern below covers login.
 
 ```typescript title="src/auth/auth.controller.ts"
-import { controller, Post, validatedBody } from "@expressots/adapter-express";
+import { controller, Http, Post, validatedBody } from "@expressots/adapter-express";
 import { AppError, inject, StatusCode } from "@expressots/core";
 import * as bcrypt from "bcryptjs";
 import * as jwt from "jsonwebtoken";
 import { z } from "zod";
 import { UserRepository } from "../users/user.repository";
 import { JWT_SECRET } from "./jwt-secret";
+
+// The hash of a value nobody knows, with cost 10. Use the cost of your own hashes:
+// an unknown address is compared with it, so it takes as long as a wrong password.
+const NO_USER_HASH = "$2b$10$kiqZ6ZWjJwte3jxC6SuQrOu7Eimitr8938xV9/Hh2fvijX.LoAc4q";
 
 const credentials = z.object({ email: z.string(), password: z.string() });
 
@@ -267,9 +271,11 @@ export class AuthController {
     ) {}
 
     @Post("/login")
+    @Http(StatusCode.OK)
     async login(@validatedBody(credentials) dto: z.infer<typeof credentials>) {
         const user = await this.users.findByEmail(dto.email);
-        if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
+        const matches = await bcrypt.compare(dto.password, user?.passwordHash ?? NO_USER_HASH);
+        if (!user || !matches) {
             // One answer for both: it does not say whether the address has an account.
             throw new AppError("Invalid credentials", StatusCode.Unauthorized);
         }
@@ -286,7 +292,7 @@ export class AuthController {
 }
 ```
 
-An unknown address and a wrong password both answer 401 with "Invalid credentials", and a body without one of the fields answers 400. An unknown address is answered sooner, because no password is compared, so limit the rate of this route.
+An unknown address and a wrong password both answer 401 with "Invalid credentials", and a body without one of the fields answers 400. Both take about as long, because an unknown address is compared with `NO_USER_HASH`. Limit the rate of this route too.
 
 After 15 minutes the token expires, and the user signs in again.
 
