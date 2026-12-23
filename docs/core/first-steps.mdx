@@ -102,13 +102,13 @@ npm run dev
 ```text
 my-api/
 ├── src/
-│   ├── main.ts                      # loadEnvSync() + bootstrap(App)
+│   ├── main.ts                      # Imports env.ts first, then bootstrap(App)
+│   ├── env.ts                       # loadEnvSync(): loads .env
 │   ├── app.ts                       # AppExpress class with all four lifecycle hooks
 │   └── app.controller.ts            # Welcome + /health route
 ├── test/
 │   └── app.controller.spec.ts       # createTestApp + fluent request DSL
-├── .env                             # Copy of .env.example (PORT, NODE_ENV, LOG_LEVEL, …)
-├── .env.example
+├── .env.example                     # Copy it to .env (PORT, NODE_ENV, LOG_LEVEL, …)
 ├── expressots.config.ts             # CLI scaffolding config (Pattern + scaffoldSchematics)
 ├── jest.config.ts
 ├── tsconfig.json
@@ -131,6 +131,7 @@ Same layout as `application`, plus an `events/` folder with a working sample:
 ```text
 my-api/src/
 ├── main.ts
+├── env.ts
 ├── app.ts                              # configureServices() also runs setupEventSystemForExpress
 ├── app.controller.ts
 └── events/
@@ -155,7 +156,7 @@ my-svc/
 ├── test/
 │   └── api.spec.ts                  # Spins up micro() on an OS-assigned port
 ├── examples/                        # Reference snippets (serverless, circuit breaker, mesh)
-├── .env
+├── .env.example
 ├── expressots.config.ts
 ├── jest.config.ts
 ├── tsconfig.json
@@ -231,17 +232,24 @@ The `micro` template skips the banner and global prefix: routes live at `http://
 
 ## What `bootstrap()` and `loadEnvSync()` do
 
-`src/main.ts` in every `application` variant looks like this:
+Every `application` variant has these two files:
 
-```typescript
-import { bootstrap, loadEnvSync } from "@expressots/core";
-import { App } from "./app";
+```typescript title="src/env.ts"
+import { loadEnvSync } from "@expressots/core";
 
 loadEnvSync();
+```
+
+```typescript title="src/main.ts"
+import "./env"; // stays first, with the empty line
+
+import { bootstrap } from "@expressots/core";
+import { App } from "./app";
+
 void bootstrap(App);
 ```
 
-- **`loadEnvSync()`** is the recommended way to load `.env` files. Call it before `bootstrap()` so process.env is fully populated before any config or DI binding runs. By default it loads `.env`, then layers `.env.${NODE_ENV}` and the matching `.local` overrides on top: no arguments needed.
+- **`loadEnvSync()`** is the recommended way to load `.env` files. It has a file of its own, which `main.ts` imports first, so every other file sees `.env`, also in a constant at its top. The empty line keeps the import first when an editor sorts the imports. By default it loads `.env`, then layers `.env.${NODE_ENV}` and the matching `.local` overrides on top: no arguments needed.
 - **`bootstrap(App)`** instantiates the `AppExpress` subclass, runs the lifecycle hooks (`globalConfiguration` → `configureServices` → `postServerInitialization`), starts the HTTP server, and wires up graceful shutdown on `SIGINT` / `SIGTERM`.
 
 If you don't call `loadEnvSync()` and don't pass an `envFileConfig` option to `bootstrap()`, **no `.env` files are read**: only the variables already in `process.env` (the deployment platform, Docker secrets, CI runner, etc.). This is intentional: it keeps containerized and CI deployments fast and predictable. See [Bootstrap → Environment file loading](./bootstrap.mdx#environment-file-loading) for the full opt-in matrix.

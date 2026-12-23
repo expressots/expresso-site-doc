@@ -331,22 +331,28 @@ export const appConfig = defineConfig({
     name: Env.string("APP_NAME", { default: "expressots-app" }),
   },
   database: {
-    url: Env.url("DATABASE_URL", { required: true }),
+    url: Env.url("DATABASE_URL", { required: true, protocols: ["postgres", "postgresql"] }),
   },
 });
 
 export type AppConfig = typeof appConfig;
 ```
 
-Wire it into `bootstrap`:
+Load the `.env` files in a file of its own, which `main.ts` imports first:
 
-```ts title="main.ts"
-import { bootstrap, loadEnvSync } from "@expressots/core";
-import { App } from "./app";
+```ts title="src/env.ts"
+import { loadEnvSync } from "@expressots/core";
 
 loadEnvSync({ files: { development: ".env", production: ".env.prod" } });
+```
 
-await bootstrap(App, { port: 3000 });
+```ts title="src/main.ts"
+import "./env"; // stays first, with the empty line
+
+import { bootstrap } from "@expressots/core";
+import { App } from "./app";
+
+void bootstrap(App, { port: 3000 });
 ```
 
 See [Configuration](../features/configuration.mdx) for the full `Env.*` surface.

@@ -24,8 +24,8 @@ Four CLI commands cover the full local lifecycle: write code with `dev`, compile
 
 | File                  | Purpose                                                                                 |
 | --------------------- | --------------------------------------------------------------------------------------- |
-| `expressots.config.ts`| Provides `entryPoint` and `opinionated` flags.                                          |
-| `tsconfig.build.json` | Must define `compilerOptions.outDir`. Used by `build` (output) and `prod` (input).      |
+| `expressots.config.ts`| Provides `sourceRoot`, `entryPoint` and `opinionated`.                                  |
+| `tsconfig.build.json` | Must have `compilerOptions.outDir`, its own or from the file it `extends`. `build` writes there, `prod` runs from there, and `dev` does not start without it. |
 
 ## dev
 
@@ -41,7 +41,7 @@ Under the hood it shells out to:
 tsx watch --clear-screen=false \
   --exclude "**/dist/**" --exclude "**/build/**" \
   --exclude "**/coverage/**" --exclude "**/*.generated.*" --exclude "**/*.log" \
-  ./src/<entryPoint>.ts
+  ./<sourceRoot>/<entryPoint>.ts   # ./src/main.ts in a new project
 ```
 
 - `tsx watch` is **tsx's built-in watch mode** with no `nodemon`, no `SIGTERM` quirks on Windows. Reloads are sub-second.
@@ -49,6 +49,9 @@ tsx watch --clear-screen=false \
 - **Logs persist across reloads.** `--clear-screen=false` keeps tsx's `Restarting... <file>` line visible, so you always see _what_ triggered a reload.
 - **Noise is excluded.** Generated and output files (`dist/`, `build/`, `coverage/`, `*.generated.*`, `*.log`) are kept out of the watcher; `node_modules` and dotfiles like `.env*` are ignored by tsx already.
 - The process inherits stdio; press `Ctrl+C` to stop. Saved files trigger a fast restart.
+- **`tsx` is the project's own.** Run `npm run dev` or `npx expressots dev`, which find it. A globally installed `expressots dev` stops with `spawn tsx ENOENT` when `tsx` is not on your `PATH`.
+
+`dev` sets no `NODE_ENV`. With none in your shell or `.env`, the application runs as in development. With `NODE_ENV=production` it runs as in production, also under `dev`. See [`.env` files](#env-files).
 
 #### File watching on Windows and synced/network drives
 
@@ -83,6 +86,7 @@ $env:EXPRESSOTS_WATCH_POLL = "1"; expressots dev
 | `--container` | `-c` | `false` | Run dev [in Docker](#dev-in-docker).                                        |
 | `--build`     | `-b` | `false` | (With `--container`) Rebuild the containers before starting.                |
 | `--detach`    | `-d` | `false` | (With `--container`) Leave the containers in the background.                |
+| `--runtime`   | `-r` | auto    | `node` or `bun`. Bun is chosen when the project uses it and it is installed: `bun --watch` then takes the place of `tsx watch`. `EXPRESSOTS_RUNTIME` also sets it. |
 
 ### Dev in Docker
 
@@ -95,7 +99,7 @@ expressots container-dev logs
 expressots container-dev stop
 ```
 
-The CLI runs `docker compose`, or `docker-compose` where that is not there. Before 4.6.0, when `Dockerfile.development` or `docker-compose.development.yml` is missing, `dev -c` writes the Docker files again, the production ones included. Commit your own changes to them first.
+The CLI runs `docker compose`, or `docker-compose` where that is not there. Before 4.6.0, when `Dockerfile.development` or `docker-compose.development.yml` was missing, `dev -c` wrote the Docker files again, the production ones included.
 
 From 4.6.0:
 
@@ -115,12 +119,12 @@ expressots build
 Under the hood:
 
 ```bash
-npx tsc -p tsconfig.build.json
+npx tsc -p tsconfig.build.json   # or pnpm exec, yarn, bunx: by the project's lock file
 ```
 
-Then, **for opinionated projects only**, the CLI post-processes every emitted `.js` file:
+The CLI empties `outDir` first. After `tsc` it:
 
-- Replaces `require("@alias/<path>")` imports with relative paths so the compiled bundle runs without `tsconfig-paths/register`.
+- Replaces `require("@alias/<path>")` imports with relative paths in every emitted `.js` file, **for opinionated projects only**, so the compiled bundle runs without `tsconfig-paths/register`.
 - Copies `package.json` into `outDir` so production tooling (`npm prune --production`, `npm start`, etc.) can resolve dependencies.
 
 :::note Why the rewrite
@@ -141,7 +145,7 @@ Under the hood:
 NODE_ENV=production node ./<outDir>/<sourceRoot>/<entryPoint>.js   # dist/src/main.js in a new project
 ```
 
-The alias rewrite has already happened during `build`, so production startup is just `node <file>`.
+The alias rewrite has already happened during `build`, so production startup is just `node <file>`. `--runtime` (`-r`) chooses `node` or `bun`, as for [`dev`](#options).
 
 ### NODE_ENV
 
@@ -160,6 +164,13 @@ A `NODE_ENV=development` in a `.env` file does not change it: [the shell's `NODE
 :::
 
 A [v5 preview](../v5-preview/overview.mdx#try-the-template) project builds to `dist/main.js`, where `expressots prod` does not look. Use its own script, `npm run prod`, which sets `NODE_ENV=production` too.
+
+### `.env` files
+
+`dev` and `prod` read no `.env` file. The application does, when it calls [`loadEnvSync()`](../core/bootstrap.mdx#loadenvsync), as a new `application` project does in `src/env.ts`. The `micro` template does not.
+
+- **`NODE_ENV` chooses the file.** `.env` is loaded, then `.env.development` under `dev` and `.env.production` under `prod`.
+- **A value in these files wins over the same variable of the shell or the server,** except `NODE_ENV`. Keep `.env` off production servers.
 
 ## container-dev
 
@@ -187,7 +198,7 @@ From 4.6.0:
 
 - `attach`, `shell`, `logs` and `start -c` in the foreground exit as [`dev -c`](#dev-in-docker) does: with the code of Docker Compose, and with 0 after Ctrl+C.
 - Every action but `start` without `-c` exits with 1 when Docker is not running.
-- `container-dev` writes no compose file. When it is missing, the command exits with 1 and names the one that writes it: `expressots containerize docker --env development`. `stop` and `status` use `docker-compose.yml` instead, if there is one.
+- `container-dev` writes no compose file. When it is missing, the command exits with 1 and names the one that writes it: `expressots containerize compose development`. `stop` and `status` use `docker-compose.yml` instead, if there is one.
 
 ### Options
 
@@ -260,8 +271,9 @@ pnpm prod
 
 | Problem                                              | Fix                                                                                              |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `tsconfig.build.json: outDir missing`                | Add `"outDir": "build"` (or any folder name) under `compilerOptions`.                            |
+| `Cannot find outDir in tsconfig.build.json`          | Add `"outDir": "./dist"` (or any folder name) under `compilerOptions`.                           |
+| `spawn tsx ENOENT`                                   | Run `npm run dev` or `npx expressots dev`: a global `expressots` does not find the project's `tsx`. |
 | `Cannot find module '@useCases/...'` in production   | You ran `node` directly. Use `expressots prod` so the alias rewrite is applied, or rebuild first. |
-| Port already in use (`EADDRINUSE`)                   | Stop the previous process or change the port via env / `bootstrap({ port })`.                    |
+| Port is in use ([`EXP4001`](../errors/codes/exp4001.mdx)) | Stop the previous process, or change the port with `PORT` or `bootstrap(App, { port })`.     |
 | Dev server "keeps restarting" on Windows            | Run with `EXPRESSOTS_WATCH_POLL=1` to switch the watcher to polling. The always-visible `Restarting... <file>` line tells you which file is triggering it (often a generated file or an editor's atomic save). |
 | `--container` first run is very slow                 | Expected. It generates `Dockerfile.development`, builds the image, and pulls base layers. Subsequent runs are cached. |

@@ -151,6 +151,7 @@ loadEnvSync();
 
 ```ts title="src/main.ts"
 import "./env"; // loads .env before app.ts builds the application
+
 import { serve } from "@expressots/micro/node";
 import { App, app } from "./app";
 
@@ -162,6 +163,7 @@ async function main(): Promise<void> {
 void main();
 ```
 
+- **`./env` stays the first import.** The empty line after it keeps it there when an editor sorts the imports.
 - **`getRequestListener()` starts v4 without a port.** It runs all that `bootstrap(App)` runs except reading `.env` files, which `src/env.ts` does here. It rejects with the same errors, before `serve()` opens a port.
 - **`serve()` stops both applications:** v5 first, then v4's `shutdown()` and `serverShutdown()`. See [Stopping](#stopping).
 - **Give `serve()` the listener itself.** It cannot stop what is behind a function around it, such as `(req, res) => listener(req, res)`.
