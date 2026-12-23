@@ -27,7 +27,6 @@ Move the v4 application to `src/v4/` and give `src/app.ts` to v5, where `express
 ```ts title="src/v4/app.ts"
 import { AppExpress, body, controller, Delete, Get, Http, param, Post } from "@expressots/adapter-express";
 import { CreateModule } from "@expressots/core";
-import { app } from "../app";
 
 @controller("/orders")
 class OrderController {
@@ -64,11 +63,6 @@ export class App extends AppExpress {
   async configureServices(): Promise<void> {
     this.Middleware.parse();
     this.Middleware.setErrorHandler({ problemJson: true });
-  }
-
-  // New: v4 ends the process, so it runs the v5 providers' shutdown() first.
-  async serverShutdown(): Promise<void> {
-    await app.stop();
   }
 }
 ```
@@ -110,31 +104,28 @@ export const app = createApp([createModule([UserController], { name: "UserModule
 });
 ```
 
-`AppExpress` builds its Express application inside `listen()`, and has no public method that returns a listener without opening a port. So `main.ts` starts it on a free port, closes that port, and passes requests to its server:
+`main.ts` starts the v4 application with `getRequestListener()`, new in 4.6.0, which is not on npm yet, and gives `serve()` the listener it returns:
 
 ```ts title="src/main.ts"
-import { bootstrap } from "@expressots/core";
+import { loadEnvSync } from "@expressots/core";
 import { serve } from "@expressots/micro/node";
 import { app } from "./app";
 import { App } from "./v4/app";
 
-async function main(): Promise<void> {
-  const v4 = await bootstrap(App, { port: 0 });
-  const legacy = await v4.getHttpServer();
-  await new Promise((resolve) => legacy.close(resolve));
+loadEnvSync();
 
-  await serve(app, {
-    port: Number(process.env.PORT ?? 3000),
-    studio: false, // v4 starts the Studio agent
-    shutdown: false, // v4 handles SIGTERM and SIGINT
-    fallback: (req, res) => {
-      legacy.emit("request", req, res);
-    },
-  });
+async function main(): Promise<void> {
+  const v4 = new App();
+  await serve(app, { port: process.env.PORT ?? 3000, fallback: await v4.getRequestListener() });
 }
 
 void main();
 ```
+
+- **`getRequestListener()` starts v4 without a port.** It runs all that `bootstrap(App)` runs except reading `.env` files, which `loadEnvSync()` does here. It rejects with the same errors, before `serve()` opens a port.
+- **`serve()` stops both applications:** v5 first, then v4's `shutdown()` and `serverShutdown()`. See [Stopping](#stopping).
+- **Give `serve()` the listener itself.** It cannot stop what is behind a function around it, such as `(req, res) => listener(req, res)`.
+- **The application starts once.** A second call returns the same listener. A later `listen()` opens a port for the application that is already started.
 
 Start it with `API_TOKEN=secret`, then:
 
@@ -146,22 +137,18 @@ curl localhost:3000/api/orders/7                                    # {"by":"v4"
 curl localhost:3000/api/nope                                        # 404, from v4
 ```
 
-:::caution Close the v4 port
-While v4's own port is open, a caller can reach v4 directly, past v5. In the code above it is open while v4 starts, until its `postServerInitialization()` and its providers' `bootstrap()` have finished. Keep the `close()`, and do not expose other ports of the host.
-:::
+A plain Express application needs none of this: `serve(app, { port: 3000, fallback: expressApp })`. `serve()` does not stop it: what it opened is yours to close.
 
-A plain Express application needs none of this: `serve(app, { port: 3000, fallback: expressApp })`.
-
-`serve()` runs the v5 providers' `bootstrap()` before it listens. If one fails, it rejects and the port is not opened.
+`serve()` runs the v5 providers' `bootstrap()` before it listens. If one fails, it stops v4 and rejects, and the port is not opened.
 
 ## Move a route
 
-[`expressots upgrade`](../cli/upgrade.mdx) shows what each v4 module becomes, and what to change in v4 first.
+[`expressots upgrade`](../cli/upgrade.mdx) shows what each v4 module becomes, and what to change in v4 first. Once every module is ready, it can [move them all](./migrate-to-v5.mdx).
 
 1. Write the route in v5, with its guards. From then on v5 answers it.
 2. Delete the v4 method. A copy left behind is code nobody runs, and v4 middleware that rewrites requests, such as a method override, could still reach it.
 
-Methods move one at a time: in the example, v5 answers `GET /api/users/:id` and v4 answers `DELETE` on the same path. When v4 has no routes left, remove `fallback`, `shutdown: false`, the v4 application and its packages.
+Methods move one at a time: in the example, v5 answers `GET /api/users/:id` and v4 answers `DELETE` on the same path. When v4 has no routes left, remove `fallback`, the v4 application and its packages.
 
 ## What the fallback receives
 
@@ -216,17 +203,28 @@ Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4'
 
 ## Studio
 
-Both applications start a Studio agent in development, on the same port. The second one retries for about four seconds and then gives up, so run one:
+`serve()` starts the Studio agent in development, and the v4 application starts none, so `setStudio()` has no effect in it. The agent records the requests v5's routes answer, not those handed to the fallback.
 
-- `serve(app, { studio: false })` keeps v4's, which shows v4's routes and requests.
-- `this.setStudio({ enabled: false })` in v4's `globalConfiguration()`, with `studio` left out of `serve()`, keeps v5's. In `configureServices()` it comes too late: the agent has started. v5's agent records the requests v5's routes answer, not those handed to the fallback.
+`serve(app, { studio: false })` or `EXPRESSOTS_STUDIO=false` turns it off.
 
-`EXPRESSOTS_STUDIO=false` turns both off.
+## Stopping
+
+[`serve()`](./application.mdx#stopping) handles SIGTERM and SIGINT for both applications. It:
+
+1. finishes the requests in progress, v5's and v4's,
+2. stops v5: every `shutdown()` of its providers,
+3. stops v4: every `shutdown()` of its providers, then `serverShutdown()`.
+
+- **v4 is stopped even when v5 fails to stop**, and its hooks run once.
+- **The same happens when the server is closed**, and when `serve()` fails to start, such as on a port in use. If v5 has not started by then, only v4 is stopped.
+- **v4's hooks get the signal**, as `shutdown(signal)` and `serverShutdown(signal)`. They get none when no signal is the reason.
+- **`shutdown.timeout` covers steps 2 and 3 together.** If v5 uses all of it, v4 is not stopped, and the log says so.
+- **The exit status** is 1 if either application failed to stop. A v4 provider whose `shutdown()` fails is only logged, as with `bootstrap()`.
 
 ## Limits
 
-- **Stopping.** v4 handles `SIGTERM` and `SIGINT` and ends the process. It does not wait for requests v5 is still answering, and it ends the process before [`serve()`](./application.mdx#stopping) could finish them: have the load balancer drain them first. That is why the example passes `shutdown: false`. A plain Express application that handles no signals does not need it. v4 logs "Server is not running" because its own port is already closed.
+- **No server in v4.** `postServerInitialization()` runs before the server exists, so `getHttpServer()` throws there. Use the server `serve()` returns.
 - **`expressots check`** checks one application: v5's when `expressots.config.ts` has `preview: "v5"`, v4's without it.
 - **WebSockets** do not pass through `fallback`. Attach them to the server `serve()` returns.
-- **Your own server:** `toNodeHandler(app, { fallback })` gives the same listener for `https.createServer()`. Call `await app.start()` yourself before you listen.
+- **Your own server:** `toNodeHandler(app, { fallback })` gives the same listener for `https.createServer()`. It starts and stops nothing: call `await app.start()` before you listen, and `app.stop()` and `v4.stop()` when you stop.
 - **Cost:** a v5 route costs the same with a fallback as without. Handing a request over adds about 8 µs of CPU to Express's own cost, about 96 µs.

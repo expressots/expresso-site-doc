@@ -1,13 +1,13 @@
 ---
-title: "EXP4006: Middleware option is not valid"
-description: "ExpressoTS framework code EXP4006: middleware option is not valid. What it means and how to fix it."
+title: "EXP4006: Option is not valid"
+description: "ExpressoTS framework code EXP4006: option is not valid. What it means and how to fix it."
 ---
 
-# EXP4006: Middleware option is not valid
+# EXP4006: Option is not valid
 
-Raised as an error by [`cors()` and `secureHeaders()`](../../v5-preview/middleware.mdx) from `@expressots/micro/middleware`, in every environment, when they are called. The application does not start.
+A function of `@expressots/micro` was given an option it cannot use. The message names both. Raised as an error by the [middleware of `@expressots/micro`](../../v5-preview/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, and by the `trustProxy` option of `serve()` and `toNodeHandler()`. It is raised in every environment. The application does not start.
 
-An option has a value the middleware cannot use, or a name it does not have. Sending no header, or a wrong one, would look like protection that is not there.
+An option has a value that cannot be used, or a name the function does not have. In middleware, sending no header, or a wrong one, would look like protection that is not there.
 
 ```text
 cors() cannot use true as credentials.
@@ -29,6 +29,8 @@ Do what the message's `Fix` line says. The usual causes:
 | `origin: "*"` with `credentials: true` | The origins by name |
 | `middleware: [cors]` | A call: `cors({ origin })` |
 | `strictTransportSecurity: "31536000"` | `"max-age=31536000; includeSubDomains"` |
+| `trustProxy: true`, or `["0.0.0.0/0"]` | The number of proxies in front of the application, such as `1`, or [their own addresses](../../v5-preview/middleware.mdx#behind-a-proxy) |
+| `rateLimit({ windowMs: 60 })` | Milliseconds, 1000 or more: `60_000` is a minute |
 | `scriptSrc: ["self"]` | The keyword in single quotes: `["'self'"]` |
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

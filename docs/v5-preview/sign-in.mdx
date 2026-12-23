@@ -17,7 +17,7 @@ The package is new in 4.6.0, which is not released: the newest version on npm is
 - **Match users by `profile.id`, not by email.** An email can move to another person, and two providers can report the same one for different people.
 - **Logging out does not revoke a copied cookie.** It deletes the cookie from that browser only. A copy works until it [expires](#sessions).
 - **Use one secret per deployment.** Whoever learns a shared secret can sign sessions for every deployment that uses it.
-- **Limit the rate of `/auth/*` yourself**, in front of the application. The package does not.
+- **[Limit the rate of `/auth/*`](#limit-the-rate-of-sign-ins) yourself.** The package does not.
 :::
 
 ## Set it up
@@ -210,6 +210,34 @@ secret: [process.env.AUTH_SECRET, process.env.AUTH_SECRET_OLD],
 ```
 
 Remove the old one after `sessionMaxAge`. If the secret leaked, do not list it: replace it at once.
+
+## Limit the rate of sign-ins
+
+The package does not limit how often a client may call its routes. On Node, [`rateLimit()`](./middleware.mdx#rate-limit) does: 100 requests a minute for each client, before anything of a sign-in runs. The routes are the package's, so put it around them in `src/app.ts`:
+
+```ts title="src/app.ts"
+import { createApp, requireAuth } from "@expressots/core/next";
+import type { Middleware } from "@expressots/micro";
+import { rateLimit } from "@expressots/micro/node";
+import { AppModule } from "./app.module";
+import { auth } from "./auth/auth";
+import { UserModule } from "./users/user.module";
+
+const limit = rateLimit();
+const limitSignIn: Middleware = (request, ctx, next) =>
+  /^\/api\/auth\//i.test(ctx.url.pathname) ? limit(request, ctx, next) : next();
+
+export const app = createApp([AppModule, UserModule, auth.module], {
+  prefix: "/api",
+  authenticate: auth.authenticator,
+  guards: [requireAuth()],
+  middleware: [limitSignIn],
+});
+```
+
+- **Keep the `i`.** Routes match in any case, so a test for `/api/auth/` alone lets `/API/AUTH/google` through. Without a `prefix`, write `/^\/auth\//i`.
+- **Behind a proxy**, pass [`trustProxy`](./middleware.mdx#behind-a-proxy) to `serve()`, or all your users share one limit.
+- **On Workers**, use Cloudflare's rate limiting rules on the routes instead.
 
 ## On Workers
 

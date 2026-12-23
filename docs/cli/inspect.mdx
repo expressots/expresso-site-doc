@@ -222,6 +222,7 @@ Each route lists what its schemas validate, then its guards (or `public`), then 
 
 - `--json` prints `describe()` unchanged (`version: 1`): the shape Studio and agents read.
 - **Unlike v4's `inspect`, this runs code:** the top level of the app file and what it imports, as `check` and `dev` do. `main.ts` does not run, nothing listens, and no `bootstrap()` runs.
+- It reads the project's `.env`, as [`check`](./check.mdx#v5-preview-applications) does.
 - A wiring mistake prints the same failure as `check`, and the command exits with status 1.
 - `--app <file>` names the file that exports the application.
 

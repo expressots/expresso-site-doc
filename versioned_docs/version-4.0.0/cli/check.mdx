@@ -93,7 +93,7 @@ expressots check
 ✔ Check passed in 38 ms: 3 modules, 3 controllers, 7 routes (1 public), 11 providers.
 ```
 
-- Nothing listens, Studio does not start, and no provider's `bootstrap()` runs: the check opens no connection, so it needs no database or credentials in CI. A passing check says the wiring is right, not that the services it connects to are up.
+- Nothing listens, Studio does not start, and no provider's `bootstrap()` runs: the check opens no connection, so it needs no database in CI. A passing check says the wiring is right, not that the services it connects to are up.
 - The count of public routes is there to be read: each is open without a caller.
 - A failure prints the framework's message, with its code, and exits with status 1:
 
@@ -108,6 +108,8 @@ Check failed: ListUsersUseCase needs UserRepository, but nothing provides it.
 - `--json` prints one object: `{"ok":true,"modules":3,"controllers":3,"routes":7,"public":1,"providers":11,"durationMs":38}`, or `{"ok":false,"error":{…}}` with the `code`, `requestedBy`, `dependencyChain`, `why` and `fix` fields described above.
 - The app file must export the application, for example `export const app = createApp(...)`. `--app <file>` names another file. A file that exports none, or two, is refused with a message saying which.
 - Code at the top level of the app file and what it imports runs, as it does for `dev`.
+- It reads the project's `.env`, the one beside `expressots.config.ts`, as the `dev` script does. A variable already set in the shell wins. With the Bun runtime, run from the project folder, Bun also reads `.env.local` and its mode-specific files.
+- An application that calls [`defineEnv()`](../v5-preview/environment.mdx) needs its variables here too: a missing or wrong one fails the check with [EXP4008](../errors/codes/exp4008.mdx). In CI, set a value for each one with no default.
 - The CLI runs its loader with the project's `tsx` (or Bun with `--runtime bun`).
 
 ## Requirements

@@ -115,10 +115,12 @@ await serve(app, { port: 3000 });
 | `IBootstrap`, `IShutdown` | `Bootstrap`, `Shutdown`: the same `bootstrap()` and `shutdown()` |
 | `AppError(message, status)`, `StatusCode` | The same |
 | Express middleware | micro middleware [`(request, ctx, next)`](./middleware.mdx#errors-in-middleware) |
+| `process.env`, `loadEnvSync()` | [`defineEnv()`](./environment.mdx), checked and typed |
+| `this.Middleware.logger()` | [`requestLog()`](./middleware.mdx#request-log) |
 | helmet and CORS, from a middleware preset | [`secureHeaders()` and `cors({ origin })`](./middleware.mdx) |
 | `createTestApp(App)` | [`createTestApp(app)`](./testing.mdx) |
 
-[`expressots upgrade`](../cli/upgrade.mdx) reads a v4 project and reports which modules can move, what blocks the rest, and what the code becomes.
+[`expressots upgrade`](../cli/upgrade.mdx) shows what a v4 project becomes and what blocks it, and with `--write` changes the files. See [Migrate to v5](./migrate-to-v5.mdx).
 
 ## What the preview does not have yet
 
@@ -127,10 +129,12 @@ await serve(app, { port: 3000 });
 ## Read on
 
 - [The application](./application.mdx): modules, providers, the container and the life cycle.
+- [Environment variables](./environment.mdx): checked and typed when the application loads.
 - [Routes](./routes.mdx): controllers, schemas, the handler's object and the validation error.
 - [Guards and the principal](./guards.mdx).
 - [Sign in with Google, GitHub and OpenID Connect](./sign-in.mdx).
 - [Interceptors and events](./interceptors-events.mdx).
-- [CORS, security headers and errors in middleware](./middleware.mdx).
+- [Middleware](./middleware.mdx): CORS, security headers, a rate limit, a request log, and the logs in production.
 - [Testing](./testing.mdx).
+- [Migrate to v5](./migrate-to-v5.mdx): `expressots upgrade`, and the fix of each finding.
 - [Move from v4 route by route](./beside-v4.mdx): a v4 application behind a v5 one, on one port.

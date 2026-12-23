@@ -27,11 +27,11 @@ The result is a value:
 | `app.handler(request, env?, ctx?)` | The fetch handler: export it on Workers, or call it in a test with no server |
 | `app.start()` / `app.stop()` | Run the providers' `bootstrap()` / `shutdown()` |
 | `app.routes()` | The routes, as `{ method, path }` |
-| `app.describe()` | The whole application as data |
+| [`app.describe()`](#describe) | The whole application as data |
 
 ### The environment
 
-`environment` decides what an error response tells. The first of these that is set counts:
+`environment` decides what an error response tells and, from 4.6, whether [logs](./middleware.mdx#logs-in-production) are JSON or text. The first of these that is set counts:
 
 1. `createApp(..., { environment })`.
 2. `NODE_ENV`.
@@ -49,6 +49,8 @@ export const UserModule = createModule([
   { provide: API_KEY, useValue: process.env.API_KEY },
 ]);
 ```
+
+To check the variables an application needs and type them, use [`defineEnv()`](./environment.mdx).
 
 As v4's `CreateModule`, a module lists controllers. It also lists event handlers, so the application knows them, and values under tokens. Use cases, repositories and providers need no listing: `@provide()` binds them. `combineModules(...)` joins modules into one; `createApp()` also takes a list. A module is named from its file (`user.module.ts` is `UserModule`), or with `createModule([...], { name })`.
 
@@ -120,7 +122,8 @@ Keep state that callers are meant to share in a `@provideSingleton()` provider, 
 | [EXP1009](../errors/codes/exp1009.mdx) | Two routes answer the same request |
 | [EXP1010](../errors/codes/exp1010.mdx) | A controller field holds something requests could change |
 | [EXP1011](../errors/codes/exp1011.mdx) | [`createAuth()`](./sign-in.mdx) is missing a setting |
-| [EXP4006](../errors/codes/exp4006.mdx) | An option of `cors()` or `secureHeaders()` is not valid |
+| [EXP4006](../errors/codes/exp4006.mdx) | An option of `serve()` or of [a middleware](./middleware.mdx), such as `cors()`, is not valid |
+| [EXP4008](../errors/codes/exp4008.mdx) | [`defineEnv()`](./environment.mdx) found a variable that is missing or wrong |
 
 ## The life cycle
 
@@ -143,13 +146,29 @@ export class DatabaseProvider implements Bootstrap, Shutdown {
 - On Workers and in tests there is no `serve()`: the handler runs them on its first request. If one fails, every request answers 503 with [EXP4003](../errors/codes/exp4003.mdx) until the application restarts; it does not retry. The answer has the error's message only when `environment` or `NODE_ENV` says `"development"`, since it may quote a connection string. The log has it everywhere.
 - When the server closes, `shutdown()` runs in the reverse order.
 
+### What serve() prints
+
+From 4.6.0, which is not on npm yet, `serve()` logs its start and its stop in production, each as [one line of JSON](./middleware.mdx#logs-in-production). A start that fails is one line too, `The server did not start`, with the error. If nothing handles the rejection, the process then exits with status 1.
+
+In development it prints no "Listening on". Print your own there, and only there:
+
+```ts
+const port = Number(process.env.PORT ?? 3000);
+
+serve(app, { port }).then(() => {
+  if (process.env.NODE_ENV !== "production") console.log(`Listening on http://localhost:${port}/api`);
+});
+```
+
+For a line for each request, use [`requestLog()`](./middleware.mdx#request-log).
+
 ### Stopping
 
 From 4.6.0, which is not on npm yet, `serve()` does this on SIGTERM and SIGINT. It:
 
 1. stops accepting requests,
 2. finishes those in progress and their `waitUntil()` work, for up to 10 seconds, and cuts off what is left,
-3. runs `app.stop()`, which runs every `shutdown()`, for up to 10 seconds more,
+3. runs `app.stop()`, which runs every `shutdown()`, then stops a v4 application [behind this one](./beside-v4.mdx#stopping): for up to 10 seconds more, together,
 4. ends the process.
 
 So `shutdown()` runs in a container, and you write no signal handler.
@@ -159,9 +178,9 @@ await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds,
 await serve(app, { port: 3000, shutdown: false });              // leave signals to your own code
 ```
 
-- **The exit status** is 0, or 1 when something was cut off, `stop()` failed or `stop()` took too long.
+- **The exit status** is 0, or 1 when something was cut off, or step 3 failed or took too long.
 - **Keep twice the timeout below what the platform waits** before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. The default suits Kubernetes; for `docker stop`, set 4 seconds or give it more time with `docker stop -t 30`.
-- **Pass `shutdown: false` if your code already handles these signals**, since `serve()` ends the process when it has finished.
+- **Pass `shutdown: false` if your code already handles these signals**, since `serve()` ends the process when it has finished. A v4 application [behind this one](./beside-v4.mdx) does not need it.
 - **Windows has no SIGTERM:** there only Ctrl+C runs this.
 
 ## Tests
@@ -178,3 +197,23 @@ const response = await app.handler(new Request("http://test/api/users/1"));
 ## describe()
 
 `app.describe()` returns the application as JSON-safe data: routes with their guards, interceptors and whether they are public; modules; providers with their scope, including those `@provide()` bound; who needs whom; event handlers; where each was written. It never contains a provider's value, so it can go to Studio, a report or an agent.
+
+### The schemas of the routes
+
+From 4.6.0, which is not on npm yet, `describe()` can add the JSON Schema of each route's `body`, `params`, `query` and `headers`:
+
+```ts
+import { jsonSchemaOf } from "@expressots/core/next";
+
+const description = app.describe({ schemas: jsonSchemaOf });
+```
+
+- **It says what the route accepts**, from the schema's own Standard JSON Schema support. zod 4.6 and arktype have it, valibot with `toStandardJsonSchema()`.
+- **`"x-incomplete"`** marks what JSON Schema cannot say, such as a `refine()`, with the reason. A schema with no JSON Schema is marked as a whole.
+- **A bundle carries the converter only if it imports `jsonSchemaOf`.**
+
+:::caution Do not serve it if a schema holds a secret
+It contains the values written in your schemas, defaults and enums included.
+:::
+
+[`expressots openapi`](../features/openapi.mdx#v5-preview-projects) writes an OpenAPI document from it.
