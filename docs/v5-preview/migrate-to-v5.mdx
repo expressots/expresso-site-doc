@@ -32,6 +32,10 @@ v5 does not run your Express middleware. If one of them checks who is calling, *
 3. In tests of moved routes, use `createTestApp(app)`. Tests of v4 routes keep `createTestApp(App)`.
 4. Fix a finding, commit, and run it again until nothing is blocked. Most fixes are valid v4, so your tests keep passing.
 
+A [`type-error`](#type-error) may follow once the other findings of a module are cleared: only then is it rewritten and compiled.
+
+A module that shares a class or a request with a blocked one waits for it. The report names the cause once: `WAITING  for FileModule: OrderModule`. Clear the findings of `FileModule`, and `OrderModule` can move too.
+
 While a module stays on v4, `src/app.ts` exports `App` and `app`, and `src/main.ts` serves [both on one port](./beside-v4.mdx). The last run removes `App`, the fallback, and v4's packages once nothing imports them.
 
 A finding on the application itself, such as its Express middleware, holds back every module.
@@ -44,18 +48,53 @@ The [`upgrade` command](../cli/upgrade.mdx) page has the options, the exit statu
 
 v5 does not run your Express middleware. If one of them keeps callers out, the routes that move would be **open to anyone**.
 
-1. **Write a class that implements `Authenticator`,** marked `@provideSingleton()`. `authenticate(request)` returns `{ details, roles }`, or `undefined` for an anonymous caller. There is an example under [`auth-provider`](#auth-provider).
+1. **Write a class that implements `Authenticator`,** marked `@provideSingleton()`. `authenticate(request)` returns `{ details, roles }`, or `undefined` for a caller who must stay out. There is an example under [`auth-provider`](#auth-provider).
 2. **Run `npx expressots upgrade --write --without <name>`.** A new `createApp()` gets `authenticate` and `guards: [requireAuth()]`. If you already have a `createApp()`, add them yourself first.
-3. **Read `middleware-dropped` in the report.** It names the routes the middleware covered, and says whether `requireAuth()` closes them or they are open. Write `public: true` on those meant for everyone, such as a sign-in.
+3. **Read `middleware-dropped` in the report.** It lists the routes that lose the middleware. `upgrade` does not write `public: true` on them. Write it on those meant for everyone, such as a sign-in.
 4. **Call each route that must stay closed without credentials.** It must answer 401.
 
-:::danger `--without` does not check that you did step 1
-Without an `Authenticator`, or with a `createApp()` that has no `guards`, `upgrade --write` still moves the routes, and they are open. Only `middleware-dropped` says so. The exit status does not.
+The routes that only this middleware kept closed stay on v4 until there is an `Authenticator`, whatever `--without` says. If you already have a `createApp()`, they also stay until its `guards` ask for a caller. [`auth-provider`](#auth-provider) names them.
+
+### What counts as authentication
+
+`upgrade` treats middleware as authentication when one of these is true:
+
+- **Its name or its package says so,** such as `requireLogin`, `passport` or `express-jwt`.
+- **Its code answers 401 or 403.** `upgrade` reads the code of your project, not that of packages.
+- **It is a function of your project that can end a request without passing it on,** and so may keep callers out: with a 404, a redirect or an error, or where it does not call `next()`. Code that `upgrade` cannot read, such as `handlers[0]`, counts too.
+
+The last one holds back ordinary middleware as well: a health answer, a maintenance page, a redirect to HTTPS, a cache, or a rate limit or CORS written by hand. A function that always calls `next()` and sends nothing, such as a logger, does not count.
+
+If the middleware is for everyone, choose one:
+
+- **You have an `Authenticator`:** run `upgrade` with `--without <name>`. Its routes are not made public. Write `public: true` on them once they have moved.
+- **You have none:** take it off those routes in v4 first. Do its work in your proxy, or make the health answer a route.
+
+:::danger A package's middleware with another name
+`upgrade` cannot tell what `doorman()` of a package does. `--without doorman` drops it, the routes that only it kept closed move **open to anyone**, and the exit status can be `0`. `middleware-dropped` lists them. If it keeps callers out, give it a name first, and commit: `const authGate = doorman()`. `upgrade` then treats it as authentication.
 :::
 
-`upgrade` recognises such middleware by its name or package. It cannot tell what a function called `gate` does, so read each name before you accept it. `--without gate` drops it with no warning about open routes, and in an application with an authenticator `upgrade` writes `public: true` on the routes that only `gate` kept closed.
+### What else it refused
 
-If `gate` keeps callers out, rename it first, to `authGate` for example, and commit. `upgrade` then treats it as authentication.
+`requireAuth()` refuses anonymous callers. If the middleware refused more, such as a blocked network, refuse that in the route's own `middleware`. It runs before the guards, for anonymous callers too:
+
+```ts
+import { controller, GET } from "@expressots/core/next";
+import type { Middleware } from "@expressots/micro";
+
+const refuse: Middleware = (request, ctx, next) =>
+  request.headers.has("x-blocked") ? new Response(null, { status: 404 }) : next();
+
+@controller("/orders")
+export class OrderController {
+  @GET("/", { middleware: [refuse] })
+  list() {
+    return [];
+  }
+}
+```
+
+`@controller()` takes no `middleware`, so name it on each route. In `createApp()` it runs for every request. If it looks at the path there, compare it in lower case and without a `/` at the end: v5 also answers `/api/ORDERS/`.
 
 ## PUT, PATCH and DELETE
 
@@ -87,7 +126,16 @@ This is the result once every module has moved. Until then `App` stays in `src/a
 
 With an authenticator, the application gets `guards: [requireAuth()]`, and each route that was open says `public: true`. A route you add later needs a caller unless you mark it public.
 
-Two headers of Express go, with no finding: `X-Powered-By`, and `ETag` with its 304 answers.
+## What changes without a finding
+
+These answers change in every project, and no finding names them:
+
+- **A body that is broken JSON** answers 400, also where v4 answered 500, as `setErrorHandler()` did without `problemJson: true`.
+- **The `content-type` of a JSON answer** has no `charset=utf-8`. JSON is always UTF-8.
+- **`OPTIONS` that is no preflight,** such as one without an `Origin`, answers 200 with `Allow` once no module is on v4. v4 with CORS answered 204. A preflight still gets 204.
+- **The message of an `AppError`** is in `detail`, and `title` has the name of the status, also where an exception filter of v4 had the message in `title`.
+- **A redirect** written as a `Response` has no body. Express sent a line of text.
+- **`ETag` goes,** so `If-None-Match` gets the whole answer again, not 304. `X-Powered-By` goes too.
 
 ## Findings
 
@@ -103,7 +151,7 @@ Blocked. A hook of `App`, such as `postServerInitialization()`, has code of its 
 
 ### auth-provider
 
-Blocked where guards need an authenticator: v4's reads Express's request and is never rewritten. Write a v5 one next to it, and `upgrade` passes it to `createApp()`. Return `undefined` for an anonymous caller:
+Blocked where guards need an authenticator: v4's reads Express's request and is never rewritten. Write a v5 one next to it, and `upgrade` passes it to `createApp()`. Return `undefined` for a caller who must stay out, whether anonymous or suspended:
 
 ```ts
 import { provideSingleton, type Authenticator } from "@expressots/core/next";
@@ -112,16 +160,25 @@ import { provideSingleton, type Authenticator } from "@expressots/core/next";
 export class TokenAuthenticator implements Authenticator {
   authenticate(request: Request) {
     const user = verify(request.headers.get("authorization"));
-    return user ? { details: user, roles: user.roles } : undefined;
+    return user && !user.isSuspended ? { details: user, roles: user.roles } : undefined;
   }
 }
 ```
 
+**v5 calls neither `isAuthenticated()` nor `isInRole()` of v4's caller.** Whoever `authenticate()` returns is signed in, with the roles it returns. The finding quotes yours if they ask more than who the caller is and which roles are in the list. Ask the same in `authenticate()`:
+
+- Return `undefined` for a caller `isAuthenticated()` refuses. With no roles, they would still be signed in.
+- Return only the roles `isInRole()` says yes to.
+- v5 has no `permissionHierarchy`. Return every role that a role includes, such as `["admin", "user"]`.
+
 Also blocked where:
 
-- routes were closed only by [middleware that looks like authentication](#authentication-in-express-middleware), and the application has v4's authenticator but no v5 one: write it.
+- routes were closed only by [middleware that counts as authentication](#what-counts-as-authentication), and there is no `Authenticator`, or your `createApp()` has no guard that asks for a caller. Write the one, or give `createApp()` `authenticate` and `guards: [requireAuth()]`. If the routes are for everyone, take the middleware off them in v4 first.
 - two classes implement `Authenticator`: keep one.
-- the authenticator needs a class that is still on v4: clear the findings of that module first, or give the authenticator a class of its own.
+- the authenticator needs a class that is still on v4: clear the findings of that module first, or give the authenticator a copy under another name, marked `@provideSingleton()` of `@expressots/core/next`.
+- the authenticator extends a class with v4 decorators, whose fields v5 does not fill: write what it uses in the authenticator itself.
+
+Changed where v4's `getUser()` throws or answers itself. v4 calls it on every route, so it refused that caller on open ones too. v5 does not ask the `Authenticator` on a route with `public: true`. If the caller must stay out there too, [refuse them in the route's own `middleware`](#what-else-it-refused), or in that of `createApp()` for every route at once.
 
 Changed once the application moves: v4's class is no longer used. Delete it, keep the types others import, and run `upgrade --write` once more to clean up `package.json` and `tsconfig.json`.
 
@@ -131,7 +188,7 @@ Changed. v4 reads a body only when `parse()` or a preset says so. v5 reads JSON 
 
 ### class-schema
 
-Blocked. A class-validator class is not a Standard Schema. Write it with zod or valibot.
+Blocked. A class-validator class is not a Standard Schema. Write it with zod or valibot. `@IsOptional()` takes `null` too, as zod's `.nullish()` does. Where clients send a number as text, write `z.coerce.number()`.
 
 ### controller-state
 
@@ -143,6 +200,16 @@ Blocked. A `GET` can return `undefined` or `null`. v4 answers 404. v5 answers 20
 
 Changed, not blocked, where the handler returns `any`: declare its return type.
 
+### env-order
+
+Changed. This line reads `process.env` while its file is loaded:
+
+```ts
+export const IS_STRICT = process.env.STRICT !== "no";
+```
+
+v4 ran it before `loadEnvSync()`, so it saw only the shell's variables. v5 loads `.env` first. Check what `.env` says for it, above all where a guard uses the value: the finding names those routes. To keep v4's value, take the variable out of `.env`, or write the value in the code.
+
 ### error-shape
 
 Changed, for every application. Without `problemJson: true`, errors were `{ code, error }` and become [problem documents](../errors/index.mdx). With it, the documents lose `code` and `error`: read `status` and `detail`. Validation errors gain `in`, and guards refuse with another `detail`.
@@ -153,7 +220,9 @@ Blocked. v5's events have only `priority`, and only `emit()`. Retry inside `hand
 
 ### express-guard
 
-Blocked. A guard reads Express's request, or refuses with an error of its own. Read only `context.principal` and `context.route.params`, or write a v5 guard, `{ name, check(context) }`. To refuse, return `false`, or `GuardResult.deny()` with no argument.
+Blocked. A guard reads Express's request, refuses with an error of its own, or returns `any`. Read only `context.principal` and `context.route.params`, and return a boolean. To refuse, return `false`, or `GuardResult.deny()` with no argument. For anything else of the request, such as a header, [write a v5 guard](./guards.mdx#writing-a-guard).
+
+**In v5 only `true` lets a request through.** Where a value is not a boolean, write `=== true`. In a guard you move by hand, return `true`, not `GuardResult.allow()`: v5 refuses every object.
 
 ### express-interceptor
 
@@ -163,15 +232,18 @@ Changed where it catches errors: v5 gives it the handler's, so throw them again.
 
 ### express-middleware
 
-v5 does not run this middleware. **If it looks like authentication, the routes that move would be open to anyone:** follow [Authentication in Express middleware](#authentication-in-express-middleware) before you accept the loss.
+v5 does not run this middleware. **If it [counts as authentication](#what-counts-as-authentication), the routes that move would be open to anyone:** follow [Authentication in Express middleware](#authentication-in-express-middleware) before you accept the loss. A function of your project that can answer without calling `next()` counts, even a health answer.
 
 **For the whole application,** blocked for middleware `upgrade` does not replace. Accept the loss by the name the finding gives, such as `--without rate-limit`. Then:
 
 - **A rate limit:** once upgraded, put [`rateLimit()`](./middleware.mdx#rate-limit) on single routes such as sign-in: `@POST("/sign-in", { middleware: [rateLimit()] })`. Behind a proxy, set [`trustProxy`](./middleware.mdx#behind-a-proxy) in `serve()`, or all clients share one limit.
 - **`morgan` or `pino-http`:** once upgraded, add [`requestLog()`](./middleware.mdx#request-log) to the `middleware` of `createApp()`.
+- **Exception filters or an error handler** in `setErrorHandler()`: v5 has no place for them. Throw `new AppError(message, status)` where one chose the answer, then take them out.
 - **Anything else:** do it in your proxy, or write `(request, ctx, next)` middleware.
 
-**On a route,** blocked for every Express middleware, and `--without` does not accept it there. Write it as a guard or an interceptor, or do it in the service. If it checks who is calling, put `@RequireAuthentication()` or `@RequireRoles()` on the route first, with an authenticator, and only then take the middleware off.
+If `upgrade` cannot read how middleware is added, as in a loop, add each in a statement of its own in `configureServices()`: `this.Middleware.add(audit)`.
+
+**On a route,** blocked for every Express middleware, and `--without` does not accept it there. Write it as a guard or an interceptor, or do it in the service. If it checks who is calling, put `@RequireAuthentication()` or `@RequireRoles()` on the route first, with an authenticator, and only then take the middleware off. If it refuses other requests, refuse the same first, in a guard or with `throw new AppError(message, status)`.
 
 A rate limit on a single route can stay until the v5 route has its own:
 
@@ -201,6 +273,8 @@ A rate limit on a single route can stay until the v5 route has its own:
 
 Blocked. A handler takes `@response()`, `@next()` or Express's `@request()`. Return the value, use `@Http(n)` for a status, and throw errors.
 
+To keep headers, a file name, a cookie or a redirect, return `new Response(body, { status, headers })`. The finding writes it out for your handler. Do this last, right before `upgrade --write`: v4 does not send a `Response` as it is.
+
 ### guard-status
 
 Changed. An anonymous caller whom a guard refused with 403 gets 401. So does one who reached a handler that takes the caller, on a route whose guards do not ask for one.
@@ -215,10 +289,12 @@ Changed. A class uses a decorator of v4 or of another library, so `experimentalD
 
 Changed. What goes, because v5 has no equivalent or `--without` accepted it: request logging, compression, the start banner, `setStudio()` and the middleware you named.
 
-**If it looked like authentication, read this finding before you deploy.** It names the routes the middleware covered, and says one of two things:
+**Read this finding before you deploy.** It lists the routes that lose a middleware you added, and may say:
 
-- **"Open to anyone in v5":** nothing asks who is calling. Follow [Authentication in Express middleware](#authentication-in-express-middleware).
-- **"requireAuth() of createApp() refuses anonymous callers in its place":** they are closed. Write `public: true` on those meant for everyone, such as a sign-in.
+- **"Open to anyone in v5":** nothing asks who is calling. If the middleware kept callers out, follow [Authentication in Express middleware](#authentication-in-express-middleware).
+- **"requireAuth() of createApp() refuses anonymous callers in its place":** the middleware [counts as authentication](#what-counts-as-authentication), and the routes need a caller. Write `public: true` on those meant for everyone, such as a sign-in.
+- **"These keep the guards they have, and lose what else it checked":** [refuse the rest](#what-else-it-refused) yourself.
+- **"v4 signs callers in with …, each on routes of its own":** v5 has one `Authenticator`, so a caller of any kind it knows gets in. Return a role for each kind, and put `requireRoles()` on the routes that are for one.
 
 If you need the others:
 
@@ -240,11 +316,23 @@ Run `upgrade --write` again as modules become ready.
 
 ### no-v5-form
 
-Blocked. The fix depends on the name. For `@Version`, put `/v1` in the path. For `@RequireOwnership`, check the owner in the service. Keep `@FileUpload` and `@Render` on v4.
+Blocked. The fix depends on the name. For `@Version`, put `/v1` in the path. For `@RequireOwnership`, check the owner in the service. Keep a controller with `@FileUpload` or `@Render` on v4, in a module of its own, so that the others can move.
+
+To move an upload, write the route for v5 by hand, in a `createModule([...])` that `createApp()` lists. Read the file from `body`, not from `request.formData()`:
+
+```ts
+@POST("/avatar", { maxBodySize: 5 * 1024 * 1024 })
+upload({ body }: { body: unknown }) {
+  const { avatar } = body as { avatar: File };
+  return { size: avatar.size };
+}
+```
+
+The limit is for the whole form. Without it, the limit is the `maxBodySize` of `createApp()`, or 1 MiB. A larger form is a 413. See [Body size and uploads](./routes.mdx#body-size-and-uploads).
 
 ### param-type
 
-Changed. `id: number` becomes `z.coerce.number()`: `/abc` was `NaN` and answers 400. A query value sent twice also answers 400.
+Changed. `id: number` becomes `z.coerce.number()`: `/abc` was `NaN` and answers 400. A query value sent twice also answers 400. Two parameters in one part of a path split at another place: of `a.b.c`, `/:name.:ext` took `a.b` and `c` in v4, and takes `a` and `b.c` in v5.
 
 Blocked where the type has no known conversion, or the project has no zod 3.24 or later: declare a string and convert it.
 
@@ -256,11 +344,20 @@ Blocked: something made once per application injects a class made per request. M
 
 ### shadowed-route
 
-Blocked. A route that moves and one that stays on v4 match the same requests, and v5 would answer them. Upgrade both modules together.
+Blocked. Two routes match one request, and v5 would not give it to the one that answers in v4.
+
+- **Both move:** v4 asks the controller imported last, and v5 the one listed first. List v4's winner first, as in `CreateModule([DraftController, PageController])`, and leave the imports as they are: v4 goes by those, so its answers stay.
+- **Both move and have the same path:** `createApp()` refuses to start with two such routes ([EXP1009](../errors/codes/exp1009.mdx)). Delete the one v4 never reaches: the finding names it.
+- **One stays on v4:** v5 would answer first. Upgrade both modules together.
 
 ### shared-class
 
-Blocked. A class is used by a module that stays on v4, or by v4's authenticator, which stays as long as a module does. Each version would make its own. Clear that module's findings first, or upgrade both together.
+Blocked. A class is used on both sides, and each version would make its own.
+
+- **By a module that stays on v4:** clear that module's findings first, or upgrade both together.
+- **By v4's authenticator,** which stays as long as a module does: give the authenticator a copy under another name, with `@provide()` of that name. List the copy in no module: v4 finds it by its import.
+
+Do not copy a class that keeps data both versions must see, such as revoked tokens. Clear every other finding instead, and all modules move at once.
 
 ### shutdown-signal
 
@@ -268,19 +365,29 @@ Changed. `shutdown(signal)` gets no argument in v5. Do the same for every signal
 
 ### string-html
 
-Changed. A returned string was sent as `text/html` and becomes `text/plain`. For HTML, return `new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })`.
+Changed. A returned string was sent as `text/html` and becomes `text/plain`. For HTML, return `new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })`. A returned `Buffer` was sent as `application/octet-stream` and gets no `content-type`: return a `Response` that has it.
 
 ### string-token
 
 Blocked. v5 has no string or symbol tokens. Use a class as the token: `@provide(Token)` on the implementation, `@inject(Token)` where it is used.
 
+A token v4 binds itself, such as `"IPermissionService"`, has no class in your project to replace it. Put the look-up in a class of your own, marked `@provideSingleton()`, and inject that. To guard a whole route, let your `Authenticator` return the permission as a role, and use `@RequireRoles()`.
+
 ### type-error
 
-Blocked. The upgraded code does not compile. The finding has TypeScript's message at the v4 line. Often a query value may be missing, or a type is too narrow.
+Blocked. The upgraded code does not compile. The finding has TypeScript's message at the v4 line. Often a query value may be missing, or a type is too narrow. A caller typed as a class of your own becomes `Principal<Account>`, with `Principal` of `@expressots/core`.
+
+It may follow once the other findings of a module are cleared, since only then is the module rewritten and compiled.
 
 ### unknown-code
 
 Blocked. `upgrade` does not know this shape and does not guess. The finding names the form it expects.
+
+**A decorator of your own on a route.** v5 gives the method one object instead of its parameters, so a check on `args[0]` stops working. Move the check into the method or a guard. If it stands for decorators of ExpressoTS, write those in its place.
+
+**A base class.** v4 applies the guards and interceptors of a base class to the controllers that extend it. Write them on the controller before you take `extends` away, or its routes are open to callers v4 refuses. The finding lists them, with the routes. If it cannot read the base class, as in `extends Guarded(Base)` or one of a package, look for them yourself.
+
+**A helper that uses v4's decorators,** such as `lock(MyController)` that calls `RequireRoles()`. It may keep callers out. Write the decorator on the class or the method.
 
 It also reports a `createApp()` it cannot add to: `app` and `App` must both be in `src/app.ts`, with the same prefix.
 
@@ -301,3 +408,33 @@ Blocked. `@body()` checks nothing, and in v5 a body without a schema is `unknown
 Changed. While modules stay on v4, `createTestApp(App)` starts v4's half alone, and answers 404 for a route that has moved: give the tests of those routes `createTestApp(app)`. The last run changes the rest.
 
 [`createTestApp(app)`](./testing.mdx) keeps the assertions. Update those on an answer another finding names, and replace providers with `createTestApp(app, { mockProviders })`.
+
+**Tests that pass `env`.** `app.ts` builds the v5 application when it is imported, before `createTestApp()` sets `env`. Set those variables in a file that Jest runs first. The finding writes the line for you:
+
+```ts title="test/setup-env.ts"
+Object.assign(process.env, { API_KEY: "test" });
+```
+
+```ts title="jest.config.ts"
+setupFiles: ["<rootDir>/test/setup-env.ts"],
+```
+
+**A test of both halves** starts both as `main.ts` does, and uses `fetch`. The last run asks you to take `fallback` out of it:
+
+```ts title="test/both.spec.ts"
+import type { AddressInfo } from "node:net";
+import { serve } from "@expressots/micro/node";
+import { App, app } from "../src/app";
+
+let server: Awaited<ReturnType<typeof serve>>;
+beforeAll(async () => {
+  server = await serve(app, { port: 0, fallback: await new App().getRequestListener() });
+});
+afterAll(() => new Promise((done) => server.close(done)));
+
+it("answers from both", async () => {
+  const at = `http://localhost:${(server.address() as AddressInfo).port}`;
+  expect((await fetch(`${at}/api/users/1`)).status).toBe(200); // on v5
+  expect((await fetch(`${at}/api/orders`)).status).toBe(200); // still on v4
+});
+```
