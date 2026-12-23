@@ -95,10 +95,11 @@ expressots container-dev logs
 expressots container-dev stop
 ```
 
-The CLI runs `docker compose`, or `docker-compose` where that is not there. When `Dockerfile.development` or `docker-compose.development.yml` is missing, `dev -c` writes the Docker files again, the production ones included. Commit your own changes to them first.
+The CLI runs `docker compose`, or `docker-compose` where that is not there. Before 4.6.0, when `Dockerfile.development` or `docker-compose.development.yml` is missing, `dev -c` writes the Docker files again, the production ones included. Commit your own changes to them first.
 
 From 4.6.0, which is not on npm yet:
 
+- `dev -c` creates only the development files that are missing, and replaces no file. See [Files that exist already](./containerize.mdx#files-that-exist-already).
 - `-b` works. Before, Docker Compose refused it with `unknown flag: --build`.
 - In the foreground, `dev -c` exits with the code of Docker Compose. A stop with Ctrl+C is no failure: the command waits for Compose to stop and exits with 0. Where another signal ends Compose, the exit code is 128 plus its number.
 - It exits with 1 when Docker is not running, when the containers do not start in the background, and when `docker-setup.js` fails. The CLI writes that script for a project with local `file:` dependencies.
