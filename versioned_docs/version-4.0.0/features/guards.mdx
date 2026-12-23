@@ -380,8 +380,10 @@ export class MyAuthProvider implements AuthProvider {
         let claims: JwtClaims | null = null;
         if (token) {
             try {
+                // Refuses a token made for something else, and one that names no audience
                 claims = jwt.verify(token, this.secret, {
                     algorithms: ["HS256"],
+                    audience: "access",
                 }) as JwtClaims;
             } catch {
                 claims = null;
@@ -747,7 +749,7 @@ describe("Guards E2E", () => {
 
 async function getTestToken(payload: any): Promise<string> {
     // Generate a test JWT token
-    return jwt.sign(payload, process.env.JWT_SECRET);
+    return jwt.sign(payload, process.env.JWT_SECRET, { audience: "access" });
 }
 ```
 
