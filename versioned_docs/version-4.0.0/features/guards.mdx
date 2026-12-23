@@ -380,7 +380,9 @@ export class MyAuthProvider implements AuthProvider {
         let claims: JwtClaims | null = null;
         if (token) {
             try {
-                claims = jwt.verify(token, this.secret) as JwtClaims;
+                claims = jwt.verify(token, this.secret, {
+                    algorithms: ["HS256"],
+                }) as JwtClaims;
             } catch {
                 claims = null;
             }
