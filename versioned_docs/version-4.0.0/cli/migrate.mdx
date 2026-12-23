@@ -87,16 +87,20 @@ To Fly.io or Railway, `migrate.js` creates the application, sets its variables a
 
 ```bash
 export HEROKU_APP_NAME=my-app
-export FLY_APP_NAME=my-app        # Fly.io only: the same name as `app` in fly.toml
+export FLY_APP_NAME=my-app        # Fly.io only: the name the application gets there
 node migration/migrate.js
 ```
 
+Set these names yourself: without them, the script uses `your-app` and `expressots-app`. Write the Fly.io name as `app` in `fly.toml` too, for the `fly` commands you run later.
+
 From 4.6.0, which is not on npm yet:
 
-- **The variables** are read with `heroku config --json`. Without the Heroku CLI, they are read from a `.env.heroku` in the same folder, made with `heroku config --shell --app my-app > .env.heroku`. It holds your secrets: do not commit it, and delete it afterwards. With neither, the script says that there are no variables to set, and deploys without them.
+- **The variables** are read from Heroku, with `heroku config --json`. When Heroku cannot be read, they are read from a `.env.heroku` in the folder you run the script from, made with `heroku config --shell --app my-app > .env.heroku`. It holds your secrets: do not commit it, and delete it afterwards.
+- **When neither gives any variable**, the script creates and deploys nothing, exits with 1 and names the command to run. An application that Heroku says has no variables is deployed.
 - **Values** arrive as they are and are never printed.
 - **When a variable could not be set**, nothing is deployed. The script names it, says how to set it and how to deploy by hand, and exits with 1.
-- **On Railway**, the script creates a project, for which `railway init` asks the name, and a service with the name in `HEROKU_APP_NAME`. Run again in the same folder, it goes on with that project and service. When either cannot be created, it stops and says what to do.
+- **On Fly.io**, every command names the application in `FLY_APP_NAME`, whatever `fly.toml` says.
+- **On Railway**, the script creates a project, for which `railway init` asks the name, and a service with the name in `HEROKU_APP_NAME`. The variables and the deploy go to that service, also when the folder is linked to another one. Run again in the same folder, it goes on with that project and service. When either cannot be created, it stops and says what to do.
 
 :::caution Scripts from an earlier version
 They can change a value that holds `$`, a backtick or a quote. Generate them again, and delete the `.env.heroku` they left behind.
