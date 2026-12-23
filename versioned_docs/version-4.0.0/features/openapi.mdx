@@ -39,7 +39,7 @@ If your app calls `setGlobalRoutePrefix("/api")`, the generated paths are prefix
 
 The first time you run it, the CLI installs `@expressots/studio` as a dev dependency (the generator lives there).
 
-From 4.6.0, which is not on npm yet, the command writes nothing and exits with 1 in a folder with no application, also with `--fail-on-drift`. Run it in the folder of your application, or name the source folder with `--src` (v5 preview: the application file with `--app`). An application without routes gets a document without paths.
+From 4.6.0, the command writes nothing and exits with 1 in a folder with no application, also with `--fail-on-drift`. Run it in the folder of your application, or name the source folder with `--src` (v5 preview: the application file with `--app`). An application without routes gets a document without paths.
 
 ### 2. From Studio (enriched with live traffic)
 
@@ -53,7 +53,7 @@ Because Studio sees real requests and responses, the document it produces includ
 
 ## v5 preview projects
 
-From 4.6.0, which is not on npm yet, `expressots openapi` works in a [v5 preview](../v5-preview/overview.mdx) project (`preview: "v5"` in `expressots.config.ts`). There it writes the document from the application itself, without starting it and without Studio. The rest of this page is about v4.
+From 4.6.0, `expressots openapi` works in a [v5 preview](../v5-preview/overview.mdx) project (`preview: "v5"` in `expressots.config.ts`). There it writes the document from the application itself, without starting it and without Studio. The rest of this page is about v4.
 
 ```bash
 npx expressots openapi                                 # writes openapi.json

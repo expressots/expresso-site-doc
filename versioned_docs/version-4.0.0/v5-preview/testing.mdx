@@ -6,7 +6,7 @@ description: Test a v5 preview application with createTestApp(app), in process a
 
 # Testing
 
-From 4.6.0, which is not on npm yet, `createTestApp()` from `@expressots/core/testing` takes a v5 application: the `app` that `createApp()` returns, not a class. Requests are answered in process, with no server and no port.
+From 4.6.0, `createTestApp()` from `@expressots/core/testing` takes a v5 application: the `app` that `createApp()` returns, not a class. Requests are answered in process, with no server and no port.
 
 ```ts title="test/users.spec.ts"
 import { createTestApp, type TestAppResult } from "@expressots/core/testing";

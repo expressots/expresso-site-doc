@@ -147,7 +147,7 @@ import { loadEnvSync } from "@expressots/core";
 loadEnvSync();
 ```
 
-`main.ts` starts the v4 application with `getRequestListener()`, new in 4.6.0, which is not on npm yet, and gives `serve()` the listener it returns:
+`main.ts` starts the v4 application with `getRequestListener()`, new in 4.6.0, and gives `serve()` the listener it returns:
 
 ```ts title="src/main.ts"
 import "./env"; // loads .env before app.ts builds the application

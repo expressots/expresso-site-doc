@@ -93,7 +93,7 @@ node migration/migrate.js
 
 Set these names yourself: without them, the script uses `your-app` and `expressots-app`. Write the Fly.io name as `app` in `fly.toml` too, for the `fly` commands you run later.
 
-From 4.6.0, which is not on npm yet:
+From 4.6.0:
 
 - **The variables** are read from Heroku, with `heroku config --json`. When Heroku cannot be read, they are read from a `.env.heroku` in the folder you run the script from, made with `heroku config --shell --app my-app > .env.heroku`. It holds your secrets: do not commit it, and delete it afterwards.
 - **In `.env.heroku`**, each line is `KEY=value`, a comment or empty. At any other line the script stops before it creates anything, exits with 1, and names the line's number and what is wrong, never its content. Write a line break in a value as `\n` between double quotes.

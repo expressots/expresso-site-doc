@@ -9,7 +9,7 @@ A class decorated with `@controller` is in none of the application's modules.
 
 **v4:** the start is refused, in every environment. Add the class to a module, `CreateModule([XController])`, and give that module to `configContainer()`. This needs the class to be loaded: when no file imports it, the application starts without a word, and the controller's routes answer 404.
 
-**v5 preview:** the application starts, and the controller's routes answer 404. `expressots check` warns, names the class and its file, and still passes, because the project may hold another application. Add the class to a `createModule([...])`, and that module to `createApp([...])`. With `--json` the warning is in `warnings`, with `code: "EXP4002"`. The warning is new in 4.6.0, which is not on npm yet.
+**v5 preview:** the application starts, and the controller's routes answer 404. `expressots check` warns, names the class and its file, and still passes, because the project may hold another application. Add the class to a `createModule([...])`, and that module to `createApp([...])`. With `--json` the warning is in `warnings`, with `code: "EXP4002"`. The warning is new in 4.6.0.
 
 ## In v4
 

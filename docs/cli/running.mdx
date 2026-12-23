@@ -97,7 +97,7 @@ expressots container-dev stop
 
 The CLI runs `docker compose`, or `docker-compose` where that is not there. Before 4.6.0, when `Dockerfile.development` or `docker-compose.development.yml` is missing, `dev -c` writes the Docker files again, the production ones included. Commit your own changes to them first.
 
-From 4.6.0, which is not on npm yet:
+From 4.6.0:
 
 - `dev -c` creates only the development files that are missing, and replaces no file. See [Files that exist already](./containerize.mdx#files-that-exist-already).
 - `-b` works. Before, Docker Compose refused it with `unknown flag: --build`.
@@ -183,7 +183,7 @@ expressots container-dev stop
 
 `start` needs `-c`. Without it, the command starts nothing: it prints how to, and exits with 0.
 
-From 4.6.0, which is not on npm yet:
+From 4.6.0:
 
 - `attach`, `shell`, `logs` and `start -c` in the foreground exit as [`dev -c`](#dev-in-docker) does: with the code of Docker Compose, and with 0 after Ctrl+C.
 - Every action but `start` without `-c` exits with 1 when Docker is not running.

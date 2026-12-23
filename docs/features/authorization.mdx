@@ -143,7 +143,7 @@ setupAuthorizationForExpress(this.container.Container, {}, this.Middleware, MyAu
 
 ## Deprecated options
 
-`enablePreloading`, `enableCaching`, `scopeExtractors` and `defaultGuardPriority` never had an effect. Remove them. From 4.6.0, which is not on npm yet, the application names the ones you set at the start, in development. Instead:
+`enablePreloading`, `enableCaching`, `scopeExtractors` and `defaultGuardPriority` never had an effect. Remove them. From 4.6.0, the application names the ones you set at the start, in development. Instead:
 
 - **Permissions**: load them in your `AuthProvider`'s `getUser()` and answer for them in the principal's `hasPermission()`, as [above](#the-authprovider-contract).
 - **Caching**: a result is cached only for a guard whose `@Guard()` says `cacheable: true`.
