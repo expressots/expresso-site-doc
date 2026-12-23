@@ -20,19 +20,16 @@ The same parameter decorators (`@validatedBody`, `@validatedQuery`, `@validatedP
 
 ## Why a registry?
 
-Validation in v3 was hardcoded to class-validator. v4 keeps that path open but lets you mix adapters per project: or per route: without rewriting your DTOs. Enable validation once in your `App` class with `addValidation()`. The class-validator adapter is registered automatically; pass any extra adapter classes you plan to use:
+Validation in v3 was hardcoded to class-validator. v4 keeps that path open but lets you mix adapters per project: or per route: without rewriting your DTOs. Enable validation once in your `App` class with `addValidation()`. The class-validator, Zod and Yup adapters are registered automatically; pass only [adapters of your own](#custom-adapters):
 
 ```typescript title="src/app.ts (one-time setup)"
 import { AppExpress } from "@expressots/adapter-express";
-import { ZodValidatorAdapter, YupValidatorAdapter } from "@expressots/core";
 
 export class App extends AppExpress {
     async configureServices(): Promise<void> {
         // The registry resolves the right adapter at request time
         // based on the schema you pass to @validatedBody.
-        this.Middleware.addValidation({
-            adapters: [ZodValidatorAdapter, YupValidatorAdapter],
-        });
+        this.Middleware.addValidation();
     }
 }
 ```
@@ -62,7 +59,7 @@ Each decorator supports two validated forms:
 - `(schema, options?)`: validate the **whole** source object against the schema.
 - `(name, schema)` (query, params, headers): extract the single named value and validate just it. Error paths are prefixed with the name (e.g. `id`), and header names are matched case-insensitively.
 
-If you skip the schema, the decorator just injects the value (same as the legacy `@body` etc.). The "validated" power kicks in when you pass a schema.
+If you skip the schema, the decorator just injects the value (same as the legacy `@body` etc.). From 4.6.0, which is not on npm yet, development warns about it at the start when the parameter's type gives no rules either ([EXP3001](../errors/codes/exp3001.mdx)). The "validated" power kicks in when you pass a schema.
 
 ## End-to-end examples
 

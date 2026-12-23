@@ -62,15 +62,15 @@ export class App extends AppExpress {
 
 ## Validate inside a controller (v4 way)
 
-Use `@validatedBody()` from `@expressots/adapter-express`. It runs the registered validator on the incoming payload, formats helpful error messages, and rejects malformed requests with a 400 response: all without you wiring a guard or writing a try/catch:
+Name the class or schema in the brackets: `@validatedBody(CreateUserDTO)`. The payload is checked against it before your method runs, and a request that breaks a rule is answered with 400. This works in every build, with or without `addValidation()`.
+
+`@validatedBody()` with empty brackets checks nothing by itself. It is checked only when `addValidation()` is on, the build emits parameter types (`tsx` does not) and the type is a class with class-validator rules. From 4.6.0, which is not on npm yet, the application warns about such a handler at the start in development ([EXP3001](../errors/codes/exp3001.mdx)).
 
 ```typescript title="src/usecases/users/users.controller.ts"
 import { controller, Post, validatedBody } from "@expressots/adapter-express";
-import { provide } from "@expressots/core";
 import { CreateUserDTO } from "./create-user.dto";
 
 @controller("/users")
-@provide(UsersController)
 export class UsersController {
     @Post("/")
     create(@validatedBody(CreateUserDTO) dto: CreateUserDTO) {
@@ -111,11 +111,10 @@ export class ImportService {
 
 ## What about Zod / Yup?
 
-Same controller, different schema. Register the Zod adapter once in your `App` class (`this.Middleware.addValidation({ adapters: [ZodValidatorAdapter] })`), then pass the Zod schema straight to the decorator:
+Same controller, different schema. The Zod and Yup adapters are built in, so pass the Zod schema straight to the decorator:
 
 ```typescript
 import { z } from "zod";
-import { provide } from "@expressots/core";
 import { controller, Post, validatedBody } from "@expressots/adapter-express";
 
 const CreateUserSchema = z.object({
@@ -125,7 +124,6 @@ const CreateUserSchema = z.object({
 });
 
 @controller("/users")
-@provide(UsersController)
 export class UsersController {
     @Post("/")
     create(@validatedBody(CreateUserSchema) dto: z.infer<typeof CreateUserSchema>) {
@@ -134,7 +132,7 @@ export class UsersController {
 }
 ```
 
-For Yup, register `YupValidatorAdapter` the same way and pass the Yup schema to `@validatedBody`. (`createZodValidator()` / `createYupValidator()` are no-argument factories used when registering adapters on a `ValidationRegistry` manually.)
+For Yup, pass the Yup schema to `@validatedBody` the same way. (`createZodValidator()` / `createYupValidator()` are no-argument factories used when registering adapters on a `ValidationRegistry` manually.)
 
 ## See also
 

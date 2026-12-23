@@ -83,7 +83,7 @@ All accept `(path, ...middleware)`.
 | `@body()` | Parsed request body | `execute(@body() dto: MyDTO)` |
 | `@headers(name?)` | Request header | `execute(@headers("authorization") auth: string)` |
 | `@cookies(name?)` | Cookie value | `execute(@cookies("session") session: string)` |
-| `@validatedBody(schema?)` | Validated body (Zod / Yup / class-validator) | `execute(@validatedBody(CreateUserDTO) dto: CreateUserDTO)` |
+| `@validatedBody(schema?)` | Body checked against the schema (Zod / Yup / class-validator). With no schema named it checks nothing by itself | `execute(@validatedBody(CreateUserDTO) dto: CreateUserDTO)` |
 | `@validatedQuery(schema)` or `@validatedQuery(name, schema)` | Validated query (whole object, or a single named param) | `execute(@validatedQuery(ListQuerySchema) q: ListQuery)` |
 | `@validatedParam(schema)` or `@validatedParam(name, schema)` | Validated path param(s) | `execute(@validatedParam("id", uuidSchema) id: string)` |
 | `@validatedHeaders(schema)` or `@validatedHeaders(name, schema)` | Validated headers (whole object, or a single named header) | `execute(@validatedHeaders(authHeaders) h: AuthHeaders)` |
@@ -156,7 +156,7 @@ Imported from `@expressots/core` (decorators) and `@expressots/adapter-express` 
 | Decorator | Purpose |
 | --- | --- |
 | `@Catch(...errorClasses)` | Mark a class as an exception filter that handles the listed error types. |
-| `@UseFilters(...filterClasses)` | Apply filters to a controller class or method. |
+| `@UseFilters(...filterClasses)` | Put filters first on a controller class or method. From 4.6.0, each answers only the errors its `@Catch()` names. |
 
 ## Logging
 
