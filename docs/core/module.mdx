@@ -64,15 +64,15 @@ for maximum maintainability or following the MVC pattern for simplicity and clar
 To create a module using the CLI tool, run the following command:
 
 ```bash
-expressots g mo module-name
+expressots g mo product
 ```
 
 This command will generate a new module with the following structure:
 
 ```typescript
-import { CreateModule } from "@expressots/core";
+import { CreateModule, ContainerModule } from "@expressots/core";
 
-export const ProductModule = CreateModule([]);
+export const ProductModule: ContainerModule = CreateModule([]);
 ```
 
 ## Registering Controllers

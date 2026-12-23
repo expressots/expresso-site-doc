@@ -5,9 +5,13 @@ description: "ExpressoTS framework code EXP4002: controller is in no module. Wha
 
 # EXP4002: Controller is in no module
 
-Raised as an error, in every environment. The application does not start.
+A class decorated with `@controller` is in none of the application's modules.
 
-A class decorated with `@controller` was loaded, and none of the modules given to `configContainer()` lists it.
+**v4:** the start is refused, in every environment. Add the class to a module, `CreateModule([XController])`, and give that module to `configContainer()`. This needs the class to be loaded: when no file imports it, the application starts without a word, and the controller's routes answer 404.
+
+**v5 preview:** the application starts, and the controller's routes answer 404. `expressots check` warns, names the class and its file, and still passes, because the project may hold another application. Add the class to a `createModule([...])`, and that module to `createApp([...])`. With `--json` the warning is in `warnings`, with `code: "EXP4002"`. The warning is new in 4.6.0, which is not on npm yet.
+
+## In v4
 
 ```text
 ReportController is decorated with @controller, and no module given to configContainer() lists it.
@@ -16,9 +20,9 @@ ReportController is decorated with @controller, and no module given to configCon
   Code: EXP4002
 ```
 
-Since 4.4.0 an application serves the controllers its modules list, and only those. Earlier releases served every controller whose file was loaded, listed or not. The start is refused, and the controller is not just left out, because leaving it out would turn its routes into 404s with nothing to say why.
+Since 4.4.0 a v4 application serves the controllers its modules list, and only those. Earlier releases served every controller whose file was loaded, listed or not. The start is refused, and the controller is not just left out, because leaving it out would turn its routes into 404s with nothing to say why.
 
-## Fix
+### Fix
 
 Pick the one that matches what you meant.
 
@@ -48,6 +52,20 @@ The application serves the listed controllers and leaves any other out, without 
 this.configContainer(modules, { controllers: "discovered" });
 ```
 
-`expressots check` reports this error with its code, so it can be caught in CI before a deploy. See [check](../../cli/check.mdx).
+`expressots check` fails with this error and its code, so it can be caught in CI before a deploy. See [check](../../cli/check.mdx).
+
+## In the v5 preview
+
+`expressots check` prints the warning after its result, and exits with status 0:
+
+```text
+Warning: ReportController is in no module of this application, so its routes answer 404.
+  ReportController  src/report/report.controller.ts:3
+  Why: A warning, not a failure: the project may hold another application that lists what this one does not.
+  Fix: Add ReportController to a createModule([...]), and that module to createApp([...]).
+  Code: EXP4002
+```
+
+The warning also covers a controller whose file nothing imports. See [check](../../cli/check.mdx#v5-preview-applications) for the rest.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

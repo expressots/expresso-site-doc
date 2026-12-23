@@ -1,12 +1,12 @@
 ---
 sidebar_position: 2.1
 title: Check
-description: expressots check starts the application up to the point of listening and exits, so wiring mistakes are found without opening a port.
+description: expressots check builds the application without starting it, so a module, route or dependency that does not resolve is found.
 ---
 
 # Check
 
-`expressots check` answers one question: would this application start? It runs the project's entry point the way `expressots dev` does, lets the framework build the container and resolve every controller with its dependencies, and exits before it would listen.
+`expressots check` answers one question: does the application's wiring hold? It builds the application without starting it, so a module, route or dependency that does not resolve is found. No provider's `bootstrap()` runs: a wrong secret or an unreachable database passes. Start the application to find those.
 
 No port is opened, so it is safe next to a running dev server, and it is quick enough for a pre-commit hook or a CI step. Available since 4.4.0.
 
@@ -31,10 +31,10 @@ The code at the end has its own page: see [Framework codes](../errors/index.mdx#
 
 ## Exit status
 
-| Status | Meaning                                                    |
-| ------ | ---------------------------------------------------------- |
-| `0`    | The application would start.                               |
-| `1`    | It would not, or the check could not be run or timed out.  |
+| Status | Meaning                                                   |
+| ------ | --------------------------------------------------------- |
+| `0`    | The wiring holds.                                         |
+| `1`    | It does not, or the check could not be run or timed out.  |
 
 ## Options
 
@@ -75,7 +75,7 @@ A failure carries the framework's error in parts:
 
 ## What runs and what does not
 
-A check run goes through the application's start: `globalConfiguration()`, `configureServices()` and the building of the container all run, so a mistake in any of them is found. `postServerInitialization()` does not run, because the server never listens.
+A check run does what a start does before it listens: `globalConfiguration()`, `configureServices()` and the building of the container all run, so a mistake in any of them is found. `postServerInitialization()` and the providers' `bootstrap()` do not run, because the server never listens.
 
 Code that runs when the entry file is imported also runs. If the application connects to a database at import time, the check does too.
 
@@ -93,9 +93,10 @@ expressots check
 ✔ Check passed in 38 ms: 3 modules, 3 controllers, 7 routes (1 public), 11 providers.
 ```
 
-- Nothing listens, Studio does not start, and no provider's `bootstrap()` runs: the check opens no connection, so it needs no database in CI. A passing check says the wiring is right, not that the services it connects to are up.
+- Nothing listens, Studio does not start, and no provider's `bootstrap()` runs, so the check needs no database in CI.
 - The count of public routes is there to be read: each is open without a caller.
 - **Routes still on v4 are not checked.** After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules, `check` reads the v5 half alone and says so in a second line: `Not covered: the routes and providers of App, which are still on v4.` The exit status does not change. It says this only when the app file exports the v4 application class too.
+- A controller that no module lists is a warning, also when no file imports it: its routes answer 404. The warning names the class, the file and the fix, with the code [EXP4002](../errors/codes/exp4002.mdx). The check still passes, because the project may hold another application. With `--json` it is under `warnings`: `[{"code":"EXP4002","summary":"…","why":"…","fix":"…","controllers":[{"name":"ReportController","file":"src/report/report.controller.ts","line":3}]}]`. Test files and controllers still on v4 are left out.
 - A failure prints the framework's message, with its code, and exits with status 1:
 
 ```text
