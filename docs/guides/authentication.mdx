@@ -178,6 +178,8 @@ export class App extends AppExpress {
 }
 ```
 
+The `api` preset needs `helmet`, `cors` and `express-rate-limit`, which a new project has. Without one of them, the application starts without that protection, and logs a warning only in development.
+
 The provider runs once per request, before the guards, so a token is verified only once.
 
 A role that includes others is the principal's answer to give. For an `admin` who passes `moderator` and `user` checks too, see [Roles that include other roles](../features/authorization.mdx#roles-that-include-other-roles).
