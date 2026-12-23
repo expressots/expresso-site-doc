@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP1011: sign-in is not configured. What
 
 # EXP1011: Sign-in is not configured
 
-Raised as an error by `createAuth()` from [`@expressots/auth`](../../v5-preview/sign-in.mdx), in every environment. Raised only in the [v5 preview](../../v5-preview/overview.mdx).
+Raised as an error by `createAuth()` from [`@expressots/auth`](../../v5-preview/sign-in.mdx), in every environment. Raised only in the [v5 preview](../../v5-preview/overview.mdx). The package is not on npm yet: it is not part of 4.6.0, and `npm install @expressots/auth` fails until its first release.
 
 `createAuth()` is missing a secret, or was given a setting it cannot use, so the application does not start. No setting has a default value: a sign-in that starts without one is not safe.
 
