@@ -46,13 +46,13 @@ export class App extends AppExpress {
 
 In ExpressoTS, middleware options are available to be added as needed, but the actual middleware packages are not pre-installed to keep the application lightweight. When you choose to add middleware, the system checks if the necessary package is installed.
 
-If the middleware package isn't installed, the application will warn you with a message, but will continue running.
+Without the package, such as `helmet`, `cors` or `express-rate-limit`, the application starts without that middleware, and logs a warning only in development:
 
 ```bash
-🖥️ Middleware [cors] not installed. Please install it using your package manager.
+WARN  [middleware] cors not installed
 ```
 
-Once you install the required middleware, the warning will disappear on hot reload, and the middleware will be ready for use.
+Once you install the package and restart the application, the warning disappears and the middleware is used.
 
 ## Unified Middleware API (v4)
 
@@ -150,7 +150,7 @@ this.Middleware.logger({ implementation: "pino" });
 ```
 
 :::caution
-If you add a middleware that is not installed as dependency, the application will throw a warning message and continue to run.
+Without the package of a middleware you add, the application starts without that middleware, and logs a warning only in development.
 :::
 
 ## Middleware Registry
