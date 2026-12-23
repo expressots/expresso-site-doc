@@ -1,12 +1,11 @@
 ---
 sidebar_position: 4
 title: Authorization Setup
-description: Wire up the v4 authorization subsystem with one call - caching, preloading, and your AuthProvider.
+description: Wire up the v4 authorization subsystem with one call and your AuthProvider.
 ---
 
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
-import authorizationImg from "../core/img/authorization.png";
 
 # Authorization Setup
 
@@ -18,11 +17,10 @@ This page documents `setupAuthorizationForExpress` - the **systems-level** entry
 
 | Component                     | Why it is registered                                            |
 | ----------------------------- | --------------------------------------------------------------- |
-| `setupAuthorization` (core)   | Permission service, guard registry, request-scoped cache.       |
-| `ScopeExtractor`              | Pulls request, tenant, user scope out of the Express request.   |
+| `setupAuthorization` (core)   | Guard registry, guard cache and permission service.             |
+| `ScopeExtractor`              | Reads the tenant and the session from the Express request.      |
 | `GuardContextFactory`         | Builds the `GuardContext` consumed by every guard.              |
 | `GuardMiddleware`             | Per-route guard executor wired into Express.                    |
-| `PermissionPreloaderMiddleware` (optional) | Eagerly resolves a user's permissions per request. |
 | Your `AuthProvider`           | The thing that knows how to authenticate a request.             |
 
 ## Quick start
@@ -38,10 +36,7 @@ export class App extends AppExpress {
   async configureServices(): Promise<void> {
     setupAuthorizationForExpress(
       this.container.Container,
-      {
-        enablePreloading: true,
-        enableCaching: true,
-      },
+      {},
       this.Middleware,
       MyAuthProvider,
     );
@@ -49,12 +44,7 @@ export class App extends AppExpress {
 }
 ```
 
-## Configuration shape (`AuthorizationConfig`)
-
-| Option                | Type                          | Default | Purpose                                                                |
-| --------------------- | ----------------------------- | ------- | ---------------------------------------------------------------------- |
-| `enablePreloading`    | `boolean`                     | `true`  | Mount the preloader middleware so guards never re-resolve permissions. |
-| `enableCaching`       | `boolean`                     | `true`  | Use the request-scoped permission cache.                               |
+The second argument is `{}`: every option of `AuthorizationConfig` is [deprecated](#deprecated-options).
 
 ## The `AuthProvider` contract
 
@@ -107,19 +97,6 @@ export class MyAuthProvider implements AuthProvider {
 
 Pass this class as the **fourth argument** of `setupAuthorizationForExpress`; the helper binds it to `TYPE.AuthProvider` for you.
 
-## Preloading vs lazy resolution
-
-<div style={{ textAlign: "center" }}>
-    <img
-        src={authorizationImg}
-        style={{ width: "100%", maxWidth: "960px" }}
-        alt="ExpressoTS v4 authorization setup: request through ScopeExtractor, AuthProvider, preloading branch, per-request cache, and guard execution"
-    />
-</div>
-
-- **Preloading on** (default): one resolution per request, cached for every guard.
-- **Preloading off**: each guard pays the resolution cost the first time it asks. Useful when only a small fraction of routes is guarded.
-
 ## Roles that include other roles
 
 `RequireRoles()` asks the principal's `isInRole()`, and `RequirePermissions()` its `hasPermission()`. A role that includes others is the principal's answer to give:
@@ -140,9 +117,42 @@ async isInRole(role: string): Promise<boolean> {
 
 List every included role: `admin` names `user` as well as `moderator`. Do the same in `hasPermission()` for the permissions a role brings.
 
-:::caution `permissionHierarchy` is deprecated
-No guard reads this option of `setupAuthorization()` and `setupAuthorizationForExpress()`, so it lets nobody in. From 4.6.0, which is not on npm yet, the application says so at the start in development. Remove it, unless your own code asks the `IPermissionHierarchy` service, which still works.
-:::
+## Your own tenant and session
+
+A guard reads the tenant with `context.getTenantId()` and the session with `context.scope.session`. By default the tenant is the subdomain, else the `x-tenant-id` header, else the `tenantId` route parameter, and the session is `req.session.id`. To read them from elsewhere, bind your own `IScopeExtractor` **before** `setupAuthorizationForExpress()`, which then keeps it:
+
+```typescript
+import { ScopeExtractor, type IScopeExtractor } from "@expressots/adapter-express";
+import { injectable, type GuardScope } from "@expressots/core";
+import type { Request } from "express";
+
+@injectable()
+export class DomainScopeExtractor extends ScopeExtractor {
+  async extract(req: Request): Promise<GuardScope> {
+    return { ...(await super.extract(req)), tenant: req.hostname };
+  }
+}
+
+// In configureServices():
+this.container.Container
+  .bind<IScopeExtractor>("IScopeExtractor")
+  .to(DomainScopeExtractor)
+  .inSingletonScope();
+setupAuthorizationForExpress(this.container.Container, {}, this.Middleware, MyAuthProvider);
+```
+
+## Deprecated options
+
+`enablePreloading`, `enableCaching`, `scopeExtractors` and `defaultGuardPriority` never had an effect. Remove them. From 4.6.0, which is not on npm yet, the application names the ones you set at the start, in development. Instead:
+
+- **Permissions**: load them in your `AuthProvider`'s `getUser()` and answer for them in the principal's `hasPermission()`, as [above](#the-authprovider-contract).
+- **Caching**: a result is cached only for a guard whose `@Guard()` says `cacheable: true`.
+- **Tenant and session**: bind [your own `IScopeExtractor`](#your-own-tenant-and-session).
+- **Priority**: set `priority` in `@Guard()`. Lower runs first, and the default is 100.
+
+`@Guard()` counts for a guard you pass as a class, `@UseGuards(MyGuard)`. For one you make with `new`, set `priority` and `cacheable` as properties of the guard.
+
+`permissionHierarchy` is deprecated too. No guard reads it, so it lets nobody in: give the principal [the included roles](#roles-that-include-other-roles). From 4.6.0, the application says so in the same way. Remove it, unless your own code asks the `IPermissionHierarchy` service, which still works.
 
 ## Pairing with route decorators
 
@@ -162,13 +172,11 @@ export class UserController {
 
 | Symptom                                                | Cause                                                                                  | Fix                                                                                |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `principal` is always `undefined` in handlers          | `setupAuthorizationForExpress` not called, or called after `Middleware.add(...)`.      | Call it inside `configureServices()` *before* registering domain middleware.       |
+| The principal is always anonymous, with `details` of `null` | `setupAuthorizationForExpress` not called, or called without your `AuthProvider`. | Call it inside `configureServices()`, with the provider as the fourth argument. |
 | 403 on routes you expect to pass                       | The principal answers `false`: a typo in the name, no `hasPermission()`, or an included role it does not name. | Compare the name in the guard with the principal's roles and permissions. See [Roles that include other roles](#roles-that-include-other-roles). |
-| Auth provider runs twice per request                   | `enablePreloading` disabled and the same guard re-evaluated.                           | Re-enable preloading or attach the cache decorator on the guard.                   |
-| `IScopeExtractor` not bound at startup                 | Setup helper not called or container snapshotted before setup.                         | Call `setupAuthorizationForExpress` first; do not snapshot the container too soon. |
+| `Ambiguous match found for serviceIdentifier: IScopeExtractor` at the start | Your own `IScopeExtractor` is bound after the setup, which had bound its own. | Bind it before `setupAuthorizationForExpress()`. |
 
 ## See also
 
 - [Guards & Authorization](./guards) - per-route decorators (`@RequireRoles`, `@RequirePermissions`, `@RequireOwnership`, `RequirePolicy`).
-- [Middleware](./middleware) - how the preloader fits in the middleware chain.
 - [Interceptors](./interceptors) - cross-cutting logging or audit trails around guard execution.
