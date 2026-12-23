@@ -30,7 +30,6 @@ A handful of capabilities are unique to ExpressoTS across all six frameworks com
 | **Pipeline introspection** | `getMiddlewarePipeline()` inspects the live stack at runtime |
 | **Guard caching** | `IGuardCache` caches authorization results per request |
 | **Conditional guards** | `whenGuard()` applies guards based on request context |
-| **Custom DI scopes** | `@provideInScope()` shares one instance per class until its named scope is cleared |
 | **CI/CD auto-detection** | Bootstrap detects the CI provider and adjusts behaviour |
 | **Built-in load testing** | `LoadTester.run()` with no external tooling |
 
@@ -61,9 +60,8 @@ A handful of capabilities are unique to ExpressoTS across all six frameworks com
 | Named bindings | ✅ | ✅ | ⚠️ | ✅ | ❌ | ✅ |
 | Lazy injection | ✅ | ✅ | ✅ | ✅ | ❌ | ⚠️ |
 | Singleton / Transient / Request scopes | ✅ | ✅ | ✅ | ✅ | ⚠️ | ✅ |
-| **Custom scopes** | ✅ | ✅ | ⚠️ | ❌ | ❌ | ⚠️ |
 
-**Where ExpressoTS stands out:** built on InversifyJS, the most feature-complete DI container in TypeScript, with custom scopes that NestJS lacks entirely.
+**Where ExpressoTS stands out:** built on InversifyJS, the most feature-complete DI container in TypeScript.
 
 ## Middleware
 
@@ -171,7 +169,7 @@ NestJS is the closest comparison in the TypeScript world. The two share decorato
 | Aspect | ExpressoTS | NestJS |
 | --- | --- | --- |
 | Philosophy | Lightweight, minimal boilerplate | Feature-rich, Angular-inspired |
-| DI container | Custom InversifyJS (custom scopes, multi-inject) | Custom built-in (no custom scopes) |
+| DI container | Custom InversifyJS | Custom built-in |
 | Module system | Auto-binding via `@provide()` | Explicit declarative imports/exports |
 | Middleware | Conditional, composable, presets | Standard arrays |
 | Guards | Caching, ABAC, conditional | Standard guards |
