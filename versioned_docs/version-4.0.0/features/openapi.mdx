@@ -39,6 +39,8 @@ If your app calls `setGlobalRoutePrefix("/api")`, the generated paths are prefix
 
 The first time you run it, the CLI installs `@expressots/studio` as a dev dependency (the generator lives there).
 
+From 4.6.0, which is not on npm yet, the command writes nothing and exits with 1 in a folder with no application, also with `--fail-on-drift`. Run it in the folder of your application, or name the source folder with `--src` (v5 preview: the application file with `--app`). An application without routes gets a document without paths.
+
 ### 2. From Studio (enriched with live traffic)
 
 Open Studio, go to the **API Client** view, and expand the **OpenAPI spec** panel. From there you can:

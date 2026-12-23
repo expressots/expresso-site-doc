@@ -413,10 +413,7 @@ export class App extends AppExpress {
     async configureServices(): Promise<void> {
         setupAuthorizationForExpress(
             this.container.Container,
-            {
-                enablePreloading: true,
-                enableCaching: true,
-            },
+            {},
             this.Middleware,
             MyAuthProvider
         );
