@@ -330,7 +330,7 @@ Update every `@expressots/*` package of the project to 4.6.0. Then run [`npx exp
 | You see | Why | What to change |
 | --- | --- | --- |
 | [`EXP4004`](../errors/codes/exp4004.mdx) | A route declares a guard, and authorization is not set up. Until now such a route was served without the guard. | Call [`setupAuthorizationForExpress()`](../features/authorization.mdx#quick-start) in `configureServices()`. If you bind an `IScopeExtractor` of your own, [bind it before that call](../features/authorization.mdx#your-own-tenant-and-session). |
-| [`EXP4005`](../errors/codes/exp4005.mdx) | CORS allows credentials for every origin. | List your origins: `cors: { origin: ["https://app.example.com"], credentials: true }`. |
+| [`EXP4005`](../errors/codes/exp4005.mdx) | CORS allows credentials for every origin. | List your origins: `cors: { origin: ["https://app.example.com"], credentials: true }`. Inside the `security` of `applyPreset()`, name the rate limit too: see [Overriding a preset](../features/middleware.mdx#overriding-a-preset). |
 | [`EXP4009`](../errors/codes/exp4009.mdx) | Two decorators register one class, such as `@provide(X)` beside `@controller()`. This stopped the start before too. | Remove the decorator the error names. |
 
 ### What changes in an answer
