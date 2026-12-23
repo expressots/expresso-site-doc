@@ -14,7 +14,7 @@ description: Develop your ExpressoTS app inside Docker containers with hot reloa
 For teams that need parity between dev and prod (database engines,
 OS-level deps, exact Node version), ExpressoTS ships a
 `container-dev` command that runs your dev loop **inside** a
-container with hot reload, debug-port forwarding, and a one-shot
+container with hot reload, debug-port forwarding, and a
 shell into the running service.
 
 ## Prerequisites
@@ -24,8 +24,9 @@ expressots containerize docker development
 ```
 
 This generates `Dockerfile.development` and
-`docker-compose.development.yml`. The container-dev command uses
-those by default.
+`docker-compose.development.yml`, with the production files next to
+them. The container-dev command uses the development ones by default,
+and writes none itself.
 
 You also need Docker Engine + the Compose plugin (or the legacy
 `docker-compose` binary: both are detected automatically).
@@ -33,27 +34,33 @@ You also need Docker Engine + the Compose plugin (or the legacy
 ## Start
 
 ```bash
-expressots container-dev start
-# alias:
-ex cdev
+expressots container-dev start -c
+# short:
+ex cdev -c
 ```
+
+`start` needs `-c`: without it, the command only prints how to start.
 
 What happens:
 
 1. The CLI looks for `docker-compose.development.yml` in the
    project root.
 2. It runs `docker compose -f docker-compose.development.yml up`
-   in the foreground (`-d` to detach).
+   in the foreground (`-d` to detach, `-b` to rebuild first).
 3. Your `./src` folder is bind-mounted into the container, so
    `tsx watch` reloads the moment you save a file on the host.
-4. Port `3000` (or your configured port) and debug port `9229`
-   are forwarded to localhost.
+4. Port `3000` and debug port `9229` are forwarded to localhost, as
+   the compose file says.
+5. Ctrl+C stops the containers.
+
+[`expressots dev -c`](../cli/running.mdx#dev-in-docker) does the same
+in one step, and writes the compose file when it is missing.
 
 ## Subcommands
 
 | Subcommand                             | What it does                                                  |
 | -------------------------------------- | ------------------------------------------------------------- |
-| `expressots container-dev start`       | Build (if needed) and start the dev compose stack.            |
+| `expressots container-dev start -c`    | Build (if needed) and start the dev compose stack.            |
 | `expressots container-dev status`      | Show running container status.                                |
 | `expressots container-dev logs`        | Tail container logs.                                          |
 | `expressots container-dev shell`       | Open a shell inside the running container.                    |
@@ -62,23 +69,29 @@ What happens:
 
 Aliases: `cdev`, `docker-dev`.
 
+From 4.6.0, which is not on npm yet, `start -c`, `attach`, `shell` and
+`logs` exit with the code of Docker Compose, so a script can tell a
+failure. [`container-dev`](../cli/running.mdx#container-dev) has every
+exit code.
+
 ## Flags
 
 | Flag                  | Default                                | Description                                          |
 | --------------------- | -------------------------------------- | ---------------------------------------------------- |
+| `--container / -c`    | `false`                                | Needed by `start`.                                   |
 | `--service / -s`      | `app`                                  | Compose service name.                                |
 | `--compose-file / -f` | `docker-compose.development.yml`       | Path to the compose file.                            |
 | `--build / -b`        | `false`                                | Rebuild the image before `up`.                       |
 | `--detach / -d`       | `false`                                | Run in background.                                   |
-| `--port / -p`         | (compose default)                      | Override the application port.                       |
-| `--debug-port`        | `9229`                                 | Debug port for the Node inspector.                   |
+| `--port / -p`         | (compose default)                      | Set `PORT` for Docker Compose. The generated file has fixed ports: write `${PORT:-3000}` in it to use this. |
+| `--debug-port`        | `9229`                                 | Set `DEBUG_PORT` for Docker Compose, in the same way. |
 
 ## Common workflows
 
 ### Iterate with hot reload
 
 ```bash
-expressots container-dev start
+expressots container-dev start -c
 # edit files in ./src: they are reflected immediately
 expressots container-dev logs           # in another terminal
 ```
@@ -86,7 +99,7 @@ expressots container-dev logs           # in another terminal
 ### Rebuild after changing the Dockerfile
 
 ```bash
-expressots container-dev start --build
+expressots container-dev start -c --build
 ```
 
 ### Debug from VS Code

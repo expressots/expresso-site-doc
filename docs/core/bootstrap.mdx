@@ -1499,7 +1499,7 @@ guide to read.
 
 | Target | Read |
 | --- | --- |
-| Local Docker, hot reload, dev containers | **[Container development](../guides/container-development.mdx)** + **[`expressots container-dev`](../cli/containerize.mdx)** |
+| Local Docker, hot reload, dev containers | **[Container development](../guides/container-development.mdx)** + **[`expressots container-dev`](../cli/running.mdx#container-dev)** |
 | Docker / Compose / Kubernetes manifests | **[Deployment](../guides/deployment.mdx)** + **[`expressots containerize`](../cli/containerize.mdx)** |
 | GitHub Actions / GitLab CI / CircleCI / Jenkins / Bitbucket / Azure pipelines | **[`expressots cicd`](../cli/cicd.mdx)** |
 | Cloud platform migration scripts (Heroku → Railway, etc.) | **[`expressots migrate`](../cli/migrate.mdx)** |
@@ -1694,12 +1694,12 @@ Set environment variables in your CI platform (see platform-specific error messa
 **Error:**
 
 ```
-Error: Cannot start docker-compose.development.yml
+❌ Docker is not running.
 ```
 
 **Checklist:**
 
--   [ ] Docker Desktop running?
+-   [ ] Docker Desktop or the Docker daemon running?
 -   [ ] Docker Compose installed?
 -   [ ] Port 3000 available?
 -   [ ] Correct working directory?
@@ -1707,16 +1707,16 @@ Error: Cannot start docker-compose.development.yml
 ```bash
 # Check Docker
 docker --version
-docker-compose --version
+docker compose version
 
 # Check if containers already running
 docker ps
 
-# Clean up old containers
-docker-compose -f docker-compose.development.yml down -v
+# Remove old containers
+expressots container-dev stop
 
 # Try again
-expressots dev --container --build
+expressots dev -c -b
 ```
 
 ---
