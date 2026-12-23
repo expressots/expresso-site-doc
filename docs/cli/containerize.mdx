@@ -23,74 +23,78 @@ expressots containerize <target> [environment] [options]
 
 | Target       | What it generates                                                                                  |
 | ------------ | -------------------------------------------------------------------------------------------------- |
-| `docker`     | (default) `Dockerfile`, optionally `Dockerfile.development`, plus `.dockerignore`.                  |
-| `compose`    | `docker-compose.yml` (and `.development.yml` when applicable).                                     |
-| `kubernetes` | Deployment / Service / ConfigMap / Ingress manifests.                                              |
+| `docker`     | (default) A Dockerfile, a Docker Compose file and `.dockerignore`.                                 |
+| `compose`    | The same files as `docker`, since the Compose file builds the Dockerfile.                          |
+| `kubernetes` | A Dockerfile, `.dockerignore`, and Deployment, Service and ConfigMap manifests in `k8s/`.          |
 | `k8s`        | Alias for `kubernetes`.                                                                            |
 
 ### Environments
 
-| Environment   | Purpose                                                                          |
-| ------------- | -------------------------------------------------------------------------------- |
-| `development` | Dev image with hot-reload-friendly mounts.                                       |
-| `staging`     | Production-shaped image with looser security headers and verbose logging.        |
-| `production`  | (default) Hardened production image.                                             |
-| `all`         | Generate every environment in one pass.                                          |
+| Environment   | Purpose                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `development` | `Dockerfile.development` and `docker-compose.development.yml`, with hot reload. The production files are written too. |
+| `staging`     | `Dockerfile.staging` and `docker-compose.staging.yml`: as in production, with `NODE_ENV=staging`. |
+| `production`  | (default) `Dockerfile` and `docker-compose.yml`.                                               |
+| `all`         | The development and the production files, without staging.                                      |
+
+### Files that exist already
+
+`expressots containerize` writes its files again, edited ones too. Commit your changes first.
+
+From 4.6.0, which is not on npm yet, [`expressots dev -c`](./running.mdx#dev-in-docker) replaces no file. When `Dockerfile.development` or `docker-compose.development.yml` is missing, it creates what development lacks: those two, `.dockerignore`, and `docker-setup.js` for local `file:` dependencies. It writes no production file, and lists what it created and kept. Earlier versions write every file again, the production ones too.
 
 ### Presets
 
-| Preset         | What it dials in                                                          |
-| -------------- | ------------------------------------------------------------------------- |
-| `standard`     | (default) Multi-stage build, non-root user, healthcheck.                  |
-| `minimal`      | Slim base image, single-stage, no extras.                                 |
-| `secure`       | Distroless or scratch final stage, hardened defaults.                     |
-| `fast-startup` | Trims warm-up; useful for serverless / Lambda.                            |
-| `dev`          | Optimized for local dev (volume mounts, watch).                           |
-| `multi-arch`   | Buildx-friendly Dockerfile for amd64 + arm64.                             |
+| Preset         | What it dials in                                                                      |
+| -------------- | ------------------------------------------------------------------------------------- |
+| `standard`     | (default) Multi-stage build on an Alpine image, non-root user, health check.          |
+| `minimal`, `secure`, `fast-startup`, `multi-arch` | The same Dockerfile as `standard`.                 |
+| `dev`          | For local development: a Debian image and a single stage that runs as root, with no health check. |
 
 ### Options
 
 | Option                       | Default                  | Description                                                                  |
 | ---------------------------- | ------------------------ | ---------------------------------------------------------------------------- |
 | `--preset`                   | `standard`               | See the preset table above.                                                  |
-| `--analyze`                  | `true`                   | Run the project analyzer to discover ports, secrets, env files.              |
-| `--skip-compose`             | `false`                  | Don't emit compose files even for environments that normally include them.   |
-| `--include-ci`               | `false`                  | Also emit a CI/CD pipeline (see [`cicd`](./cicd.mdx)).                       |
+| `--analyze`                  | `true`                   | Run the [project analyzer](#project-analyzer) first.                         |
+| `--skip-compose`             | `false`                  | With the target `docker`, write no Compose file.                             |
+| `--include-ci`               | `false`                  | Also write a pipeline that builds the image. [`cicd`](./cicd.mdx) writes fuller ones. |
 | `--ci-platform`              | `github`                 | `github` / `gitlab` / `circleci` / `jenkins` / `bitbucket` / `azure` / `all`. |
 | `--ci-strategy`              | `comprehensive`          | `basic` / `comprehensive` / `security-focused`.                              |
-| `--include-security-scans`   | `true`                   | Add Trivy / npm audit jobs to the generated CI pipeline.                     |
+| `--include-security-scans`   | `true`                   | Add security scans to the generated CI pipeline. On GitHub, `comprehensive` always has them. |
 | `--include-e2e`              | `false`                  | Add an E2E test stage to the generated CI pipeline.                          |
-| `--deployment-strategy`      | `rolling`                | `rolling` / `blue-green` / `canary` / `recreate`.                            |
 
 ### Examples
 
 ```bash
-# Minimal production Dockerfile
-expressots containerize docker production --preset minimal
+# Production Dockerfile and Compose file
+expressots containerize docker production
 
-# Secure production image + compose
-expressots containerize docker production --preset secure
+# The Dockerfile without a Compose file
+expressots containerize docker production --skip-compose
 
-# Full Kubernetes set with blue-green deploy strategy
-expressots containerize kubernetes production --deployment-strategy blue-green
+# Kubernetes manifests, and the Dockerfile of their image
+expressots containerize kubernetes production
 
-# Dev compose with development overrides
-expressots containerize compose development --preset dev
+# Development files
+expressots containerize docker development --preset dev
 
-# Everything at once, including CI
+# Development and production files, and a GitHub Actions workflow
 expressots containerize docker all --include-ci --ci-platform github
 ```
 
 ### Project analyzer
 
-By default `containerize` runs an analyzer that scans `expressots.config.ts`, `package.json`, and your `src/` tree to detect:
+By default `containerize` reads `package.json`, the lock file and your `src/` folder to find:
 
-- The app's listen port (falls back to **3000** today; an upcoming patch will honour the resolved port from `bootstrap()`).
-- The entry point file.
-- Required env vars and `.env` template generation.
-- Optional sidecar services (Postgres, Redis, RabbitMQ) when their providers are detected in `package.json`.
+- The Node version, from `engines.node`, and the package manager.
+- Dependencies that need more in the image: native ones, and local `file:` ones.
+- Whether to add a Postgres or a Redis service to the Compose file, from the database and Redis packages in `dependencies`.
+- The env files and required variables of `bootstrap()`. It says which are missing.
 
-Pass `--analyze=false` to skip the scan and use generic defaults.
+The port is always **3000**: change it in the generated files if your application listens on another.
+
+Pass `--analyze=false` to skip this and use generic defaults.
 
 ---
 
