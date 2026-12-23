@@ -119,7 +119,7 @@ List every included role: `admin` names `user` as well as `moderator`. Do the sa
 
 ## Your own tenant and session
 
-A guard reads the tenant with `context.getTenantId()` and the session with `context.scope.session`. By default the tenant is the subdomain, else the `x-tenant-id` header, else the `tenantId` route parameter, and the session is `req.session.id`. To read them from elsewhere, bind your own `IScopeExtractor` **before** `setupAuthorizationForExpress()`, which then keeps it:
+A guard reads the tenant with `context.getTenantId()` and the session with `context.scope.session`. By default the tenant is the subdomain, else the `x-tenant-id` header, else the `tenantId` route parameter, and the session is `req.session.id`. A subdomain, a header or a route parameter is what the caller sends, so compare the tenant with the one in the authenticated principal before you rely on it. To read the tenant or the session from elsewhere, bind your own `IScopeExtractor` **before** `setupAuthorizationForExpress()`, which then keeps it:
 
 ```typescript
 import { ScopeExtractor, type IScopeExtractor } from "@expressots/adapter-express";
