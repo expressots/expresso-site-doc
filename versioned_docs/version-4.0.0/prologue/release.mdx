@@ -11,6 +11,14 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
+## 4.6.0 (2026-12-23)
+
+Six security fixes for v4, and a preview of the v5 API. Read [Upgrading from 4.5 to 4.6](./upgrade_guide.mdx#upgrading-from-45-to-46) first: an application may now refuse to start where it used to start with a hole in it. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.0).
+
+- **[Security fixes](./upgrade_guide.mdx#security-fixes-in-460)** for guards, the `api` preset, `@FileUpload()` and validation. Upgrade soon if you use one of them.
+- **[The v5 preview](../v5-preview/overview.mdx)**, from `@expressots/core/next`. Start a project with `expressots new my-app --preview`, or see what a v4 project becomes with [`expressots upgrade`](../cli/upgrade.mdx).
+- **[`@expressots/micro`](../guides/micro-runtime.mdx)** has CORS, security headers, a request log and a rate limit, and `serve()` finishes the requests in progress before it stops.
+
 ## 4.5.2 (2026-12-13)
 
 Two fixes to 4.5.1. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.5.2).
