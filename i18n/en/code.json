@@ -118,7 +118,7 @@
         "message": "Guards & Authorization"
     },
     "featureGuardsDesc": {
-        "message": "Declarative guards with a permission hierarchy. Protect routes, validate roles, and keep your authorization logic close to the controllers it defends."
+        "message": "Declarative guards for roles, permissions and ownership. Protect routes, and keep your authorization logic close to the controllers it defends."
     },
     "theme.ErrorPageContent.title": {
         "message": "This page crashed.",

@@ -329,35 +329,25 @@ export class ExpensiveGuard implements IGuard {
 }
 ```
 
-## Permission Hierarchy
+## Roles That Include Other Roles
 
-Define permission inheritance:
+`RequireRoles()` asks the principal's `isInRole()`, and `RequirePermissions()` its `hasPermission()`. So the principal answers for a role that includes others:
 
 ```typescript
-import { setupAuthorizationForExpress } from "@expressots/adapter-express";
+const INCLUDED: Record<string, Array<string>> = {
+    admin: ["moderator", "user"],
+    moderator: ["user"],
+};
 
-export class App extends AppExpress {
-    async configureServices(): Promise<void> {
-        setupAuthorizationForExpress(
-            this.container.Container,
-            {
-                permissionHierarchy: {
-                    "super-admin": ["admin", "moderator", "user"],
-                    "admin": ["moderator", "user"],
-                    "moderator": ["user"],
-                },
-            },
-            this.Middleware,
-            MyAuthProvider
-        );
-    }
+// In the principal:
+async isInRole(role: string): Promise<boolean> {
+    return this.details.roles.some(
+        (own) => own === role || INCLUDED[own]?.includes(role),
+    );
 }
 ```
 
-With this hierarchy:
-- `super-admin` has all permissions of `admin`, `moderator`, and `user`
-- `admin` has all permissions of `moderator` and `user`
-- `moderator` has all permissions of `user`
+[Roles that include other roles](./authorization.mdx#roles-that-include-other-roles) has the details, and what to do with the deprecated `permissionHierarchy` option.
 
 ## Auth Provider
 
@@ -393,16 +383,20 @@ export class MyAuthProvider implements AuthProvider {
             }
         }
 
-        return {
+        const principal = {
             details: claims,
             isAuthenticated: async () => claims !== null,
             isInRole: async (role: string) =>
                 claims?.roles.includes(role) ?? false,
+            // Asked by RequirePermissions(), which refuses the caller without it
+            hasPermission: async (permission: string) =>
+                claims?.permissions.includes(permission) ?? false,
             isResourceOwner: async (resourceId: unknown) => {
                 // Look up ownership in your data layer
                 return claims?.sub === String(resourceId);
             },
         };
+        return principal;
     }
 }
 ```
@@ -422,11 +416,6 @@ export class App extends AppExpress {
             {
                 enablePreloading: true,
                 enableCaching: true,
-                permissionHierarchy: {
-                    "super-admin": ["admin", "moderator", "user"],
-                    "admin": ["moderator", "user"],
-                    "moderator": ["user"],
-                },
             },
             this.Middleware,
             MyAuthProvider
@@ -884,7 +873,7 @@ export class PatientController {
 
 1. **Always Authenticate First**: Use `RequireAuth()` before other guards
 2. **Principle of Least Privilege**: Grant minimum permissions needed
-3. **Use Permission Hierarchy**: Define role inheritance to reduce configuration
+3. **Answer for Included Roles**: Have the principal's `isInRole()` name [every role a role includes](#roles-that-include-other-roles)
 4. **Log Authorization Failures**: Monitor failed authorization attempts
 5. **Cache Carefully**: Be cautious when caching authorization results
 6. **Test Edge Cases**: Test boundary conditions and permission combinations
@@ -943,12 +932,11 @@ getReports() {
 2. **Combine Guards**: Use `combineGuards()` for multiple requirements
 3. **Use Conditions**: Use `whenGuard()` for conditional authorization
 4. **Cache Results**: Use `IGuardCache` for expensive checks
-5. **Define Hierarchy**: Set up permission hierarchy to reduce configuration
-6. **Implement AuthProvider**: Integrate with your auth system properly
-7. **Test Thoroughly**: Test all authorization paths and edge cases
-8. **Monitor Access**: Log and monitor authorization failures
-9. **Use Granular Permissions**: Prefer fine-grained permissions over broad roles
-10. **Document Permissions**: Maintain clear documentation of all permissions
+5. **Implement AuthProvider**: Integrate with your auth system properly
+6. **Test Thoroughly**: Test all authorization paths and edge cases
+7. **Monitor Access**: Log and monitor authorization failures
+8. **Use Granular Permissions**: Prefer fine-grained permissions over broad roles
+9. **Document Permissions**: Maintain clear documentation of all permissions
 
 ## Comparison with Other Frameworks
 
@@ -958,7 +946,6 @@ getReports() {
 | Guard Composition        | ✅ `combineGuards()`   | ❌ Manual           | ❌ Manual           |
 | Conditional Guards       | ✅ `whenGuard()`       | ❌ Not available    | ❌ Not available    |
 | Guard Caching            | ✅ `IGuardCache`       | ❌ Not available    | ❌ Not available    |
-| Permission Hierarchy     | ✅ Built-in            | ❌ Manual           | ✅ Via Security     |
 | ABAC Support             | ✅ `RequirePolicy()`   | ❌ Manual           | ⚠️ SpEL expressions |
 
 ---
