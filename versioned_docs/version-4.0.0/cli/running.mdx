@@ -169,7 +169,7 @@ A [v5 preview](../v5-preview/overview.mdx#try-the-template) project builds to `d
 
 `dev` and `prod` read no `.env` file. The application does, when it calls [`loadEnvSync()`](../core/bootstrap.mdx#loadenvsync), as a new `application` project does in `src/env.ts`. The `micro` template does not.
 
-- **`NODE_ENV` chooses the file.** `.env` is loaded, then `.env.development` under `dev` and `.env.production` under `prod`.
+- **`NODE_ENV` chooses the file.** `.env` is loaded, then `.env.local`, then `.env.development.local` and `.env.development` under `dev`, or `.env.production.local` and `.env.production` under `prod`. The last file that sets a variable wins.
 - **A value in these files wins over the same variable of the shell or the server,** except `NODE_ENV`. Keep `.env` off production servers.
 
 ## container-dev
