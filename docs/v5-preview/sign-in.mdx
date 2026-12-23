@@ -266,7 +266,9 @@ A Worker starts on its first request. With a setting missing, every request is a
 - **Redirects** go only to paths of `origin`.
 - **Errors and logs** never repeat what a provider sent. An answer over 1 MiB, or later than ten seconds, is refused.
 
-In production a failed sign-in (status 500 or above) is [one line of JSON](./middleware.mdx#logs-in-production) in the log, with the error and without the request's query. On Node that follows `NODE_ENV=production`, not `createApp({ environment })`. What your `onSignIn` throws is logged whole: keep `request.url`, which holds the code, out of its errors.
+A failed sign-in (status 500 or above) is logged in the same format as your application's other errors: [one line of JSON](./middleware.mdx#logs-in-production) in production, text elsewhere. It follows [`createApp({ environment })`](./application.mdx#the-environment), else `NODE_ENV`. With neither set, Cloudflare Workers and AWS Lambda count as production.
+
+The package never puts the callback's query, where the code is, in that line. What your `onSignIn` throws is logged whole: keep `request.url` out of its errors.
 
 ## Errors
 

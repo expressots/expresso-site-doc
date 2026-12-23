@@ -221,6 +221,7 @@ Authenticator: TokenAuthenticator
 Each route lists what its schemas validate, then its guards (or `public`), then its interceptors.
 
 - `--json` prints `describe()` unchanged (`version: 1`): the shape Studio and agents read.
+- **Routes still on v4 are not listed.** After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules, the report covers the v5 half alone. Its first line says so, and `--json` has that line as `notCovered`, beside the members of `describe()`. It says this only when the app file exports the v4 application class too.
 - **Unlike v4's `inspect`, this runs code:** the top level of the app file and what it imports, as `check` and `dev` do. `main.ts` does not run, nothing listens, and no `bootstrap()` runs.
 - It reads the project's `.env`, as [`check`](./check.mdx#v5-preview-applications) does.
 - A wiring mistake prints the same failure as `check`, and the command exits with status 1.
