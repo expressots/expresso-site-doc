@@ -9,7 +9,7 @@ description: "@expressots/auth for the v5 preview: setup, the routes and the cal
 `@expressots/auth` signs users in with Google, GitHub or any OpenID Connect provider, in a [v5 preview](./overview.mdx) application. It adds the routes, checks the provider's answer and keeps the session in a signed cookie. It runs on Node and on Workers, and has no dependency of its own.
 
 :::caution Preview, not on npm yet
-The package is new in 4.6.0, which is not released: the newest version on npm is 4.5.2, and `npm install @expressots/auth` fails until 4.6.0 is out. It works with `createApp()` from `@expressots/core/next`, not with a v4 application. Until 5.0 it can change between minor releases.
+The package is not part of 4.6.0, and `npm install @expressots/auth` fails until its first release. It works with `createApp()` from `@expressots/core/next`, not with a v4 application. Until 5.0 it can change between minor releases.
 :::
 
 :::danger Read this before you deploy
@@ -22,7 +22,7 @@ The package is new in 4.6.0, which is not released: the newest version on npm is
 
 ## Set it up
 
-From 4.6.0:
+Once the package is on npm:
 
 ```bash
 npm install @expressots/auth

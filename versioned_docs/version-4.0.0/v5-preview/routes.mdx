@@ -148,7 +148,7 @@ For two, give the headers as pairs: `headers: [["set-cookie", cookie("a", "1")],
 
 The cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` unless you say otherwise. Options: `maxAge` (seconds), `path`, `domain`, `httpOnly`, `secure`, `sameSite` (`"strict"`, `"lax"`, `"none"`), `partitioned`. What a browser would drop, such as `sameSite: "none"` with `secure: false`, throws [EXP4006](../errors/codes/exp4006.mdx).
 
-`cookie()` does not sign or encrypt: whoever has the cookie can read and change it. For a session use [`@expressots/auth`](./sign-in.mdx), or send only a random id and keep the rest on the server.
+`cookie()` does not sign or encrypt: whoever has the cookie can read and change it. For a session, send only a random id and keep the rest on the server, or use [`@expressots/auth`](./sign-in.mdx) once it is on npm.
 
 **On `http://localhost`**, Chrome and Firefox accept a `Secure` cookie; Safari may not. Develop over HTTPS, or add `COOKIE_SECURE: z.stringbool().default(true)` to the schema you give [`defineEnv()`](./environment.mdx), set `COOKIE_SECURE=false` in your own `.env`, and pass `{ secure: env.COOKIE_SECURE }`. Nothing turns it off by itself.
 
