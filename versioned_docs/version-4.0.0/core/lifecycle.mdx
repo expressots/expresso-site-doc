@@ -592,7 +592,7 @@ export class MyController {
 If you see multiple instances being created, you're likely using the wrong scope:
 
 ```typescript
-// ❌ Wrong — creates new instance per request
+// ❌ Wrong — creates a new instance for each lookup in the container
 @provide(MyService)
 
 // ✅ Correct — single instance for entire app
