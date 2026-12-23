@@ -64,7 +64,7 @@ src/useCases/users/
 
 ### Shorthand
 
-Dashes collapse into a `folder/subfolder/resource` directory, with the resource file named after the full kebab-case path:
+For `service`, `controller`, `usecase`, `dto` and `module`, the first word is the feature's folder. The rest names the resource, which gets a folder of its own:
 
 ```bash
 expressots g c users-create
@@ -72,8 +72,10 @@ expressots g c users-create
 
 ```text
 src/useCases/users/create/
-└── users-create.controller.ts
+└── create.controller.ts
 ```
+
+The other schematics, and a v4 project with `opinionated: false`, keep the name whole: `expressots g p users-create` writes `users-create.provider.ts`.
 
 ### Trailing slash
 
@@ -89,8 +91,19 @@ src/useCases/users/create/
 ```
 
 :::info Why three forms
-The folder form is great for **explicit organization**. The shorthand is great for **opinionated projects** where every resource ends up in its own folder. The trailing slash is the middle ground. Use it when you want a leaf folder without renaming the file.
+The folder form is great for **explicit organization**. The shorthand is great for **opinionated projects** where every resource ends up in its own folder. The trailing slash is the middle ground: a path you write out, with a folder for the leaf.
 :::
+
+## Names of generated classes
+
+A class is named after the resource, the last part of the path: `expressots g s user-create` writes `CreateController`. Where the [shorthand](#shorthand) keeps a name whole, so does the class: `expressots g p user-create` writes `UserCreateProvider`.
+
+From 4.6.0, which is not on npm yet, two features no longer get the same class name, in v4 and v5 projects:
+
+- If the project has the name already, the feature goes in front: `expressots g s invoice-create` then writes `InvoiceCreateController`, and says so.
+- Existing classes and file names stay as they are.
+- Events and configs are never renamed.
+- The feature comes from the folders in the path. A name without one, as in `expressots g c health`, stays as it is.
 
 ## Opinionated vs non-opinionated
 
@@ -143,7 +156,7 @@ In a project created with [`expressots new --preview`](./new.mdx#v5-preview), `e
 | `handler` | `h` | An `@onEvent(Event, { priority })` class implementing `EventHandler`, in `events/`; it imports the event from wherever `x.event.ts` is |
 | `guard` | `gu` | A `Guard` object, `{ name, check(context) }`, that refuses a request with no caller; in `guards/` |
 | `middleware` | `mi` | Refused: v5 takes micro middleware functions in `createApp(..., { middleware })`, and an interceptor does per-route work |
-| `config` | `cfg` | Refused: the preview has no config helper yet; read `env` from the handler object |
+| `config` | `cfg` | Refused: add the variable to the [`defineEnv()`](../v5-preview/environment.mdx) schema in `src/env.ts`, and read it with `inject(ENV)` |
 
 Use cases and providers are `@provideSingleton()`: one per application, so a request costs no container work. They are not listed in a module; `inject()` finds them. Imports are relative, so no tsconfig path alias is added. `scaffoldSchematics` in the config still overrides a schematic's folder.
 
@@ -203,14 +216,13 @@ expressots g s users-create post
 
 ```text
 src/useCases/users/create/
-├── users-create.controller.ts   # @controller("/users") + @Post("/")
-├── users-create.usecase.ts      # @provide UsersCreateUseCase
-├── users-create.dto.ts          # body schema
-└── users-create.module.ts       # auto-patched / created
+├── create.controller.ts   # CreateController: @controller("/users/create") + @Post("/")
+├── create.usecase.ts      # @provide CreateUseCase
+└── create.dto.ts          # body schema
 ```
 
 ```text
-# Also patches:
+# Also creates or patches:
 src/useCases/users/users.module.ts            # adds the controller
 src/app.ts                                    # CreateModule list
 ```

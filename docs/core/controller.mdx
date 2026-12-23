@@ -27,11 +27,16 @@ Example of a generated controller:
 expressots g c product
 ```
 
-```typescript title="ProductController.ts"
-import { controller } from "@expressots/adapter-express";
+```typescript title="src/useCases/product/product.controller.ts"
+import { controller, Get } from "@expressots/adapter-express";
 
-@controller("/")
-export class ProductController {}
+@controller("/product")
+export class ProductController {
+    @Get("/")
+    execute() {
+        return "Ok";
+    }
+}
 ```
 
 ## Patterns
