@@ -29,7 +29,7 @@ export const app = createApp([UserModule], { authenticate: JwtAuthenticator });
 - A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx).
 - It lives once per application: `@provide()`, which is per request, stops the start with [EXP1003](../errors/codes/exp1003.mdx).
 
-To sign users in with Google, GitHub or an OpenID Connect provider, use the authenticator of [`@expressots/auth`](./sign-in.mdx), new in 4.6.0, which is not on npm yet, instead of writing one.
+To sign users in with Google, GitHub or an OpenID Connect provider, use the authenticator of [`@expressots/auth`](./sign-in.mdx) instead of writing one, once that package is on npm. It is not part of 4.6.0.
 
 :::note Coming from v4
 v4's `AuthProvider.getUser()` returns an anonymous principal for a caller who is not signed in. v5 would take any returned value for a caller, so the v5 interface has another name, `Authenticator`, and an anonymous caller is `undefined`.
