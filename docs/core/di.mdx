@@ -56,7 +56,7 @@ Scopes control how many instances of a class the container creates:
 | `@provide(Class)` | Request | One instance per lookup in the container (default) |
 | `@provideSingleton(Class)` | Singleton | One instance for the entire application lifetime |
 | `@provideTransient(Class)` | Transient | New instance on every injection |
-| `@provideInScope(Class, "name")` | Custom | Shared within the same named scope context |
+| `@provideInScope(Class, "name")` | Custom | One instance for the entire application, until its scope is cleared. [Not for new code](#custom-scope) |
 
 ### Request scope (default)
 
@@ -97,15 +97,9 @@ export class CorrelationId {
 
 ### Custom scope
 
-```typescript
-import { provideInScope } from "@expressots/core";
+`@provideInScope(Class, "name")` makes one instance for the whole application. All requests and all users share it, so do not keep in it what belongs to one user, customer or transaction.
 
-@provideInScope(TenantConfig, "tenant")
-export class TenantConfig {
-    // Shared within the same tenant context
-    // Different instances for different tenants
-}
-```
+Do not use it in new code. Use `@provideSingleton()`, and pass the tenant's id to its methods: see [the example](./providers.mdx#custom-scopes-with-provideinscope).
 
 Custom scope names must not conflict with built-in names (`"Singleton"`, `"Request"`, `"Transient"`). Using a built-in name throws an error at startup.
 
@@ -283,30 +277,32 @@ class ServiceB {
 
 ## Scope registry
 
-For advanced custom scope management, ExpressoTS provides a `ScopeRegistry` that maintains separate instance stores per scope:
+`globalScopeRegistry` holds the instances of `@provideInScope()` classes, in one store per scope name:
 
 ```typescript
 import { globalScopeRegistry } from "@expressots/core";
 
 // Get the store for a named scope
-const tenantScope = globalScopeRegistry.getScopeStore("tenant");
+const reportScope = globalScopeRegistry.getScopeStore("reports");
 
 // Check if a scope exists
-globalScopeRegistry.hasScope("tenant");
+globalScopeRegistry.hasScope("reports");
 
-// Clear all instances in a scope (e.g., on tenant switch)
-globalScopeRegistry.clearScope("tenant");
+// Drop the instances of a scope: the next lookup makes new ones, for all requests
+globalScopeRegistry.clearScope("reports");
 
 // List all registered scope names
 const scopes = globalScopeRegistry.getScopeNames();
 ```
+
+Do not call `clearScope()` while requests run, for example to change the tenant. A running request keeps the old instance, and all requests after it share the new one.
 
 ## Best practices
 
 1. **Prefer Request scope** for most services — it is stateless and scales naturally with concurrent requests.
 2. **Use Singleton** for shared infrastructure — database pools, caches, configuration, and providers with `IBootstrap` / `IShutdown`.
 3. **Use Transient sparingly** — every injection creates a new instance, which has a performance cost.
-4. **Use `@provideInScope()`** for multi-tenant or transaction-scoped services that need isolation.
+4. **Do not use `@provideInScope()` in new code**: all requests share its instance. Use `@provideSingleton()`, and pass the tenant's id to its methods.
 5. **Inject by class** rather than string tokens when possible for type safety.
 6. **Use `LazyServiceIdentifier`** to break circular dependencies rather than restructuring your entire architecture.
 7. **Inspect bindings** during development with `container.getFormattedBindingsView()` or `container.introspect()` to verify scopes are correct.

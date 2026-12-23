@@ -282,14 +282,13 @@ This matches the **Send verification email** flow from the [Use cases](./usecase
 | `@provide(Provider)` | Request (default) | Services that keep no state |
 | `@provideSingleton(Provider)` | Singleton | DB pools, config, shared clients |
 | `@provideTransient(Provider)` | Transient | New instance on every injection |
-| `@provideInScope(Provider, "tenant")` | Custom named scope | Multi-tenant, transaction-scoped |
+| `@provideInScope(Provider, "name")` | Custom named scope | [Not for new code](#custom-scopes-with-provideinscope): all requests share the instance |
 
 ```typescript
 import {
     provide,
     provideSingleton,
     provideTransient,
-    provideInScope,
 } from "@expressots/core";
 
 @provide(RequestScopedService)
@@ -306,24 +305,45 @@ Use `@provideSingleton()` for providers implementing `IBootstrap` or `IShutdown`
 
 ### Custom scopes with `@provideInScope()`
 
-For multi-tenant or transaction-scoped services, use `@provideInScope()` with a custom scope name. Instances are shared within the same scope context but isolated across different scope values.
+`@provideInScope(Provider, "name")` makes one instance for the whole application, until [`globalScopeRegistry.clearScope("name")`](./di.mdx#scope-registry) is called. All requests and all users share it, so do not keep in it what belongs to one user, customer or transaction.
 
-```typescript title="Tenant-scoped permission service"
-import { provideInScope } from "@expressots/core";
+Do not use it in new code. Use `@provideSingleton()`, and pass the tenant's id to its methods:
 
-@provideInScope(TenantConfigService, "tenant")
+```typescript title="One service for all tenants"
+import { inject, provideSingleton, RequireAuthentication, type Principal } from "@expressots/core";
+import { controller, Get, principal } from "@expressots/adapter-express";
+
+interface TenantSettings {
+    theme: string;
+}
+
+@provideSingleton(TenantConfigService)
 export class TenantConfigService {
-    private tenantId?: string;
+    // In memory here, a database in your application
+    private readonly settings = new Map<string, TenantSettings>([
+        ["acme", { theme: "dark" }],
+        ["globex", { theme: "light" }],
+    ]);
 
-    setTenant(id: string): void {
-        this.tenantId = id;
+    async getSettings(tenantId: string): Promise<TenantSettings | undefined> {
+        return this.settings.get(tenantId);
     }
+}
 
-    getTenantSettings(): TenantSettings {
-        return loadSettings(this.tenantId);
+@controller("/settings")
+export class SettingsController {
+    constructor(@inject(TenantConfigService) private readonly configs: TenantConfigService) {}
+
+    @Get("/")
+    @RequireAuthentication()
+    read(@principal() user: Principal<{ tenantId: string }>) {
+        // The tenant of the authenticated caller, never one from an unchecked header
+        return this.configs.getSettings(user.details.tenantId);
     }
 }
 ```
+
+Your [`AuthProvider`](../features/authorization.mdx#the-authprovider-contract) puts `tenantId` in the principal's `details`, from the verified token. For the tenant a guard reads, see [Your own tenant and session](../features/authorization.mdx#your-own-tenant-and-session).
 
 Custom scope names must not conflict with the built-in names (`"Singleton"`, `"Request"`, `"Transient"`). Using a built-in name throws an error at startup.
 
@@ -608,7 +628,7 @@ describe("ConnectionPoolProvider", () => {
 3. **Add `IMetrics`** for providers you need to monitor (connection pools, caches)
 4. **Use `IConfigurable`** to validate required settings before opening connections
 5. **Use `@provideSingleton()`** for shared connections and lifecycle hooks
-6. **Use `@provideInScope()`** for multi-tenant or transaction-scoped services
+6. **Pass the tenant's id** to the methods of a singleton, and do not use `@provideInScope()` in new code
 7. **Mark source** as `"external"` when building publishable provider packages
 8. **Define interfaces** when you need swappable implementations in tests
 9. **Publish with semver** — follow **[provider package guide](../guides/provider-package.mdx)** for npm releases

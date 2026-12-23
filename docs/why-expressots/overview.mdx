@@ -30,7 +30,7 @@ A handful of capabilities are unique to ExpressoTS across all six frameworks com
 | **Pipeline introspection** | `getMiddlewarePipeline()` inspects the live stack at runtime |
 | **Guard caching** | `IGuardCache` caches authorization results per request |
 | **Conditional guards** | `whenGuard()` applies guards based on request context |
-| **Custom DI scopes** | `@provideInScope()` for tenant isolation, transactions, etc. |
+| **Custom DI scopes** | `@provideInScope()` shares one instance per class until its named scope is cleared |
 | **CI/CD auto-detection** | Bootstrap detects the CI provider and adjusts behaviour |
 | **Built-in load testing** | `LoadTester.run()` with no external tooling |
 
