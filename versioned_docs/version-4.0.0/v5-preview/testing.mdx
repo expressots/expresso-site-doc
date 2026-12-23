@@ -78,7 +78,7 @@ process.env.MEMBER_TOKEN ??= randomBytes(32).toString("hex");
 
 To change one for a single test, [replace the provider of `ENV`](./environment.mdx#in-a-test).
 
-The `env` option of `createTestApp()` sets `process.env` before the providers are created. It is for constructors and a `bootstrap()` that read `process.env` themselves, and comes too late for `defineEnv()` and for a `useValue: process.env.API_KEY` in a module: replace that provider instead. `NODE_ENV` is `test`.
+The `env` option of `createTestApp()` sets `process.env` before the providers are created. It is for constructors and a `bootstrap()` that read `process.env` themselves, and comes too late for `defineEnv()` and for a `useValue: process.env.API_KEY` in a module: replace that provider instead. A constructor that throws without its variable stops the import too: set that variable at the top of `jest.config.ts`. `NODE_ENV` is `test`.
 
 ## The client address
 

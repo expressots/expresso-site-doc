@@ -32,7 +32,7 @@ For the v5 preview there is a package that does it: [`@expressots/auth`](../v5-p
 | `AuthProvider.getUser()` | Your code | Read the request, verify the credential, return a `Principal`. |
 | `Principal` | Your code | Holds user details and answers `isAuthenticated`, `isInRole`, `hasPermission`, `isResourceOwner`. |
 | `@RequireAuthentication`, `@RequireRoles`, `@RequirePermissions`, `@RequireOwnership` | Framework | Declarative guards on controllers and methods. |
-| `setupAuthorizationForExpress(...)` | Framework | Binds your provider, wires preloading, and enables guard caching. |
+| `setupAuthorizationForExpress(...)` | Framework | Binds your provider and what the guards need. |
 | `@principal()` | Framework | Injects the resolved `Principal` into your handler. |
 
 The two pages that go deeper on each side are [Guards](../features/guards.mdx) and [Authorization](../features/authorization.mdx). This guide is the end-to-end recipe.
@@ -127,7 +127,10 @@ export class JwtAuthProvider implements AuthProvider {
         }
 
         try {
-            const payload = jwt.verify(header.slice(7), this.secret) as UserDetails;
+            // Refuses a refresh token, and a token that names no audience.
+            const payload = jwt.verify(header.slice(7), this.secret, {
+                audience: "access",
+            }) as UserDetails;
             return new AppPrincipal(payload);
         } catch {
             return ANONYMOUS;
@@ -142,7 +145,7 @@ export class JwtAuthProvider implements AuthProvider {
 
 ## Step 4: Wire it in `App`
 
-Bind the secret in `configureServices`, which runs after `main.ts` has loaded `.env`. Then call `setupAuthorizationForExpress`. The third argument is your `Middleware` instance (needed only when you enable preloading); the fourth is your `AuthProvider` class.
+Bind the secret in `configureServices`, which runs after `main.ts` has loaded `.env`. Then call `setupAuthorizationForExpress`. The second argument is `{}`: every option is [deprecated](../features/authorization.mdx#deprecated-options). The third is your `Middleware` instance, and the fourth your `AuthProvider` class.
 
 ```typescript title="src/app.ts"
 import { AppExpress } from "@expressots/adapter-express";
@@ -160,10 +163,7 @@ export class App extends AppExpress {
 
         setupAuthorizationForExpress(
             this.container.Container,
-            {
-                enablePreloading: true,
-                enableCaching: true,
-            },
+            {},
             this.Middleware,
             JwtAuthProvider,
         );
@@ -171,10 +171,7 @@ export class App extends AppExpress {
 }
 ```
 
-What that gives you for free:
-
-- **Preloading**: the provider runs once per request, before guards. No accidental double verification.
-- **Caching**: guard results are memoized within the request scope.
+The provider runs once per request, before the guards, so a token is verified only once.
 
 A role that includes others is the principal's answer to give. For an `admin` who passes `moderator` and `user` checks too, see [Roles that include other roles](../features/authorization.mdx#roles-that-include-other-roles).
 
@@ -242,7 +239,7 @@ delete(@param("id") id: string) {
 
 ## Step 6: Issue tokens
 
-The framework does not ship a login controller. You write the one your app needs. The pattern below covers register, login, and refresh.
+The framework does not ship a login controller. You write the one your app needs. The pattern below covers login.
 
 ```typescript title="src/auth/auth.controller.ts"
 import { controller, Post, body } from "@expressots/adapter-express";
@@ -271,18 +268,26 @@ export class AuthController {
             return { error: "Invalid credentials" };
         }
 
+        // The audience says what a token is for: JwtAuthProvider accepts "access".
         const accessToken = jwt.sign(
             { id: user.id, email: user.email, roles: user.roles, permissions: user.permissions },
             this.secret,
-            { expiresIn: "15m" },
+            { audience: "access", expiresIn: "15m" },
         );
 
-        const refreshToken = jwt.sign({ id: user.id }, this.secret, { expiresIn: "7d" });
+        const refreshToken = jwt.sign({ id: user.id }, this.secret, {
+            audience: "refresh",
+            expiresIn: "7d",
+        });
 
         return { accessToken, refreshToken };
     }
 }
 ```
+
+Both tokens are signed with the same secret, so each says what it is for. In a route that takes a refresh token, verify with `audience: "refresh"`.
+
+If your application already signs tokens without an audience, they are refused once you add this, and everyone signs in again.
 
 ## Step 7: Test it
 
@@ -296,7 +301,7 @@ import type { UserDetails } from "../src/auth/app-principal";
 export const TEST_JWT_SECRET = randomBytes(48).toString("base64");
 
 export function signTestToken(details: Partial<UserDetails>): string {
-    return jwt.sign(details, TEST_JWT_SECRET, { expiresIn: "15m" });
+    return jwt.sign(details, TEST_JWT_SECRET, { audience: "access", expiresIn: "15m" });
 }
 ```
 
@@ -353,6 +358,7 @@ See [Testing](../features/testing.mdx) for the full surface (`createTestApp`, fl
 |---|---|
 | Load `JWT_SECRET` from a secret store, with no default in the code | Hardcoded secrets leak via VCS. |
 | Use short access-token lifetimes (15 min) | Limits the blast radius of a leaked token. |
+| Give each token an `audience`, and check it | A refresh token does not pass as an access token. |
 | Rotate refresh tokens on use | Detects reuse and locks out stolen tokens. |
 | Hash passwords with bcrypt cost 10+ | Slows offline attacks. |
 | Rate-limit `/auth/login` | Prevents credential stuffing. |
@@ -362,7 +368,7 @@ See [Testing](../features/testing.mdx) for the full surface (`createTestApp`, fl
 ## See also
 
 - [Guards](../features/guards.mdx): the full guard surface, including `UseGuards` composition.
-- [Authorization](../features/authorization.mdx): setup, roles that include others, guard caching.
+- [Authorization](../features/authorization.mdx): setup, roles that include others, deprecated options.
 - [Sign in with Google, GitHub and OpenID Connect](../v5-preview/sign-in.mdx): `@expressots/auth`, for the v5 preview.
 - [Testing](../features/testing.mdx): `createTestServer` and the full test toolkit.
 

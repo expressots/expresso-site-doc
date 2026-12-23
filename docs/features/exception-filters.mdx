@@ -127,27 +127,76 @@ export class UsersController {
 
 The resolution order is:
 
-1. **Method-level** filters that name the error
-2. **Controller-level** filters that name the error
-3. **Global** filters that name the error
+1. **Method-level** filters (`@UseFilters` on the method)
+2. **Controller-level** filters (`@UseFilters` on the controller)
+3. **Your global** filters (every `@Catch` class)
+4. **The framework's** filters
 
-Within each step the closest type goes first: the error's own class, then its parents, then catch-all filters. In `@UseFilters`, a filter with `@Catch()` and nothing named answers every error, refusals included. So does a class with no `@Catch()`, unless it extends a filter that has one.
+Only filters whose `@Catch` names the error, or a parent of its class, take part. Within each step the closest type goes first: the error's own class, then its parents, then catch-all filters. So your global `@Catch()` is asked before the framework's filter for `AppError`.
 
-Filters run in that order; the first one that sends a response stops the chain. If no filter sends a response, a fallback handler answers with `{ "code": <status>, "error": "<message>" }`.
+The first filter that sends a response ends the chain. One that sends nothing, or throws, leaves the error to the next.
 
-That a filter in `@UseFilters` answers only what it names is new in 4.6.0, which is not on npm yet. Until 4.5 it answered every error of its route. To keep that, write `@Catch()` on it.
+In `@UseFilters`, a filter with `@Catch()` and nothing named answers every error, refusals included. So does a class with no `@Catch()`, unless it extends a filter that has one.
+
+A filter named in `@UseFilters` belongs to that route. Elsewhere it still answers errors of your own, as with `@Catch(PaymentError)`, but the framework's filter comes first if it names nothing, `AppError`, `NotFoundError` or `ValidationErrorClass`.
+
+Two things are new in 4.6.0, which is not on npm yet:
+
+- **A filter in `@UseFilters` answers only what it names.** Until 4.5 it answered every error of its route. To keep that, write `@Catch()` on it.
+- **Your global filters come before the framework's.** Until 4.5 they came after, so a global `@Catch()`, `@Catch(AppError)`, `@Catch(NotFoundError)` or `@Catch(ValidationErrorClass)` was never asked. If you have one, look at what it sends: it now answers.
 
 ## Catching everything
 
-A catch-all filter is built like this:
+`@Catch()` with no arguments gets every error, a guard's 401 and 403 included. An unknown path and a failed `@validatedBody` are answered without filters.
 
-```typescript
-import { Catch, BaseExceptionFilter, ExceptionContext, StatusCode, provide } from "@expressots/core";
+:::caution If you copied `FallbackFilter` from this page
+Its earlier version sent 500 for every error. From 4.6.0 it answers before the framework, so it turns a guard's 401 and 403, and every other `AppError`, into 500. Add the first line of `catch()` [below](#answer-unexpected-errors-yourself) to it before you update. In `@UseFilters` it does this in earlier versions too.
+:::
+
+You usually don't need a catch-all: `GlobalExceptionFilter` already provides a sensible default. Write one to send errors to a tracker (Sentry, Datadog, …), or to answer unexpected errors in a form of your own.
+
+Both filters below work globally from 4.6.0. In earlier versions, name them in `@UseFilters` on each controller that needs them.
+
+### Report errors
+
+Send nothing, and the framework answers as it would without the filter:
+
+```typescript title="src/filters/error-tracker.filter.ts"
+import { BaseExceptionFilter, Catch, ExceptionContext } from "@expressots/core";
+
+@Catch() // no arguments: every error, a guard's 401 and 403 included
+export class ErrorTrackerFilter extends BaseExceptionFilter {
+    catch(exception: Error, context: ExceptionContext): void {
+        // Sends no response, so the framework answers.
+        this.logger?.error(`${context.method} ${context.request.path}: ${exception.message}`, "tracker");
+    }
+}
+```
+
+If the tracker is asynchronous, return its promise.
+
+### Answer unexpected errors yourself
+
+Leave `AppError` to the framework:
+
+```typescript title="src/filters/fallback.filter.ts"
+import {
+    AppError,
+    BaseExceptionFilter,
+    Catch,
+    ExceptionContext,
+    provide,
+    StatusCode,
+} from "@expressots/core";
 
 @provide(FallbackFilter)
 @Catch() // <- no arguments
 export class FallbackFilter extends BaseExceptionFilter {
     catch(exception: Error, context: ExceptionContext): void {
+        // Errors you throw on purpose, a guard's 401 and 403 among them, keep
+        // their status: the framework answers them.
+        if (exception instanceof AppError) return;
+
         this.logError(exception, context);
 
         this.sendErrorResponse(context, StatusCode.InternalServerError, {
@@ -162,14 +211,6 @@ export class FallbackFilter extends BaseExceptionFilter {
     }
 }
 ```
-
-Name it in `@UseFilters` on each controller that needs it. Found globally, it comes after the built-in filters, which have answered every error by then.
-
-You usually don't need this. `GlobalExceptionFilter` already provides a sensible default. Define your own catch-all only when you need to:
-
-- Send errors to a third-party tracker (Sentry, Datadog, …)
-- Add tenant/correlation IDs to every response
-- Mask error messages in production
 
 ## The `ExceptionContext`
 
@@ -223,6 +264,6 @@ For full HTTP-level integration tests, see [Testing](./testing.mdx).
 ## See also
 
 - **[Error handling](./error-handling.mdx)**: `AppError`, `Report`, and the v4 error model.
-- **[Validation](./validation.mdx)**: request validation; its 400 responses are sent directly as plain JSON, not through filters.
+- **[Validation](./validation.mdx)**: request validation; its 400 responses do not pass through filters. They are plain JSON, or a [problem document](../errors/validation-failed.mdx) with `problemJson: true`.
 - **[Decorators](./decorators.mdx)**: quick reference for `@Catch` and `@UseFilters`.
 - **[Status codes](./status-code.mdx)**: the `StatusCode` enum used in filters.

@@ -96,6 +96,7 @@ Set these names yourself: without them, the script uses `your-app` and `expresso
 From 4.6.0, which is not on npm yet:
 
 - **The variables** are read from Heroku, with `heroku config --json`. When Heroku cannot be read, they are read from a `.env.heroku` in the folder you run the script from, made with `heroku config --shell --app my-app > .env.heroku`. It holds your secrets: do not commit it, and delete it afterwards.
+- **In `.env.heroku`**, each line is `KEY=value`, a comment or empty. At any other line the script stops before it creates anything, exits with 1, and names the line's number and what is wrong, never its content. Write a line break in a value as `\n` between double quotes.
 - **When neither gives any variable**, the script creates and deploys nothing, exits with 1 and names the command to run. An application that Heroku says has no variables is deployed.
 - **Values** arrive as they are and are never printed.
 - **When a variable could not be set**, nothing is deployed. The script names it, says how to set it and how to deploy by hand, and exits with 1.
@@ -103,7 +104,7 @@ From 4.6.0, which is not on npm yet:
 - **On Railway**, the script creates a project, for which `railway init` asks the name, and a service with the name in `HEROKU_APP_NAME`. The variables and the deploy go to that service, also when the folder is linked to another one. Run again in the same folder, it goes on with that project and service. When either cannot be created, it stops and says what to do.
 
 :::caution Scripts from an earlier version
-They can change a value that holds `$`, a backtick or a quote. Generate them again, and delete the `.env.heroku` they left behind.
+They can change a value that holds `$`, a backtick or a quote, and they skip a line of `.env.heroku` they cannot read. Generate them again, and delete the `.env.heroku` they left behind.
 :::
 
 ## See also

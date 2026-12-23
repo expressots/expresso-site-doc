@@ -88,8 +88,20 @@ export const ProductModule = CreateModule([ProductController]);
 
 ## Module Scope
 
-Developers can set the scope of a module using the `Scope` enum. All controllers registered
-within the module will inherit the module's scope.
+`CreateModule` accepts a scope as its second argument, but it does not set the scope of a controller: each request makes a new controller, whatever the module says.
+
+What must last between requests goes in a class of its own with `@provideSingleton()`:
+
+```typescript
+import { provideSingleton } from "@expressots/core";
+
+@provideSingleton(ProductCache)
+export class ProductCache {
+    readonly names = new Map<string, string>();
+}
+```
+
+The scopes of a provider are:
 
 | Scope         | Lifecycle           | Performance | Use Case                     | Memory  |
 | ------------- | ------------------- | ----------- | ---------------------------- | ------- |
@@ -97,15 +109,7 @@ within the module will inherit the module's scope.
 | **Singleton** | Single instance     | Fastest     | DB connections, config       | High    |
 | **Transient** | New every injection | Slowest     | Pure functions, disposable   | Highest |
 
-When creating a module, you can pass the scope as a second argument:
-
-```typescript
-import { CreateModule, Scope } from "@expressots/core";
-
-export const ProductModule = CreateModule([ProductController], Scope.Singleton);
-```
-
-If not provided, the default scope is acquired from the `AppContainer` which is `Request`.
+See [Scope decorators](./di.mdx#scope-decorators) for how to set each. The default is acquired from the `AppContainer`, which is `Request`.
 
 ## Custom Bindings
 
@@ -121,6 +125,8 @@ export const AppModule = CreateModule([UserController], (bind) => {
 ```
 
 ### Module with Scope AND Bindings
+
+The scope has no effect on the [controllers](#module-scope), and each binding has the scope you give it:
 
 ```typescript
 import { CreateModule, Scope } from "@expressots/core";
@@ -198,40 +204,9 @@ export const AppModule = combineModules(
 );
 ```
 
-## Scope Precedence
+## Scope of a Controller
 
-The hierarchy of scope precedence is:
-`AppContainer` > `Module` > `Controller`
-
-This ensures a versatile and hierarchical approach to dependency scope management.
-
-1. **AppContainer** (Global)
-   - Services registered here have the broadest scope and are shared across all modules and controllers.
-
-2. **Module** (Modular)
-   - Dependencies registered in a module are available to all controllers within that module.
-
-3. **Controller** (Specific)
-   - Dependencies at this level are only available within the individual controller.
-
-### Using @scope() Decorator
-
-To override controller scope within a module, use the `@scope()` decorator:
-
-```typescript
-import { scope, Scope } from "@expressots/core";
-import { controller } from "@expressots/adapter-express";
-
-@scope(Scope.Singleton)
-@controller("/cache")
-export class CacheController {
-    // Single instance regardless of module scope
-}
-```
-
-:::tip
-Use `@scope()` decorator when you need a specific controller to have a different lifecycle than its parent module.
-:::
+`@scope()` on a controller has no effect either. Only the container's `defaultScope: "Singleton"` makes controllers last, and then all of them, with every `@provide()` class: see [Controller scope](./di.mdx#controller-scope).
 
 ## Scope Selection Guide
 

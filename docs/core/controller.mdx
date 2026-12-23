@@ -135,25 +135,31 @@ Read more about route string patterns and all the possibilities [here](https://e
 
 ## Scope
 
-The default scope of a controller is `Request`, as it is inherited from the `AppContainer` and default `Module` class scope.
-However, you can override the scope of a controller by using the `@scope()` decorator. This decorator accepts `Scope` values or string representations.
+Each request makes a new controller, so a field of a controller does not last until the next request. Neither the `@scope()` decorator nor the scope of the [module](./module.mdx#module-scope) changes this.
 
-:::caution
-If you define the module scope you can not override it in a specific controller by using the `@scope` decorator.
-The `@scope` decorator can only be used in specific controllers if the module scope is not defined.
-:::
-
-Here is an example of usage:
-
-Use `Scope.Singleton` or simply a string "Singleton".
+What must last between requests goes in a class of its own with `@provideSingleton()`:
 
 ```typescript
-@scope("Singleton")
-@controller("/")
-class ProductController {}
+import { controller, Get } from "@expressots/adapter-express";
+import { inject, provideSingleton } from "@expressots/core";
+
+@provideSingleton(HitCounter)
+export class HitCounter {
+    count = 0;
+}
+
+@controller("/product")
+export class ProductController {
+    constructor(@inject(HitCounter) private readonly hits: HitCounter) {}
+
+    @Get("/")
+    execute() {
+        return { hits: ++this.hits.count };
+    }
+}
 ```
 
-The controller above will be scoped as `Singleton` and will be shared across all requests.
+The one exception is an application whose container has `defaultScope: "Singleton"`: see [Controller scope](./di.mdx#controller-scope).
 
 ## Request object
 
@@ -456,7 +462,7 @@ export class UserController {
 
 ### Performance Tips
 
-1. **Use appropriate scopes**: Use `@scope("Singleton")` for stateless services and `@scope("Request")` for request-specific data.
+1. **Use appropriate scopes**: Put what is expensive to create, or must last between requests, in a class with `@provideSingleton()`, not in the [controller](#scope).
 
 2. **Minimize middleware**: Only apply middleware where needed - use route-level middleware instead of controller-level when possible.
 

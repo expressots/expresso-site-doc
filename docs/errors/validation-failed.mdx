@@ -14,24 +14,28 @@ A value in the request, usually its body, broke a rule of the schema or class it
 
 ## When it is sent
 
-**The framework validated the request.** A handler names a schema, for example `@validatedBody(CreateUserSchema)` in a controller or `validateBody(CreateUserSchema)` in front of a micro route, and the value does not pass. The status is 400 and the code is [`EXP3003`](./codes/exp3003.mdx). Each failure is an entry in `errors`.
+**The framework validated the request.** A handler names a schema, for example `@validatedBody(CreateUserSchema)` in a controller or `validateBody(CreateUserSchema)` in front of a micro route, and the value does not pass. The status is 400 and the code is [`EXP3003`](./codes/exp3003.mdx). Each failure is an entry in `errors`. With [`problemJson: true`](./index.mdx#turning-it-on), the answer is:
 
 ```json
 {
     "type": "https://doc.expresso-ts.com/docs/errors/validation-failed",
     "title": "Validation Failed",
     "status": 400,
-    "detail": "2 validation error(s) occurred",
+    "detail": "2 validation errors in fields: name, email",
     "instance": "/api/users",
     "errorCode": "EXP3003",
     "errors": [
-        { "field": "email", "message": "Invalid email address" },
-        { "field": "name", "message": "Too small: expected string to have >=1 characters" }
+        {
+            "field": "name",
+            "message": "Too small: expected string to have >=1 characters",
+            "code": "too_small"
+        },
+        { "field": "email", "message": "Invalid email address", "code": "invalid_format" }
     ]
 }
 ```
 
-The messages come from the validation library the schema is written in. The members of each entry depend on the format the application chose in `addValidation()`: the default has `field` and `message`, and the `rfc7807` format has `pointer`, `title` and `code`.
+The messages come from the validation library the schema is written in. The members of each entry depend on the format the application chose in `addValidation()`: the default has `field`, `message` and `code`, and the `rfc7807` format has `pointer`, `title` and `code`.
 
 **The application validated something itself.** A handler throws `AppError.validationFailed(errors)` or `new ValidationError(errors)`. The status is 422 and the failures are in `validationErrors`.
 

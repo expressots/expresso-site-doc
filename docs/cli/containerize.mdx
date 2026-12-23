@@ -32,16 +32,22 @@ expressots containerize <target> [environment] [options]
 
 | Environment   | Purpose                                                                                        |
 | ------------- | ---------------------------------------------------------------------------------------------- |
-| `development` | `Dockerfile.development` and `docker-compose.development.yml`, with hot reload. The production files are written too. |
+| `development` | `Dockerfile.development` and `docker-compose.development.yml`, with hot reload.                  |
 | `staging`     | `Dockerfile.staging` and `docker-compose.staging.yml`: as in production, with `NODE_ENV=staging`. |
 | `production`  | (default) `Dockerfile` and `docker-compose.yml`.                                               |
 | `all`         | The development and the production files, without staging.                                      |
 
+With `kubernetes` or `--include-ci`, `development` writes the production `Dockerfile` too, because both use it. `staging` writes only its own. Before 4.6.0, which is not on npm yet, `development` always writes the production files as well.
+
 ### Files that exist already
 
-`expressots containerize` writes its files again, edited ones too. Commit your changes first.
+From 4.6.0, which is not on npm yet, `expressots containerize` creates the files that are missing and leaves those that exist as they are. It lists both. To write all of them again, and lose the changes in them, add `--force`.
 
-From 4.6.0, which is not on npm yet, [`expressots dev -c`](./running.mdx#dev-in-docker) replaces no file. When `Dockerfile.development` or `docker-compose.development.yml` is missing, it creates what development lacks: those two, `.dockerignore`, and `docker-setup.js` for local `file:` dependencies. It writes no production file, and lists what it created and kept. Earlier versions write every file again, the production ones too.
+- **A kept file may not fit a new one.** The command names the two. Compare the ports, stages and file names in them.
+- **In a project with local packages (`file:`)**, the command adds `docker:setup` to `package.json`, and `docker:build` and `docker:run` when there is a `Dockerfile`. A script that exists with another command stays, unless you add `--force`.
+- **[`expressots dev -c`](./running.mdx#dev-in-docker)** replaces no file either. When `Dockerfile.development` or `docker-compose.development.yml` is missing, it creates what development lacks, and no production file. It runs `docker-setup.js` before the first build of a project with local packages (`file:` or `link:`).
+
+Earlier versions write every file again, edited ones too, and so does their `dev -c`. Commit your changes first.
 
 ### Presets
 
@@ -63,6 +69,7 @@ From 4.6.0, which is not on npm yet, [`expressots dev -c`](./running.mdx#dev-in-
 | `--ci-strategy`              | `comprehensive`          | `basic` / `comprehensive` / `security-focused`.                              |
 | `--include-security-scans`   | `true`                   | Add security scans to the generated CI pipeline. On GitHub, `comprehensive` always has them. |
 | `--include-e2e`              | `false`                  | Add an E2E test stage to the generated CI pipeline.                          |
+| `--force`                    | `false`                  | New in 4.6.0. Write [files that exist](#files-that-exist-already) again, and lose the changes in them. |
 
 ### Examples
 

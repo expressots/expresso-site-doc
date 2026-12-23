@@ -22,7 +22,7 @@ npm test
 ```
 
 :::danger Express middleware that keeps callers out
-v5 does not run your Express middleware. If one of them checks who is calling, **the routes that move would be open to anyone**. Read [Authentication in Express middleware](#authentication-in-express-middleware) before you use `--without`.
+v5 does not run your Express middleware. If one of them checks who is calling, **v5 needs an `Authenticator` in its place**. Until there is one, `upgrade` keeps the routes that only [such middleware](#what-counts-as-authentication) closed on v4. Read [Authentication in Express middleware](#authentication-in-express-middleware) before you use `--without`.
 :::
 
 ## Module by module
@@ -40,13 +40,13 @@ While a module stays on v4, `src/app.ts` exports `App` and `app`, and `src/main.
 
 A finding on the application itself, such as its Express middleware, holds back every module.
 
-Every step must compile and pass [`expressots check`](../cli/check.mdx#v5-preview-applications), for both halves. If anything fails, every file goes back as it was. If the machine stops midway, run `git restore .` and delete the new `src/env.ts`.
+Every step must compile and pass [`expressots check`](../cli/check.mdx#v5-preview-applications), for both halves. If anything fails, every file goes back as it was. If the machine stops midway, run `git restore .`, and delete `src/env.ts` if it is new.
 
 The [`upgrade` command](../cli/upgrade.mdx) page has the options, the exit status and the JSON output.
 
 ## Authentication in Express middleware
 
-v5 does not run your Express middleware. If one of them keeps callers out, the routes that move would be **open to anyone**.
+v5 does not run your Express middleware. If one of them keeps callers out, an `Authenticator` has to do it in v5.
 
 1. **Write a class that implements `Authenticator`,** marked `@provideSingleton()`. `authenticate(request)` returns `{ details, roles }`, or `undefined` for a caller who must stay out. There is an example under [`auth-provider`](#auth-provider).
 2. **Run `npx expressots upgrade --write --without <name>`.** A new `createApp()` gets `authenticate` and `guards: [requireAuth()]`. If you already have a `createApp()`, add them yourself first.
@@ -61,18 +61,15 @@ The routes that only this middleware kept closed stay on v4 until there is an `A
 
 - **Its name or its package says so,** such as `requireLogin`, `passport` or `express-jwt`.
 - **Its code answers 401 or 403.** `upgrade` reads the code of your project, not that of packages.
+- **It is of a package `upgrade` does not know,** such as `doorman()`: it may refuse callers. Packages that ask nobody who they are do not count, such as `compression`, `morgan`, `helmet`, `cors`, `cookie-parser`, `body-parser`, `multer` and `express-rate-limit`.
 - **It is a function of your project that can end a request without passing it on,** and so may keep callers out: with a 404, a redirect or an error, or where it does not call `next()`. Code that `upgrade` cannot read, such as `handlers[0]`, counts too.
 
-The last one holds back ordinary middleware as well: a health answer, a maintenance page, a redirect to HTTPS, a cache, or a rate limit or CORS written by hand. A function that always calls `next()` and sends nothing, such as a logger, does not count.
+The last two hold back ordinary middleware as well: one of a package that only sets a header, a health answer, a maintenance page, a redirect to HTTPS, a cache, or a rate limit or CORS written by hand. A function that always calls `next()` and sends nothing, such as a logger, does not count.
 
 If the middleware is for everyone, choose one:
 
 - **You have an `Authenticator`:** run `upgrade` with `--without <name>`. Its routes are not made public. Write `public: true` on them once they have moved.
 - **You have none:** take it off those routes in v4 first. Do its work in your proxy, or make the health answer a route.
-
-:::danger A package's middleware with another name
-`upgrade` cannot tell what `doorman()` of a package does. `--without doorman` drops it, the routes that only it kept closed move **open to anyone**, and the exit status can be `0`. `middleware-dropped` lists them. If it keeps callers out, give it a name first, and commit: `const authGate = doorman()`. `upgrade` then treats it as authentication.
-:::
 
 ### What else it refused
 
@@ -114,13 +111,14 @@ export const app = createApp([createModule([AppController])], {
 
 ```ts title="src/main.ts"
 import "./env"; // loads .env before app.ts builds the application
+
 import { serve } from "@expressots/micro/node";
 import { app } from "./app";
 
 void serve(app, { port: Number(process.env.PORT ?? 3000) });
 ```
 
-`src/env.ts` is new and calls `loadEnvSync()`. It is there only if `main.ts` called it before.
+`src/env.ts` calls `loadEnvSync()`. `upgrade` writes it if `main.ts` made that call. If `main.ts` already imports `./env` first, as the application templates of 4.6.0 do, it stays as it is. The empty line keeps the import first when an editor sorts the imports.
 
 This is the result once every module has moved. Until then `App` stays in `src/app.ts`, and `serve()` gets a [`fallback`](./beside-v4.mdx).
 
@@ -130,7 +128,7 @@ With an authenticator, the application gets `guards: [requireAuth()]`, and each 
 
 These answers change in every project, and no finding names them:
 
-- **A body that is broken JSON** answers 400, also where v4 answered 500, as `setErrorHandler()` did without `problemJson: true`.
+- **A body that is broken JSON** answers 400 with a problem document. v4 answered 500 where `setErrorHandler()` is called without `problemJson: true`, or with `enableExceptionFilters: true`. Where it is not called, v4 answered 400, in production with an HTML page.
 - **The `content-type` of a JSON answer** has no `charset=utf-8`. JSON is always UTF-8.
 - **`OPTIONS` that is no preflight,** such as one without an `Origin`, answers 200 with `Allow` once no module is on v4. v4 with CORS answered 204. A preflight still gets 204.
 - **The message of an `AppError`** is in `detail`, and `title` has the name of the status, also where an exception filter of v4 had the message in `title`.
@@ -210,6 +208,8 @@ export const IS_STRICT = process.env.STRICT !== "no";
 
 v4 ran it before `loadEnvSync()`, so it saw only the shell's variables. v5 loads `.env` first. Check what `.env` says for it, above all where a guard uses the value: the finding names those routes. To keep v4's value, take the variable out of `.env`, or write the value in the code.
 
+This finding does not appear where `main.ts` imports `./env` first: v4 then loads `.env` first too. An `import "./env"` below that of `./app` is blocked, under [`unknown-code`](#unknown-code): make it the first import.
+
 ### error-shape
 
 Changed, for every application. Without `problemJson: true`, errors were `{ code, error }` and become [problem documents](../errors/index.mdx). With it, the documents lose `code` and `error`: read `status` and `detail`. Validation errors gain `in`, and guards refuse with another `detail`.
@@ -222,7 +222,7 @@ Blocked. v5's events have only `priority`, and only `emit()`. Retry inside `hand
 
 Blocked. A guard reads Express's request, refuses with an error of its own, or returns `any`. Read only `context.principal` and `context.route.params`, and return a boolean. To refuse, return `false`, or `GuardResult.deny()` with no argument. For anything else of the request, such as a header, [write a v5 guard](./guards.mdx#writing-a-guard).
 
-**In v5 only `true` lets a request through.** Where a value is not a boolean, write `=== true`. In a guard you move by hand, return `true`, not `GuardResult.allow()`: v5 refuses every object.
+**In v5 only `true`, or a promise of it, lets a request through.** Anything else is 401 without a caller and 403 with one. v4 also let in for `1` or a `GuardResult` that allows. Where a value is not a boolean, compare it: `return details.isStaff === true`. In a guard you move by hand, return `true`, not `GuardResult.allow()`: v5 refuses every object.
 
 ### express-interceptor
 
@@ -232,7 +232,9 @@ Changed where it catches errors: v5 gives it the handler's, so throw them again.
 
 ### express-middleware
 
-v5 does not run this middleware. **If it [counts as authentication](#what-counts-as-authentication), the routes that move would be open to anyone:** follow [Authentication in Express middleware](#authentication-in-express-middleware) before you accept the loss. A function of your project that can answer without calling `next()` counts, even a health answer.
+v5 does not run this middleware. **If it [counts as authentication](#what-counts-as-authentication), follow [Authentication in Express middleware](#authentication-in-express-middleware) before you accept the loss.** A function of your project that can answer without calling `next()` counts, even a health answer.
+
+"upgrade does not read the code of a package, and does not know `doorman`" means that it may refuse callers. Write an `Authenticator`, or, if it refuses nobody, remove the call in v4.
 
 **For the whole application,** blocked for middleware `upgrade` does not replace. Accept the loss by the name the finding gives, such as `--without rate-limit`. Then:
 
@@ -289,9 +291,10 @@ Changed. A class uses a decorator of v4 or of another library, so `experimentalD
 
 Changed. What goes, because v5 has no equivalent or `--without` accepted it: request logging, compression, the start banner, `setStudio()` and the middleware you named.
 
-**Read this finding before you deploy.** It lists the routes that lose a middleware you added, and may say:
+**Read this finding before you deploy.** It names each middleware you accepted, with the routes that lose it, and may say:
 
-- **"Open to anyone in v5":** nothing asks who is calling. If the middleware kept callers out, follow [Authentication in Express middleware](#authentication-in-express-middleware).
+- **"Open to anyone in v5":** nothing asks who is calling, and the middleware does not count as authentication. If it kept callers out all the same, follow [Authentication in Express middleware](#authentication-in-express-middleware).
+- **"These routes stay on v4, where it still runs":** there is no `Authenticator` yet. Nothing opens.
 - **"requireAuth() of createApp() refuses anonymous callers in its place":** the middleware [counts as authentication](#what-counts-as-authentication), and the routes need a caller. Write `public: true` on those meant for everyone, such as a sign-in.
 - **"These keep the guards they have, and lose what else it checked":** [refuse the rest](#what-else-it-refused) yourself.
 - **"v4 signs callers in with …, each on routes of its own":** v5 has one `Authenticator`, so a caller of any kind it knows gets in. Return a role for each kind, and put `requireRoles()` on the routes that are for one.
@@ -387,7 +390,9 @@ Blocked. `upgrade` does not know this shape and does not guess. The finding name
 
 **A base class.** v4 applies the guards and interceptors of a base class to the controllers that extend it. Write them on the controller before you take `extends` away, or its routes are open to callers v4 refuses. The finding lists them, with the routes. If it cannot read the base class, as in `extends Guarded(Base)` or one of a package, look for them yourself.
 
-**A helper that uses v4's decorators,** such as `lock(MyController)` that calls `RequireRoles()`. It may keep callers out. Write the decorator on the class or the method.
+**A helper that uses v4's decorators,** such as `lock(MyController)` that calls `RequireRoles()`. It may keep callers out. Write the decorator on the class or the method. Where the call does not name the class, as in `all.forEach(lock)`, it blocks every module.
+
+**An import that comes too late.** An `import "./env"` below that of `./app` in `main.ts` loads `.env` after v5 has built the application. Make it the first import, with an empty line after it.
 
 It also reports a `createApp()` it cannot add to: `app` and `App` must both be in `src/app.ts`, with the same prefix.
 
@@ -409,15 +414,13 @@ Changed. While modules stay on v4, `createTestApp(App)` starts v4's half alone, 
 
 [`createTestApp(app)`](./testing.mdx) keeps the assertions. Update those on an answer another finding names, and replace providers with `createTestApp(app, { mockProviders })`.
 
-**Tests that pass `env`.** `app.ts` builds the v5 application when it is imported, before `createTestApp()` sets `env`. Set those variables in a file that Jest runs first. The finding writes the line for you:
-
-```ts title="test/setup-env.ts"
-Object.assign(process.env, { API_KEY: "test" });
-```
+**Tests that pass `env`.** `app.ts` builds the v5 application when it is imported, before `createTestApp()` sets `env`. Set those variables at the top of `jest.config.ts`, below its imports, as [Testing](./testing.mdx#set-variables) does. This works for v4's half and v5's. The finding writes the lines for you:
 
 ```ts title="jest.config.ts"
-setupFiles: ["<rootDir>/test/setup-env.ts"],
+process.env.API_KEY = "abc";
 ```
+
+Where the config is JSON, or Vitest's, the finding names a file for `setupFiles` instead.
 
 **A test of both halves** starts both as `main.ts` does, and uses `fetch`. The last run asks you to take `fallback` out of it:
 

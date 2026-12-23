@@ -874,26 +874,42 @@ describe("User API", () => {
 ## `loadEnvSync()`
 
 `loadEnvSync()` is the recommended way to populate `process.env` before `bootstrap()` runs.
-Call it at the top of `src/main.ts` (or your config module) so that every `Env.*` builder,
-`defineConfig()` call, and DI binding can read the loaded values.
+Call it in a file of its own that `src/main.ts` imports first (or in your config module), so that
+every `Env.*` builder, `defineConfig()` call, DI binding and constant at the top of a file can read
+the loaded values.
 
 ### Usage patterns
 
 #### Zero-config (default convention)
 
-```typescript
-import { bootstrap, loadEnvSync } from "@expressots/core";
-import { App } from "./app";
+```typescript title="src/env.ts"
+import { loadEnvSync } from "@expressots/core";
 
 loadEnvSync(); // loads .env, then .env.${NODE_ENV}
+```
+
+```typescript title="src/main.ts"
+import "./env"; // stays first, with the empty line
+
+import { bootstrap } from "@expressots/core";
+import { App } from "./app";
+
 void bootstrap(App);
 ```
 
 With `NODE_ENV=development` (the default), this loads `.env` then `.env.development`.
 
+- **Why a file of its own:** imports run before the statements of a file. With `loadEnvSync()` in `main.ts`, below `import { App }`, a constant such as `const SECRET = process.env.JWT_SECRET` at the top of a file does not see `.env`.
+- **The empty line** keeps the import first when an editor sorts the imports.
+- **Tests** import `app.ts`, not `main.ts`, so they load no `.env`.
+
+The application templates of `expressots new` have these two files from 4.6.0, which is not on npm yet. In a project made earlier, add `src/env.ts` yourself: it works there too.
+
 #### Custom file mapping
 
-```typescript
+```typescript title="src/env.ts"
+import { loadEnvSync } from "@expressots/core";
+
 loadEnvSync({
     files: {
         development: ".env",
@@ -983,7 +999,7 @@ Both load `.env` files, but they serve different purposes:
 
 | Feature | `loadEnvSync()` | `bootstrap({ envFileConfig })` |
 | ------- | --------------- | ------------------------------ |
-| When it runs | Before `bootstrap()` | Inside `bootstrap()` |
+| When it runs | Before any other file, if imported first | Inside `bootstrap()`, after the imports |
 | Validation | No | Yes (`required`, `validateValues`) |
 | Auto-create templates | No | Yes (`autoCreateTemplate`) |
 | CI/CD detection | No | Yes (auto-skips file loading) |
