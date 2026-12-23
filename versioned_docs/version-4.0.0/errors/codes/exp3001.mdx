@@ -1,13 +1,14 @@
 ---
-title: "EXP3001: Body type is unknown at runtime"
-description: "ExpressoTS framework code EXP3001: body type is unknown at runtime. What it means and how to fix it."
+title: "EXP3001: Parameter is not validated"
+description: "ExpressoTS framework code EXP3001: parameter is not validated. What it means and how to fix it."
 ---
 
-# EXP3001: Body type is unknown at runtime
+# EXP3001: Parameter is not validated
 
-Printed as a development warning, once, outside production. `EXPRESSOTS_DEV_WARNINGS=off` silences it.
+A development warning; `EXPRESSOTS_DEV_WARNINGS=off` silences it. A value reaches the handler unchecked, in one of two cases:
 
-Validation is on, and a handler takes its body as `@body() dto: CreateUserDto`. The framework finds the rules through the parameter's type, and this build did not record it, so the rules are not applied and the body is accepted unchecked.
+- **At the start, once per handler:** `@validatedBody()`, `@validatedQuery()`, `@validatedParam()` or `@validatedHeaders()` names no schema, and its type gives no rules to apply. `Why` names the reason. This case is new in 4.6.0, which is not on npm yet.
+- **On the first request, once:** validation is on, a handler takes `@body() dto: CreateUserDto`, and the build did not record the type.
 
 `tsc` records parameter types when `emitDecoratorMetadata` is on. `tsx` and esbuild do not, so validation written this way can run after `expressots build` and be skipped under `expressots dev`.
 

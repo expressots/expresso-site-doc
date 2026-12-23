@@ -85,14 +85,29 @@ export class AppPrincipal implements Principal<UserDetails> {
 
 ## Step 3: Implement the AuthProvider
 
+Whoever knows the secret that signs your tokens can sign in as anyone. Give it no default: read it in one place, and stop the start when it is missing or short.
+
+```typescript title="src/auth/jwt-secret.ts"
+export const JWT_SECRET = Symbol.for("JWT_SECRET");
+
+export function readJwtSecret(): string {
+    const secret = process.env.JWT_SECRET ?? "";
+    if (Buffer.byteLength(secret) < 32) {
+        throw new Error("Set JWT_SECRET to at least 32 random bytes: openssl rand -base64 48");
+    }
+    return secret;
+}
+```
+
 `AuthProvider` is a single-method interface from `@expressots/adapter-express`. Verify the credential and return a `Principal`. If the request is anonymous, return a principal whose `isAuthenticated()` resolves to `false`; never throw from here unless the credential is malformed.
 
 ```typescript title="src/auth/jwt-auth.provider.ts"
 import type { AuthProvider } from "@expressots/adapter-express";
-import { provide } from "@expressots/core";
+import { inject, provide } from "@expressots/core";
 import type { NextFunction, Request, Response } from "express";
 import * as jwt from "jsonwebtoken";
 import { AppPrincipal, UserDetails } from "./app-principal";
+import { JWT_SECRET } from "./jwt-secret";
 
 const ANONYMOUS = new AppPrincipal({
     id: "",
@@ -103,7 +118,7 @@ const ANONYMOUS = new AppPrincipal({
 
 @provide(JwtAuthProvider)
 export class JwtAuthProvider implements AuthProvider {
-    private readonly secret = process.env.JWT_SECRET ?? "change-me";
+    @inject(JWT_SECRET) private readonly secret!: string;
 
     async getUser(req: Request, _res: Response, _next: NextFunction) {
         const header = req.headers.authorization;
@@ -122,12 +137,12 @@ export class JwtAuthProvider implements AuthProvider {
 ```
 
 :::caution
-`JWT_SECRET` must come from a secret store in production. The default literal above is a developer convenience only.
+`JWT_SECRET` must come from a secret store in production. Use another value in each environment, and never commit it.
 :::
 
 ## Step 4: Wire it in `App`
 
-Call `setupAuthorizationForExpress` from `configureServices`. The third argument is your `Middleware` instance (needed only when you enable preloading); the fourth is your `AuthProvider` class.
+Bind the secret in `configureServices`, which runs after `main.ts` has loaded `.env`. Then call `setupAuthorizationForExpress`. The third argument is your `Middleware` instance (needed only when you enable preloading); the fourth is your `AuthProvider` class.
 
 ```typescript title="src/app.ts"
 import { AppExpress } from "@expressots/adapter-express";
@@ -135,11 +150,14 @@ import { setupAuthorizationForExpress } from "@expressots/adapter-express";
 import { AppContainer } from "@expressots/core";
 import { AppModule } from "./app.module";
 import { JwtAuthProvider } from "./auth/jwt-auth.provider";
+import { JWT_SECRET, readJwtSecret } from "./auth/jwt-secret";
 
 export class App extends AppExpress {
     private container: AppContainer = this.configContainer([AppModule]);
 
     protected configureServices(): void {
+        this.container.Container.bind(JWT_SECRET).toConstantValue(readJwtSecret());
+
         setupAuthorizationForExpress(
             this.container.Container,
             {
@@ -228,22 +246,23 @@ The framework does not ship a login controller. You write the one your app needs
 
 ```typescript title="src/auth/auth.controller.ts"
 import { controller, Post, body } from "@expressots/adapter-express";
-import { provide, inject } from "@expressots/core";
+import { inject } from "@expressots/core";
 import * as bcrypt from "bcryptjs";
 import * as jwt from "jsonwebtoken";
 import { UserRepository } from "../users/user.repository";
+import { JWT_SECRET } from "./jwt-secret";
 
 interface Credentials {
     email: string;
     password: string;
 }
 
-@provide(AuthController)
 @controller("/auth")
 export class AuthController {
-    private readonly secret = process.env.JWT_SECRET ?? "change-me";
-
-    constructor(@inject(UserRepository) private readonly users: UserRepository) {}
+    constructor(
+        @inject(UserRepository) private readonly users: UserRepository,
+        @inject(JWT_SECRET) private readonly secret: string,
+    ) {}
 
     @Post("/login")
     async login(@body() dto: Credentials) {
@@ -267,28 +286,50 @@ export class AuthController {
 
 ## Step 7: Test it
 
-`createTestApp` boots the real app, real DI container, and a fluent request builder. You can exercise the full auth pipeline without mocking JWT.
+`createTestApp` boots the real app, real DI container, and a fluent request builder. You can exercise the full auth pipeline without mocking JWT. The tests sign with a secret of their own, new in each run.
+
+```typescript title="test/helpers.ts"
+import { randomBytes } from "node:crypto";
+import * as jwt from "jsonwebtoken";
+import type { UserDetails } from "../src/auth/app-principal";
+
+export const TEST_JWT_SECRET = randomBytes(48).toString("base64");
+
+export function signTestToken(details: Partial<UserDetails>): string {
+    return jwt.sign(details, TEST_JWT_SECRET, { expiresIn: "15m" });
+}
+```
 
 ```typescript title="test/auth.spec.ts"
 import { createTestApp } from "@expressots/core";
 import { App } from "../src/app";
-import { signTestToken } from "./helpers";
+import { signTestToken, TEST_JWT_SECRET } from "./helpers";
 
 describe("Authentication", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App);
+        testApp = await createTestApp(App, {
+            env: { JWT_SECRET: TEST_JWT_SECRET },
+            autoCleanup: false,
+        });
     });
 
     afterAll(async () => {
-        await testApp.app.close();
+        await testApp.cleanup();
+    });
+
+    it("does not start without JWT_SECRET", async () => {
+        await expect(
+            createTestApp(App, { env: { JWT_SECRET: "" }, autoCleanup: false }),
+        ).rejects.toThrow("Set JWT_SECRET");
     });
 
     it("rejects unauthenticated requests", async () => {
         await testApp.request
             .get("/users/me")
-            .expectStatus(401);
+            .expectStatus(401)
+            .execute();
     });
 
     it("accepts a valid bearer token", async () => {
@@ -298,7 +339,8 @@ describe("Authentication", () => {
             .get("/users/me")
             .set("Authorization", `Bearer ${token}`)
             .expectStatus(200)
-            .expectBodyPath("id", "u1");
+            .expectBodyPath("id", "u1")
+            .execute();
     });
 });
 ```
@@ -309,7 +351,7 @@ See [Testing](../features/testing.mdx) for the full surface (`createTestApp`, fl
 
 | Practice | Why it matters |
 |---|---|
-| Load `JWT_SECRET` from a secret store | Hardcoded secrets leak via VCS. |
+| Load `JWT_SECRET` from a secret store, with no default in the code | Hardcoded secrets leak via VCS. |
 | Use short access-token lifetimes (15 min) | Limits the blast radius of a leaked token. |
 | Rotate refresh tokens on use | Detects reuse and locks out stolen tokens. |
 | Hash passwords with bcrypt cost 10+ | Slows offline attacks. |
