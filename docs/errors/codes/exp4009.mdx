@@ -1,0 +1,38 @@
+---
+title: "EXP4009: Class registered twice"
+description: "ExpressoTS framework code EXP4009: class registered twice. What it means and how to fix it."
+---
+
+# EXP4009: Class registered twice
+
+Raised as an error when the file with the class is loaded, in every environment. The application does not start. New in 4.6.0, which is not on npm yet.
+
+A class has two decorators that register it with the container, such as `@provide(UserController)` and `@controller("/users")`. Each may ask for another scope, and nothing in the code would say which one counts. The message names the class, both decorators and the one to remove.
+
+```text
+UserController is registered twice, by @controller() and by @provide(UserController).
+  Requested by: UserController
+  Why: one class has one registration, which decides its scope.
+  Fix: remove @provide(UserController): @controller() registers it.
+  Code: EXP4009
+```
+
+These decorators register a class: `@controller()`, `@provide()`, `@provideSingleton()`, `@provideTransient()`, `@provideInScope()` and `@Provider()`. Their order does not matter.
+
+Earlier versions stop too, with `Cannot apply @fluentProvide decorator multiple times` or `Cannot apply @injectable decorator multiple times`, and do not name both decorators.
+
+## Fix
+
+| The class has | Do this |
+| ------------- | ------- |
+| `@controller()` and one of the others | Remove the other: `@controller()` registers the class. What must last between requests goes in a class of its own with `@provideSingleton()` |
+| Two of `@provide()`, `@provideSingleton()`, `@provideTransient()`, `@provideInScope()`, `@Provider()` | Keep the one with the scope you want |
+| Two of them, to have a second token | Keep one, and bind the token in `configureServices()`: `this.container.Container.bind(TOKEN).toService(Mailer)` |
+| `@injectable()` below one of them | Remove `@injectable()` |
+| Two `@controller()` | Keep one, with one path |
+
+A class that extends another has its own registration: both may have one decorator.
+
+[`expressots check`](../../cli/check.mdx) fails with this error and its code, so it can be caught in CI before a deploy.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).
