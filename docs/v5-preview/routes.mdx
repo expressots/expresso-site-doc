@@ -44,7 +44,7 @@ A controller keeps no state: one instance answers every request, unless it is ma
 | `guards` | Who may call the route. See [Guards](./guards.mdx) |
 | `interceptors` | Code around the handler. See [Interceptors](./interceptors-events.mdx) |
 | `public` | The application's guards do not apply to this route |
-| `middleware` | micro middleware for this route alone |
+| `middleware` | micro middleware for this route alone, such as [`rateLimit()`](./middleware.mdx#rate-limit) |
 
 ## The handler's object
 
