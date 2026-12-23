@@ -349,10 +349,8 @@ RFC 7231 compliant format negotiation:
 - Automatic format selection from Accept headers
 
 ```ts
-import { provide } from "@expressots/core";
 import { controller, Get, Produces } from "@expressots/adapter-express";
 
-@provide(UsersController)
 @controller("/users")
 export class UsersController {
     @Get("/")
@@ -373,7 +371,7 @@ TypeScript-first validation with a pluggable adapter registry:
 - Custom adapters via `IValidationAdapter`
 
 ```ts
-import { provide, ZodValidatorAdapter } from "@expressots/core";
+import { ZodValidatorAdapter } from "@expressots/core";
 import { controller, Post, validatedBody } from "@expressots/adapter-express";
 import { z } from "zod";
 
@@ -386,7 +384,6 @@ const CreateUser = z.object({
     password: z.string().min(8),
 });
 
-@provide(UsersController)
 @controller("/users")
 export class UsersController {
     @Post("/")

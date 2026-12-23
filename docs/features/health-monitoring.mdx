@@ -126,10 +126,9 @@ interface HealthDashboard {
 Expose it as your real `/health` endpoint:
 
 ```typescript title="src/app.controller.ts"
-import { provide, inject, ProviderRegistry } from "@expressots/core";
+import { inject, ProviderRegistry } from "@expressots/core";
 import { controller, Get } from "@expressots/adapter-express";
 
-@provide(AppController)
 @controller("/")
 export class AppController {
     constructor(
@@ -142,6 +141,28 @@ export class AppController {
     }
 }
 ```
+
+The container does not hold the registry by itself. Bind the one your application has:
+
+```typescript title="src/app.ts"
+import { AppExpress } from "@expressots/adapter-express";
+import { AppContainer, CreateModule, ProviderRegistry } from "@expressots/core";
+import { AppController } from "./app.controller";
+
+export class App extends AppExpress {
+    private readonly container: AppContainer = this.configContainer([
+        CreateModule([AppController]),
+    ]);
+
+    async configureServices(): Promise<void> {
+        this.container.Container
+            .bind(ProviderRegistry)
+            .toConstantValue(this.Provider.getRegistry());
+    }
+}
+```
+
+`GET /health` then answers:
 
 ```json
 // 200 OK when everything is healthy, 503 if you map status → HTTP code

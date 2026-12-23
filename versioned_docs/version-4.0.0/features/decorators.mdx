@@ -44,7 +44,7 @@ Imported from `@expressots/adapter-express` unless noted.
 | --- | --- | --- |
 | `@controller(path, ...middleware)` | Mark a class as a controller, prefix its routes. | `@controller("/users", AuthMiddleware)` |
 
-There is no dedicated scope decorator for controllers. DI scope is controlled with `@provide` / `@provideSingleton` / `@provideTransient` / `@provideInScope` or `@Provider({ scope })` from `@expressots/core` (see the DI table above).
+`@controller` registers the class itself. Do not add `@provide`, `@provideSingleton`, `@provideTransient`, `@provideInScope` or `@Provider` to it: the application then stops when the file loads. A controller has the default scope of the container, which is request scope unless [`defaultScope`](../core/di.mdx#container-configuration) says otherwise.
 
 ### Method (HTTP verbs)
 

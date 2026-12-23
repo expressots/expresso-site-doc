@@ -21,7 +21,6 @@ You don't have to think about any of that: just use `Patterns` / `pattern()`.
 ## The `Patterns` constants
 
 ```typescript title="src/users/users.controller.ts"
-import { provide } from "@expressots/core";
 import {
     controller,
     Get,
@@ -30,7 +29,6 @@ import {
     pattern,
 } from "@expressots/adapter-express";
 
-@provide(UsersController)
 @controller("/users")
 export class UsersController {
     // Only matches numeric IDs (e.g. /users/123). /users/abc → 404

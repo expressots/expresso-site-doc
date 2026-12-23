@@ -188,11 +188,10 @@ npm install @your-org/cool-provider
 ```
 
 ```typescript title="src/app.controller.ts"
-import { provide, inject } from "@expressots/core";
-import { controller, Get } from "@expressots/adapter-express";
+import { inject } from "@expressots/core";
+import { controller, Get, param } from "@expressots/adapter-express";
 import { GreeterProvider } from "@your-org/cool-provider";
 
-@provide(AppController)
 @controller("/")
 export class AppController {
     constructor(

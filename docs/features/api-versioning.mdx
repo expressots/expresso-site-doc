@@ -11,10 +11,8 @@ ExpressoTS v4 ships **first-class API versioning** through a single decorator: `
 ## Quick start
 
 ```typescript title="src/users/users-v1.controller.ts"
-import { provide } from "@expressots/core";
 import { Version, controller, Get } from "@expressots/adapter-express";
 
-@provide(UsersV1Controller)
 @Version("1")              // produces /v1
 @controller("/users")      // → /v1/users
 export class UsersV1Controller {
@@ -26,10 +24,8 @@ export class UsersV1Controller {
 ```
 
 ```typescript title="src/users/users-v2.controller.ts"
-import { provide } from "@expressots/core";
 import { Version, controller, Get } from "@expressots/adapter-express";
 
-@provide(UsersV2Controller)
 @Version("2")              // produces /v2
 @controller("/users")      // → /v2/users
 export class UsersV2Controller {
@@ -63,7 +59,6 @@ Use whichever feels most readable. Internally everything becomes a string, prefi
 Need to bump just one endpoint to a new version while keeping the rest on the old one? Decorate the method:
 
 ```typescript
-@provide(ProductsController)
 @Version("1")
 @controller("/products")
 export class ProductsController {
@@ -139,11 +134,10 @@ The CLI banner also shows the detected versions when the server boots:
 There is no built-in deprecation header, but the recipe is short:
 
 ```typescript
-import { provide, Logger, inject } from "@expressots/core";
+import { Logger, inject } from "@expressots/core";
 import { Version, controller, Get, response } from "@expressots/adapter-express";
 import type { Response } from "express";
 
-@provide(UsersV1Controller)
 @Version("1")
 @controller("/users")
 export class UsersV1Controller {
