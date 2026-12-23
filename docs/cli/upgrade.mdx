@@ -1,19 +1,19 @@
 ---
 sidebar_position: 2.3
 title: Upgrade
-description: expressots upgrade shows what a v4 project becomes on the v5 API and what blocks it, module by module, and with --write changes the files.
+description: expressots upgrade shows what a v4 project becomes on the v5 API and what blocks it, module by module, and with --write moves the modules that are ready.
 ---
 
 # Upgrade
 
-`expressots upgrade` moves a v4 project to the [v5 API](../v5-preview/overview.mdx) (`@expressots/core/next`). It reports, module by module, what stands in the way, and shows what the code becomes, as a diff. With `--write` it changes the files, once every module is ready.
+`expressots upgrade` moves a v4 project to the [v5 API](../v5-preview/overview.mdx) (`@expressots/core/next`). It reports, module by module, what stands in the way, and shows what the code becomes, as a diff. With `--write` it moves the modules that are ready. The others stay on v4, and the report says what blocks each.
 
 Without `--write` it writes no file and runs none of your code. It is new in 4.6.0, which is not on npm yet. [Migrate to v5](../v5-preview/migrate-to-v5.mdx) has the steps, and the fix of each finding.
 
 ```bash
 expressots upgrade                        # what would change, for every module
 expressots upgrade UserModule             # one module; the others stay on v4
-expressots upgrade --write                # change the files
+expressots upgrade --write                # move the modules that are ready
 expressots upgrade --without rate-limit   # accept losing middleware upgrade does not replace
 expressots upgrade --json                 # one JSON object, for CI and agents
 ```
@@ -47,7 +47,7 @@ About each rule: https://doc.expresso-ts.com/docs/v5-preview/migrate-to-v5#<rule
 ```
 
 - **`BLOCKED`** keeps the module on v4 until it is fixed. Most fixes are valid v4, so make them with your tests still passing.
-- **`CHANGED`** does not hold a module back, but a caller of your API may notice the difference.
+- **`CHANGED`** does not hold a module back, but a caller of your API may notice the difference. Read each one.
 
 A report with findings ends with the address of the page that explains each rule.
 
@@ -65,10 +65,16 @@ An application made with `micro()` or `createMicroAPI()` has no modules to move,
 
 | Option | What it does |
 | ------ | ------------ |
-| `--write` | Change the files, once every module is ready and git has them committed. See [Write the change](#write-the-change) |
-| `[modules..]` | The modules to look at, by name, such as `UserModule`. Default: every module |
+| `--write` | Move the modules that are ready, once git has every file it changes committed. See [Write the change](#write-the-change) |
+| `[modules..]` | The modules to look at, by name, such as `UserModule`. The others stay on v4. Default: every module |
 | `--without <names>` | Accept losing application-wide middleware that `upgrade` does not replace, separated by commas: `--without rate-limit,session`. The finding that blocks names what to write |
 | `--json` | Print the result as one JSON object and nothing else |
+
+:::danger Middleware that keeps callers out
+v5 does not run your Express middleware. If you accept losing one that checks who is calling, **the routes that move are open to anyone**, and the exit status can still be `0`.
+
+`upgrade` warns where the name or the package looks like authentication, such as `requireLogin` or `passport`. It cannot tell what a function called `gate` does. Read each name before you accept it, and follow [Authentication in Express middleware](../v5-preview/migrate-to-v5.mdx#authentication-in-express-middleware) first.
+:::
 
 `--without` does not replace the middleware. Name one only when your proxy does its work, you will add it to the v5 application, or you do not need it. v5 has [`rateLimit()`](../v5-preview/middleware.mdx#rate-limit) and [`requestLog()`](../v5-preview/middleware.mdx#request-log) to add. It does not accept middleware on a route: see [`express-middleware`](../v5-preview/migrate-to-v5.mdx#express-middleware). helmet and CORS turned on by a preset or `security()` need no `--without`: [`secureHeaders()` and `cors()`](../v5-preview/middleware.mdx) replace them. What you accepted is still listed, under `middleware-dropped`.
 
@@ -77,10 +83,12 @@ An application made with `micro()` or `createMicroAPI()` has no modules to move,
 | Status | Meaning |
 | ------ | ------- |
 | `0` | Nothing is left to do by hand: no finding is `BLOCKED` |
-| `1` | Something is blocked. With `--write`, also when only some modules were named |
-| `2` | The command could not run: no `expressots.config.ts`, packages that are not installed or older than 4.6, no module of that name, or not a v4 application. With `--write`, also uncommitted changes, no git, or an `expressots check` that fails |
+| `1` | Something is blocked. With `--write`, the modules that were ready may have moved all the same: `written` lists the files that changed, if any |
+| `2` | The command could not run, and no file changed: no `expressots.config.ts`, packages that are not installed or older than 4.6, no module of that name, or not a v4 application. With `--write`, also uncommitted changes, no git, or an `expressots check` that fails |
 
-Whenever it is not `0`, no file has changed. An option that does not exist also exits with `1`, with a message and no report.
+- **`0` is not a security check.** It says nothing about routes that `--without` left open: read [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped).
+- **With modules named,** only what blocks them or the whole application counts. `0` then does not mean that every module is on v5.
+- **An option that does not exist** also exits with `1`, with a message and no report.
 
 ## The diff
 
@@ -123,26 +131,14 @@ What the code becomes:
 | `loadEnvSync(); void bootstrap(App);` | `import "./env";` first, then `void serve(app, { port })` |
 | `createTestApp(App)` | `createTestApp(app)` |
 
-- **A route marked `@Http(204)`** gets `status: 204`, and its answer stays empty, whatever the handler returns.
+- **A PUT, PATCH or DELETE route without `@Http()`** gets `status: 204` if it may return a value, because v4 dropped that value. The report lists these routes. See [PUT, PATCH and DELETE](../v5-preview/migrate-to-v5.mdx#put-patch-and-delete).
+- **A route marked `@Http(204)`** gets `status: 204` too, and its answer stays empty, whatever the handler returns.
 - **Path parameters and query values** get a schema where the project has zod 3.24 or later: `id: number` becomes `z.coerce.number()`, so `/abc` answers 400.
 - **A guard class** moves if it reads only the caller and the path. An interceptor class moves if it returns what `next.handle()` gives.
-- **An application with an authenticator** denies by default, with `guards: [requireAuth()]`, and each route v4 left open says `public: true`.
+- **An application with an authenticator** denies by default, with `guards: [requireAuth()]`, and each route v4 left open says `public: true`. A route that only middleware which looks like authentication kept closed does not: it needs a caller.
 - **`package.json`** gets `@expressots/micro` and loses the Express packages nothing imports any more. **`tsconfig.json`** loses its legacy decorator settings if nothing needs them. **`expressots.config.ts`** gets `preview: "v5"`. Comments and order stay.
 
 The whole project, tests included, is type-checked in memory with these changes. A module is `ready` only when they bring no new error; otherwise it is blocked with `type-error`.
-
-### When only some modules move
-
-The application class moves only with every module. While one stays on v4, a file of a ready module can be left part v4: it holds the application class, or still names a type of v4's. `--json` lists such files as `unfinished` on the module, and the report ends with them:
-
-```text
-Still part v4, by the application class or a type of v4's:
-  src/app.ts
-```
-
-:::caution Do not apply that diff as it is
-The v4 application class cannot take a v5 module: a `createModule()` in `configContainer([...])` does not compile, even when `src/app.ts` is not listed. To run v5 routes before every module is ready, [move them one at a time](../v5-preview/beside-v4.mdx) beside the v4 application.
-:::
 
 ## Write the change
 
@@ -153,18 +149,33 @@ npm test
 ```
 
 ```text
-Upgraded to v5: 11 files written. It compiles and passes expressots check.
+On v4 and v5: 12 files written. It compiles, and both halves pass expressots check.
 
-  written  AppModule   2 files, 3 routes
-  written  UserModule  3 files, 1 route
+  written  UserModule   3 files, 4 routes
+  blocked  OrderModule  2 findings
+  written  AppModule    3 files, 1 route
 ```
 
-- **It changes all files or none.** With one module still blocked, or when only some modules are named, it changes nothing and exits with `1`.
-- **git must have every file it changes, as it is now.** Commit first. A file that is a link is refused.
-- **`expressots check` must pass before.** It runs again on the result. If that fails, a write fails or you press Ctrl+C, every file goes back byte for byte. A file someone saved in the meantime is left alone and named.
+- **It moves the modules that are ready.** The others stay on v4, and the report says what blocks each.
+- **Some findings hold back every file:** one on the application itself, such as Express middleware in `configureServices()`, and [`unlisted-controller`](../v5-preview/migrate-to-v5.mdx#unlisted-controller).
+- **Commit first.** git must have every file it changes, as it is now. A file that is a link is refused.
+- **`expressots check` must pass before the change,** and for both halves after it. If that fails, a write fails or you press Ctrl+C, every file goes back byte for byte. A file someone saved in the meantime is left alone and named.
 - **If the machine stops midway,** run `git restore .` and delete the new `src/env.ts`.
 - **It never installs.** Run `npm install` after it, and your tests. `git diff` shows every change.
 - **`@expressots/micro` must be installed.** If the command says it is not, install it at the version of `@expressots/core`, commit, and run it again.
+
+### While a module stays on v4
+
+`src/app.ts` exports both halves: `App` with v4's modules, and `app` with those on v5. `src/main.ts` serves both on one port, and [v5 answers first](../v5-preview/beside-v4.mdx).
+
+Fix a finding, commit, and run the command again, with the same `--without`. The module joins the same `createApp()`. The last run removes `App`, the fallback, and v4's packages once nothing imports them.
+
+Until then, [`mixed-state`](../v5-preview/migrate-to-v5.mdx#mixed-state) says what to know. The report names the files that hold code of both versions:
+
+```text
+Of both versions, while v4 keeps the application class or a type:
+  src/app.ts
+```
 
 ## Findings
 
@@ -174,7 +185,7 @@ Each rule links to its fix.
 | ---- | ----- | ------------- |
 | [`agents-file`](../v5-preview/migrate-to-v5.mdx#agents-file) | changed | `AGENTS.md` teaches v4 |
 | [`app-hook`](../v5-preview/migrate-to-v5.mdx#app-hook) | blocked | A hook of the application class, such as `postServerInitialization()`, has code of its own |
-| [`auth-provider`](../v5-preview/migrate-to-v5.mdx#auth-provider) | blocked, changed | Guards need a v5 `Authenticator`, and the project has none, or two. The v4 `AuthProvider` is never rewritten: write the new class next to it. `changed` once the application moves and nothing uses v4's class |
+| [`auth-provider`](../v5-preview/migrate-to-v5.mdx#auth-provider) | blocked, changed | Guards, or routes that only middleware kept closed, need a v5 `Authenticator`, and the project has none, or two, or one that needs a class still on v4. The v4 `AuthProvider` is never rewritten: write the new class next to it. `changed` once the application moves and nothing uses v4's class |
 | [`body-parsing`](../v5-preview/migrate-to-v5.mdx#body-parsing) | changed | v4 is not told to read JSON or form bodies, and a route takes one. v5 reads both where a route has a body schema |
 | [`class-schema`](../v5-preview/migrate-to-v5.mdx#class-schema) | blocked | A schema is a class-validator class, or not a Standard Schema. Use zod 3.24 or later, valibot, or yup 1.7 or later |
 | [`controller-state`](../v5-preview/migrate-to-v5.mdx#controller-state) | changed | A controller keeps data in a field. It stays one per request, with `{ scope: "request" }` |
@@ -183,18 +194,18 @@ Each rule links to its fix.
 | [`event-options`](../v5-preview/migrate-to-v5.mdx#event-options) | blocked | Events use what v5 does not have: `@When()`, `@OnEvents()`, an option other than `priority`, a method other than `emit()` |
 | [`express-guard`](../v5-preview/migrate-to-v5.mdx#express-guard) | blocked | A guard reads Express's request, or refuses with an error of its own |
 | [`express-interceptor`](../v5-preview/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or does more with `next` than call `handle()`. `changed` when it catches errors |
-| [`express-middleware`](../v5-preview/migrate-to-v5.mdx#express-middleware) | blocked, changed | Express middleware on a route or the application. `changed` for helmet and CORS turned on by a preset or `security()`, which `upgrade` replaces |
+| [`express-middleware`](../v5-preview/migrate-to-v5.mdx#express-middleware) | blocked, changed | Express middleware on a route or the application, which v5 does not run. **If it looks like authentication, the routes that move would be open to anyone.** `changed` for helmet and CORS turned on by a preset or `security()`, which `upgrade` replaces |
 | [`express-response`](../v5-preview/migrate-to-v5.mdx#express-response) | blocked | A handler takes `@request()`, `@response()`, `@next()`, or a parameter with no decorator |
 | [`guard-status`](../v5-preview/migrate-to-v5.mdx#guard-status) | changed | An anonymous caller got 403 and will get 401, or a guard throws |
 | [`legacy-decorators`](../v5-preview/migrate-to-v5.mdx#legacy-decorators) | changed | Decorators of v4 or of another library keep `experimentalDecorators` in `tsconfig.json` |
-| [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped) | changed | What goes: compression, request logging, the start banner, and what `--without` accepted. Names what v5 has to add instead |
+| [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped) | changed | What goes: compression, request logging, the start banner, and what `--without` accepted. Names what v5 has to add instead, and **the routes that are open** where it looked like authentication |
+| [`mixed-state`](../v5-preview/migrate-to-v5.mdx#mixed-state) | changed | Some modules stay on v4, behind the v5 application. Says what differs until they move |
 | [`no-v5-form`](../v5-preview/migrate-to-v5.mdx#no-v5-form) | blocked | A v4 name with no v5 form, such as `@FileUpload()`, `@Version()` or `@RequirePermissions()`, or a path with a pattern |
 | [`param-type`](../v5-preview/migrate-to-v5.mdx#param-type) | blocked, changed | A parameter's type says more than the text it holds, such as `@query("page") page: number`. `changed` where a number or boolean path parameter will be converted, or answered with 400 |
 | [`request-scope`](../v5-preview/migrate-to-v5.mdx#request-scope) | blocked, changed | A class that keeps data in its fields, or injects one that does. `changed` when it can stay one per request |
-| [`shadowed-route`](../v5-preview/migrate-to-v5.mdx#shadowed-route) | blocked | A route would also catch one of a module still on v4, since v5 answers first. Move both |
-| [`shared-class`](../v5-preview/migrate-to-v5.mdx#shared-class) | blocked | A class is used by a module that moves and by one that stays, and each version would make its own |
+| [`shadowed-route`](../v5-preview/migrate-to-v5.mdx#shadowed-route) | blocked | A route that moves and one that stays on v4 match the same requests, and v5 would answer them. Move both |
+| [`shared-class`](../v5-preview/migrate-to-v5.mdx#shared-class) | blocked | A class is used by a module that moves and by one that stays, or by v4's authenticator, and each version would make its own |
 | [`shutdown-signal`](../v5-preview/migrate-to-v5.mdx#shutdown-signal) | changed | `shutdown()` reads the signal. v5 passes none |
-| [`status-default`](../v5-preview/migrate-to-v5.mdx#status-default) | changed | A PUT, PATCH or DELETE route with no `@Http()` answered 204 and dropped the value its handler returns. It will answer 200 with it |
 | [`string-html`](../v5-preview/migrate-to-v5.mdx#string-html) | changed | A route returns a string. v4 sends it as `text/html`, v5 as `text/plain`. If it is HTML, return a [`Response`](../v5-preview/routes.mdx#what-a-handler-returns) |
 | [`string-token`](../v5-preview/migrate-to-v5.mdx#string-token) | blocked | A string or symbol token. Use a class |
 | [`type-error`](../v5-preview/migrate-to-v5.mdx#type-error) | blocked | The module, or a test of it, does not compile as rewritten. Gives the v4 line and TypeScript's message |
@@ -202,7 +213,7 @@ Each rule links to its fix.
 | [`unlisted-controller`](../v5-preview/migrate-to-v5.mdx#unlisted-controller) | blocked | No module lists the controller, so v4 does not serve it. Upgrading must not open a route |
 | [`unresolved-import`](../v5-preview/migrate-to-v5.mdx#unresolved-import) | blocked | An import leads nowhere, so its types are missing and a problem could be missed. Blocks every module |
 | [`unvalidated-body`](../v5-preview/migrate-to-v5.mdx#unvalidated-body) | blocked | `@body()` with a type nothing checks. Use `@validatedBody(schema)`; the fix often gives a zod schema that fits |
-| [`v4-test`](../v5-preview/migrate-to-v5.mdx#v4-test) | changed | A test starts the v4 application. After the upgrade it takes `app`: see [Testing](../v5-preview/testing.mdx) |
+| [`v4-test`](../v5-preview/migrate-to-v5.mdx#v4-test) | changed | A test starts the v4 application. For routes on v5 it takes `app`: see [Testing](../v5-preview/testing.mdx) |
 
 A rule is not an `EXP` code: those name failures of a running application.
 
@@ -267,13 +278,15 @@ Shortened, one finding and one change of several:
 | `ok` | `true` when nothing is blocked: exit status 0 |
 | `mode` | `dry-run`, or `write` with `--write` |
 | `modules[].status` | `ready`, `written`, `blocked`, or `v5` for a module already on it |
-| `modules[].unfinished` | While another module stays on v4, the files `changes` leaves part v4. Absent when there are none |
-| `findings[].module` | The module; `"*"` when the finding concerns every module; absent when it concerns none, such as a test |
+| `modules[].unfinished` | The module's files that hold code of both versions, while another module stays on v4. Absent when there are none |
+| `findings[].module` | The module; `"*"` when the finding concerns every module; absent when it concerns none, such as a test or a controller no module lists |
 | `docs` | Where each rule is explained: put the rule in place of `<rule>`. Absent when there are no findings |
+| `notes` | Facts that ask for nothing: the routes that got `status: 204` because v4 dropped their value. Absent when there are none |
+| `changes` | What the ready modules become. Empty once the files are written |
 | `changes[].edits` | Whole lines: `line` is the v4 line, `old` what goes (empty where lines are only added before it), `new` what comes |
 | `changes[].created` | `true` for a file that is not there yet |
-| `written` | With `--write`: the files written. `changes` is then empty |
-| `next` | The command to run next: `upgrade` again once the blocked findings are fixed, `upgrade --write` when every module is ready, or `npm install` after it. Empty when there is nothing to do |
+| `written` | With `--write`: the files written. Empty when none changed |
+| `next` | The commands to run next: `upgrade --write` when a module is ready, else `upgrade` again once the blocked findings are fixed. After a write, `npm install` if `package.json` changed, then `upgrade --write` again if something is still blocked. Empty when there is nothing to do |
 
 When the command cannot run, the object is `{"ok":false,"error":{"name":"UpgradeError","message":"…","fix":"…"}}` and the exit status is 2.
 

@@ -95,6 +95,7 @@ expressots check
 
 - Nothing listens, Studio does not start, and no provider's `bootstrap()` runs: the check opens no connection, so it needs no database in CI. A passing check says the wiring is right, not that the services it connects to are up.
 - The count of public routes is there to be read: each is open without a caller.
+- **Routes still on v4 are not checked.** After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules, `check` reads the v5 half alone and says so in a second line: `Not covered: the routes and providers of App, which are still on v4.` The exit status does not change. It says this only when the app file exports the v4 application class too.
 - A failure prints the framework's message, with its code, and exits with status 1:
 
 ```text
@@ -105,7 +106,7 @@ Check failed: ListUsersUseCase needs UserRepository, but nothing provides it.
   Code: EXP1001
 ```
 
-- `--json` prints one object: `{"ok":true,"modules":3,"controllers":3,"routes":7,"public":1,"providers":11,"durationMs":38}`, or `{"ok":false,"error":{…}}` with the `code`, `requestedBy`, `dependencyChain`, `why` and `fix` fields described above.
+- `--json` prints one object: `{"ok":true,"modules":3,"controllers":3,"routes":7,"public":1,"providers":11,"durationMs":38}`, with that second line as `notCovered` when routes are still on v4, or `{"ok":false,"error":{…}}` with the `code`, `requestedBy`, `dependencyChain`, `why` and `fix` fields described above.
 - The app file must export the application, for example `export const app = createApp(...)`. `--app <file>` names another file. A file that exports none, or two, is refused with a message saying which.
 - Code at the top level of the app file and what it imports runs, as it does for `dev`.
 - It reads the project's `.env`, the one beside `expressots.config.ts`, as the `dev` script does. A variable already set in the shell wins. With the Bun runtime, run from the project folder, Bun also reads `.env.local` and its mode-specific files.

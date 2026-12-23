@@ -6,7 +6,7 @@ description: Move a v4 application to the v5 API with expressots upgrade --write
 
 # Migrate to v5
 
-`expressots upgrade` rewrites a v4 application to `@expressots/core/next`. It shows the change first. With `--write` it changes the files, once nothing is blocked.
+`expressots upgrade` rewrites a v4 application to `@expressots/core/next`. It shows the change first. With `--write` it moves the modules that are ready, and the others stay on v4, on the same port.
 
 :::caution Preview, not on npm yet
 The command is new in 4.6.0, which is not released: the newest version on npm is 4.5.2. The result is a [v5 preview](./overview.mdx) application, whose API can change between minor releases until 5.0.
@@ -16,21 +16,52 @@ It needs `@expressots/core`, `@expressots/adapter-express` and `@expressots/cli`
 
 ```bash
 npx expressots upgrade           # shows what would change; writes nothing
-npx expressots upgrade --write   # changes the files, once nothing is blocked
+npx expressots upgrade --write   # moves the modules that are ready
 npm install
 npm test
 ```
 
-1. Run `expressots upgrade`. Each finding has a rule, a place and a fix.
-2. Fix what is `BLOCKED`. Most fixes are valid v4, so your tests keep passing.
-3. Read what is `CHANGED`: a caller may notice it.
-4. Commit, then run it with `--write`.
+:::danger Express middleware that keeps callers out
+v5 does not run your Express middleware. If one of them checks who is calling, **the routes that move would be open to anyone**. Read [Authentication in Express middleware](#authentication-in-express-middleware) before you use `--without`.
+:::
 
-`--write` changes all files or none. The result must compile and pass [`expressots check`](../cli/check.mdx#v5-preview-applications). If anything fails, every file goes back as it was. If the machine stops midway, run `git restore .` and delete the new `src/env.ts`.
+## Module by module
 
-It moves every module at once. A project where only some modules are ready is refused: clear the findings of the others first, or [move route by route](./beside-v4.mdx), with v4 and v5 in one process.
+1. Run `npx expressots upgrade` and read what is ready. Each finding has a rule, a place and a fix. `BLOCKED` keeps a module on v4. `CHANGED` does not, but a caller may notice it.
+2. Commit, then run `npx expressots upgrade --write`, `npm install` and your tests.
+3. In tests of moved routes, use `createTestApp(app)`. Tests of v4 routes keep `createTestApp(App)`.
+4. Fix a finding, commit, and run it again until nothing is blocked. Most fixes are valid v4, so your tests keep passing.
+
+While a module stays on v4, `src/app.ts` exports `App` and `app`, and `src/main.ts` serves [both on one port](./beside-v4.mdx). The last run removes `App`, the fallback, and v4's packages once nothing imports them.
+
+A finding on the application itself, such as its Express middleware, holds back every module.
+
+Every step must compile and pass [`expressots check`](../cli/check.mdx#v5-preview-applications), for both halves. If anything fails, every file goes back as it was. If the machine stops midway, run `git restore .` and delete the new `src/env.ts`.
 
 The [`upgrade` command](../cli/upgrade.mdx) page has the options, the exit status and the JSON output.
+
+## Authentication in Express middleware
+
+v5 does not run your Express middleware. If one of them keeps callers out, the routes that move would be **open to anyone**.
+
+1. **Write a class that implements `Authenticator`,** marked `@provideSingleton()`. `authenticate(request)` returns `{ details, roles }`, or `undefined` for an anonymous caller. There is an example under [`auth-provider`](#auth-provider).
+2. **Run `npx expressots upgrade --write --without <name>`.** A new `createApp()` gets `authenticate` and `guards: [requireAuth()]`. If you already have a `createApp()`, add them yourself first.
+3. **Read `middleware-dropped` in the report.** It names the routes the middleware covered, and says whether `requireAuth()` closes them or they are open. Write `public: true` on those meant for everyone, such as a sign-in.
+4. **Call each route that must stay closed without credentials.** It must answer 401.
+
+:::danger `--without` does not check that you did step 1
+Without an `Authenticator`, or with a `createApp()` that has no `guards`, `upgrade --write` still moves the routes, and they are open. Only `middleware-dropped` says so. The exit status does not.
+:::
+
+`upgrade` recognises such middleware by its name or package. It cannot tell what a function called `gate` does, so read each name before you accept it. `--without gate` drops it with no warning about open routes, and in an application with an authenticator `upgrade` writes `public: true` on the routes that only `gate` kept closed.
+
+If `gate` keeps callers out, rename it first, to `authGate` for example, and commit. `upgrade` then treats it as authentication.
+
+## PUT, PATCH and DELETE
+
+Without `@Http()`, v4 answers these with an empty 204 and drops what the handler returns. v5 sends the value with 200. So that clients see no change, `upgrade` writes `status: 204` on each route that may return a value, and lists them. Delete `status: 204` from a route to send its value. A handler that returns nothing needs no setting.
+
+A route marked `@Http(204)` gets `status: 204` too, and is not listed.
 
 ## What the application becomes
 
@@ -51,6 +82,8 @@ void serve(app, { port: Number(process.env.PORT ?? 3000) });
 ```
 
 `src/env.ts` is new and calls `loadEnvSync()`. It is there only if `main.ts` called it before.
+
+This is the result once every module has moved. Until then `App` stays in `src/app.ts`, and `serve()` gets a [`fallback`](./beside-v4.mdx).
 
 With an authenticator, the application gets `guards: [requireAuth()]`, and each route that was open says `public: true`. A route you add later needs a caller unless you mark it public.
 
@@ -84,7 +117,11 @@ export class TokenAuthenticator implements Authenticator {
 }
 ```
 
-Also blocked where two classes implement `Authenticator`: keep one.
+Also blocked where:
+
+- routes were closed only by [middleware that looks like authentication](#authentication-in-express-middleware), and the application has v4's authenticator but no v5 one: write it.
+- two classes implement `Authenticator`: keep one.
+- the authenticator needs a class that is still on v4: clear the findings of that module first, or give the authenticator a class of its own.
 
 Changed once the application moves: v4's class is no longer used. Delete it, keep the types others import, and run `upgrade --write` once more to clean up `package.json` and `tsconfig.json`.
 
@@ -126,13 +163,15 @@ Changed where it catches errors: v5 gives it the handler's, so throw them again.
 
 ### express-middleware
 
+v5 does not run this middleware. **If it looks like authentication, the routes that move would be open to anyone:** follow [Authentication in Express middleware](#authentication-in-express-middleware) before you accept the loss.
+
 **For the whole application,** blocked for middleware `upgrade` does not replace. Accept the loss by the name the finding gives, such as `--without rate-limit`. Then:
 
 - **A rate limit:** once upgraded, put [`rateLimit()`](./middleware.mdx#rate-limit) on single routes such as sign-in: `@POST("/sign-in", { middleware: [rateLimit()] })`. Behind a proxy, set [`trustProxy`](./middleware.mdx#behind-a-proxy) in `serve()`, or all clients share one limit.
 - **`morgan` or `pino-http`:** once upgraded, add [`requestLog()`](./middleware.mdx#request-log) to the `middleware` of `createApp()`.
 - **Anything else:** do it in your proxy, or write `(request, ctx, next)` middleware.
 
-**On a route,** blocked for every Express middleware, and `--without` does not accept it there. Write it as a guard or an interceptor, or do it in the service.
+**On a route,** blocked for every Express middleware, and `--without` does not accept it there. Write it as a guard or an interceptor, or do it in the service. If it checks who is calling, put `@RequireAuthentication()` or `@RequireRoles()` on the route first, with an authenticator, and only then take the middleware off.
 
 A rate limit on a single route can stay until the v5 route has its own:
 
@@ -156,6 +195,7 @@ A rate limit on a single route can stay until the v5 route has its own:
 - `secureHeaders()` sends four headers. Give it a value for others, such as `contentSecurityPolicy: {}` for helmet's policy.
 - `cors({ origin: "*" })` allows no cookies. If your pages send them, use `cors({ origin: "https://app.example.com", credentials: true })`.
 - `cors()` is left out if the `cors` package is not installed, since v4 sent no header either.
+- A `createApp()` you already have must have them in its `middleware`. If it does not, the finding is blocked: add what it names.
 
 ### express-response
 
@@ -173,11 +213,30 @@ Changed. A class uses a decorator of v4 or of another library, so `experimentalD
 
 ### middleware-dropped
 
-Changed. Request logging, compression, the start banner, `setStudio()` and what `--without` named go. If you need them:
+Changed. What goes, because v5 has no equivalent or `--without` accepted it: request logging, compression, the start banner, `setStudio()` and the middleware you named.
+
+**If it looked like authentication, read this finding before you deploy.** It names the routes the middleware covered, and says one of two things:
+
+- **"Open to anyone in v5":** nothing asks who is calling. Follow [Authentication in Express middleware](#authentication-in-express-middleware).
+- **"requireAuth() of createApp() refuses anonymous callers in its place":** they are closed. Write `public: true` on those meant for everyone, such as a sign-in.
+
+If you need the others:
 
 - **Request logging:** add [`requestLog()`](./middleware.mdx#request-log) to the `middleware` of `createApp()`.
 - **A rate limit:** put [`rateLimit()`](./middleware.mdx#rate-limit) on the routes that need it.
 - **Compression:** v5 has none. Do it in your proxy.
+
+### mixed-state
+
+Changed. Some modules stay on v4.
+
+- `check`, `inspect`, `openapi` and Studio cover the v5 routes only.
+- v4's start banner goes.
+- `OPTIONS` on the path of a v5 route names v5's methods only.
+- `cors()` in `createApp()` answers preflight requests for v4's routes too.
+- What the report says of middleware is about the routes that move. v4's routes keep theirs.
+
+Run `upgrade --write` again as modules become ready.
 
 ### no-v5-form
 
@@ -197,21 +256,15 @@ Blocked: something made once per application injects a class made per request. M
 
 ### shadowed-route
 
-Blocked. A route that moves would catch one that stays on v4. Upgrade both modules.
+Blocked. A route that moves and one that stays on v4 match the same requests, and v5 would answer them. Upgrade both modules together.
 
 ### shared-class
 
-Blocked. A class is used by a module that stays on v4. Clear that module's findings first.
+Blocked. A class is used by a module that stays on v4, or by v4's authenticator, which stays as long as a module does. Each version would make its own. Clear that module's findings first, or upgrade both together.
 
 ### shutdown-signal
 
 Changed. `shutdown(signal)` gets no argument in v5. Do the same for every signal.
-
-### status-default
-
-Changed. A `PUT`, `PATCH` or `DELETE` route with no `@Http()` answered 204 and dropped the returned value. It answers 200 with it. To keep 204, return nothing.
-
-A route marked `@Http(204)` is not reported. It becomes `status: 204` and its answer stays empty, whatever the handler returns.
 
 ### string-html
 
@@ -229,6 +282,8 @@ Blocked. The upgraded code does not compile. The finding has TypeScript's messag
 
 Blocked. `upgrade` does not know this shape and does not guess. The finding names the form it expects.
 
+It also reports a `createApp()` it cannot add to: `app` and `App` must both be in `src/app.ts`, with the same prefix.
+
 ### unlisted-controller
 
 Blocked. No module lists a controller, so v4 does not serve it, and upgrading must not open it. List it or delete it.
@@ -243,4 +298,6 @@ Blocked. `@body()` checks nothing, and in v5 a body without a schema is `unknown
 
 ### v4-test
 
-Changed. `createTestApp(App)` becomes [`createTestApp(app)`](./testing.mdx) and its assertions stay. Update those on an answer another finding names, and replace providers with `createTestApp(app, { mockProviders })`.
+Changed. While modules stay on v4, `createTestApp(App)` starts v4's half alone, and answers 404 for a route that has moved: give the tests of those routes `createTestApp(app)`. The last run changes the rest.
+
+[`createTestApp(app)`](./testing.mdx) keeps the assertions. Update those on an answer another finding names, and replace providers with `createTestApp(app, { mockProviders })`.

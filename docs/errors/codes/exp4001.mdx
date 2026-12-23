@@ -9,13 +9,22 @@ Raised as an error, in every environment.
 
 Another process is listening on the port the application was asked to listen on.
 
-In development (`NODE_ENV` is `development` or `local`) the framework stops that process and takes the port, which is what you want when the previous run of the same application is still up. Anywhere else the start fails with this code, the message names the process that holds the port, and that process keeps running.
+In development (`NODE_ENV` is `development` or `local`) a v4 application stops that process and takes the port, which is what you want when the previous run of the same application is still up. Anywhere else the start fails with this code, the message names the process that holds the port, and that process keeps running.
 
 Until 4.4.0 the port was taken over in every environment, production included.
 
+`serve()` from `@expressots/micro/node`, which [v5 applications](../../v5-preview/application.mdx) use, raises this code in every environment and never stops the other process. This is new in 4.6.0, which is not on npm yet.
+
+```text
+Port 3000 is in use by another process.
+  Requested by: serve({ port: 3000 })
+  Fix: Stop that process, or start on another port: PORT=<n>, where the application passes it to serve(app, { port }).
+  Code: EXP4001
+```
+
 ## Fix
 
-- Stop the process named in the message, or
-- start on another port: `PORT=3001 npm run prod`.
+- Stop the process that has the port (a v4 application names it in the message), or
+- start on another port: `PORT=3001 npm run prod`. With `serve()`, the application must pass it on: `serve(app, { port })`.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

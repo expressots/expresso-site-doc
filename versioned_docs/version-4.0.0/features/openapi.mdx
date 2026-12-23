@@ -60,10 +60,12 @@ npx expressots openapi --fail-on-drift openapi.json    # in CI: exits 1 when the
 
 - **It loads `src/app.ts`** and reads `.env` as [`expressots check`](../cli/check.mdx#v5-preview-applications) does. `--app <file>` names another file. `--out` and `--title` work as above.
 - **Request schemas are your routes' own**, through Standard JSON Schema: zod 4.6 and arktype have it, valibot with `toStandardJsonSchema()`.
+- **A body with a file among its fields** (`z.file()`), or a list of them, is described as `multipart/form-data`; any other as `application/json`.
 - **`"x-incomplete"`** marks what JSON Schema cannot say, such as a `refine()`, and the command lists each one. The checks valibot runs after a `transform()` are not marked.
 - **`"x-guarded": true`** marks a route with guards, and `security: []` one open to anyone. Role names are never written. The framework does not know how callers sign in, so add your own security scheme to the document, or to a copy: writing the document again replaces the file.
-- **Response bodies are not described**, since v5 does not declare them. The statuses are, with the problem documents of 400, 401 and 403.
+- **Response bodies are not described**, since v5 does not declare them. The statuses are, with the problem documents of 400, 401 and 403. A route with its own [`maxBodySize`](../v5-preview/routes.mdx#body-size-and-uploads) lists the 413 problem document too.
 - **A schema that holds a secret from the environment stops the command.** It names the route and the variable, never the value.
+- **While some modules are still on v4,** the document misses their routes, though it looks complete. After [`expressots upgrade --write`](../cli/upgrade.mdx#while-a-module-stays-on-v4) the command says so on stderr, also when `--fail-on-drift` passes or fails. Its exit status does not change.
 - **`--src`, `--global-prefix` and `--api-version`** are for v4 projects, and refused.
 
 `--fail-on-drift` only compares: it writes nothing, whether it passes or fails, so what you added to the document by hand stays. When it fails, it names each route that changed:

@@ -16,13 +16,30 @@ A v4 application does not have to switch to v5 in one step. On Node, `serve()` t
 
 `fallback` is new in 4.6. It works on Node only: Workers and the other Fetch runtimes have no Node request to pass on.
 
+## Let `upgrade` write it
+
+[`expressots upgrade --write`](../cli/upgrade.mdx) writes this setup for you when only some modules are ready:
+
+```ts title="src/main.ts"
+const v4 = new App();
+await serve(app, { port, fallback: await v4.getRequestListener() });
+```
+
+v5 answers first, and v4 gets every request no v5 route matches. Both must have the same prefix. `serve()` stops both, v5 first. [Migrate to v5](./migrate-to-v5.mdx#module-by-module) has the steps.
+
+:::danger v4's middleware does not cover v5's routes
+A route that moves leaves behind the Express middleware that ran before it. If that middleware keeps callers out, the route is open to anyone until v5 has a guard for it: see [Authentication in Express middleware](./migrate-to-v5.mdx#authentication-in-express-middleware).
+:::
+
+The rest of this page is the same setup by hand, and how the two applications share the port.
+
 ## A complete example
 
 A v4 project with orders and users. `GET /api/users/:id` has moved to v5; everything else is still v4's.
 
 Add the packages v5 needs, `@expressots/micro` at the version of your `@expressots/core`, and zod if you do not have it. Leave `tsconfig.json` as it is: v5's decorators work with `experimentalDecorators` on.
 
-Move the v4 application to `src/v4/` and give `src/app.ts` to v5, where `expressots check` looks for it.
+Move the v4 application to `src/v4/` and give `src/app.ts` to v5, where `expressots check` looks for it. To let `expressots upgrade --write` move the other modules later, keep both in `src/app.ts` instead, exported as `App` and `app`: it refuses any other place.
 
 ```ts title="src/v4/app.ts"
 import { AppExpress, body, controller, Delete, Get, Http, param, Post } from "@expressots/adapter-express";
@@ -143,9 +160,9 @@ A plain Express application needs none of this: `serve(app, { port: 3000, fallba
 
 ## Move a route
 
-[`expressots upgrade`](../cli/upgrade.mdx) shows what each v4 module becomes, and what to change in v4 first. Once every module is ready, it can [move them all](./migrate-to-v5.mdx).
+[`expressots upgrade`](../cli/upgrade.mdx) shows what each v4 module becomes, and what to change in v4 first. With `--write` it [moves the modules that are ready](./migrate-to-v5.mdx#module-by-module). To move a single route by hand:
 
-1. Write the route in v5, with its guards. From then on v5 answers it.
+1. Write the route in v5, with its guards. From then on v5 answers it, and v4's middleware no longer runs for it.
 2. Delete the v4 method. A copy left behind is code nobody runs, and v4 middleware that rewrites requests, such as a method override, could still reach it.
 
 Methods move one at a time: in the example, v5 answers `GET /api/users/:id` and v4 answers `DELETE` on the same path. When v4 has no routes left, remove `fallback`, the v4 application and its packages.
@@ -224,7 +241,8 @@ Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4'
 ## Limits
 
 - **No server in v4.** `postServerInitialization()` runs before the server exists, so `getHttpServer()` throws there. Use the server `serve()` returns.
-- **`expressots check`** checks one application: v5's when `expressots.config.ts` has `preview: "v5"`, v4's without it.
+- **`expressots check`, `inspect` and `openapi`** read one application: v5's when `expressots.config.ts` has `preview: "v5"`, v4's without it. When `src/app.ts` exports `App` too, as `upgrade` writes it, they say that v4's routes are not covered. With v4 in a file of its own, as in the example above, they do not.
+- **An OpenAPI document** written now misses the routes still on v4. `openapi` says that on stderr in the same case, and its exit status does not change.
 - **WebSockets** do not pass through `fallback`. Attach them to the server `serve()` returns.
 - **Your own server:** `toNodeHandler(app, { fallback })` gives the same listener for `https.createServer()`. It starts and stops nothing: call `await app.start()` before you listen, and `app.stop()` and `v4.stop()` when you stop.
 - **Cost:** a v5 route costs the same with a fallback as without. Handing a request over adds about 8 µs of CPU to Express's own cost, about 96 µs.

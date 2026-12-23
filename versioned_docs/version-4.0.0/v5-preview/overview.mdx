@@ -39,7 +39,7 @@ cd my-api
 npm run dev                                 # http://localhost:3000/api
 ```
 
-`new` writes the project's `.env` with a random `ADMIN_TOKEN` and `MEMBER_TOKEN`, the two Bearer tokens the template's demo authenticator accepts. The application refuses to start while one is missing or shorter than 32 bytes. In a second terminal:
+`new` writes the project's `.env` with a random `ADMIN_TOKEN` and `MEMBER_TOKEN`, the two Bearer tokens the template's demo authenticator accepts. The application refuses to start while one is missing or too short ([EXP4008](../errors/codes/exp4008.mdx)). In a second terminal:
 
 ```bash
 . ./.env
@@ -51,6 +51,19 @@ curl localhost:3000/api/users -H "authorization: Bearer $MEMBER_TOKEN"      # 20
 `npm run build`, then `npm run prod`, runs it with `NODE_ENV=production`, so without the Studio agent. Started another way, such as `node dist/main.js`, it needs `NODE_ENV=production` in its environment: without it the agent starts and records request bodies. Use `npm run prod` here, not `expressots prod`, which looks for `dist/src/main.js` while this template builds `dist/main.js`.
 
 In that project, [`expressots generate`](../cli/generate.mdx#v5-preview-projects) writes v5 code: `expressots g s order-create post` adds a route, its use case and DTO, and lists them in the order module.
+
+## Workers
+
+The template's `src/` runs on Cloudflare Workers as it is, without `nodejs_compat`. Add `worker.ts` and `wrangler.toml` from the [template's README](https://github.com/expressots/expressots/blob/main/templates/v5-preview/README.md#on-cloudflare-workers), then:
+
+```bash
+cp .env .dev.vars       # wrangler's .env; never commit it
+npx wrangler dev        # http://localhost:8787/api, with Node.js 22 or later
+```
+
+- **`worker.ts`** gives `src/env.ts` the Worker's bindings, then imports the application. A missing or short variable stops the start with [EXP4008](../errors/codes/exp4008.mdx).
+- **Do not import `@expressots/micro/node`** (`serve()`, `rateLimit()`) in what `src/app.ts` loads.
+- **Memory is not shared** between a Worker's instances: keep data in D1 or KV.
 
 ## Try it before a release
 
@@ -120,7 +133,7 @@ await serve(app, { port: 3000 });
 | helmet and CORS, from a middleware preset | [`secureHeaders()` and `cors({ origin })`](./middleware.mdx) |
 | `createTestApp(App)` | [`createTestApp(app)`](./testing.mdx) |
 
-[`expressots upgrade`](../cli/upgrade.mdx) shows what a v4 project becomes and what blocks it, and with `--write` changes the files. See [Migrate to v5](./migrate-to-v5.mdx).
+[`expressots upgrade`](../cli/upgrade.mdx) shows what a v4 project becomes and what blocks it, and with `--write` moves the modules that are ready. See [Migrate to v5](./migrate-to-v5.mdx).
 
 ## What the preview does not have yet
 
