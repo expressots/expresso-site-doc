@@ -1017,9 +1017,9 @@ Both load `.env` files, but they serve different purposes:
 | Best for | Simple apps, `defineConfig()` | Production apps, full validation |
 
 :::tip Both can coexist
-If you call `loadEnvSync()` **and** pass `envFileConfig` to `bootstrap()`, the
-framework skips re-loading (tracked via `_EXPRESSOTS_ENV_LOADED`). Validation
-and auto-creation from `envFileConfig` still run.
+If you call `loadEnvSync()` **and** pass `envFileConfig` to `bootstrap()`,
+`bootstrap()` reads the files again, except in CI/CD or with `skipFileLoading: true`.
+A value your code changed in between is replaced by the one in the file.
 :::
 
 ---
