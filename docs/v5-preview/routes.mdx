@@ -1,7 +1,7 @@
 ---
 sidebar_position: 3
 title: Routes
-description: Controllers, route options and schemas, the handler's one object, what a handler returns and the validation error in the v5 preview.
+description: Controllers, route options and schemas, the handler's one object, body size and uploads, what a handler returns, cookies and the validation error in the v5 preview.
 ---
 
 # Routes
@@ -41,6 +41,7 @@ A controller keeps no state: one instance answers every request, unless it is ma
 | ------ | ------------ |
 | `body`, `params`, `query`, `headers` | A schema from any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The part is checked before the handler runs, and typed by the schema. Header names are lower case |
 | `status` | The status of everything the handler returns but a `Response`, which has its own: `StatusCode.Created`, for example. Without it: 200, for a `@POST` too, or 204 when nothing is returned. With 204, 205 or 304 the value is dropped |
+| `maxBodySize` | The largest body this route reads, in bytes. See [Body size and uploads](#body-size-and-uploads) |
 | `guards` | Who may call the route. See [Guards](./guards.mdx) |
 | `interceptors` | Code around the handler. See [Interceptors](./interceptors-events.mdx) |
 | `public` | The application's guards do not apply to this route |
@@ -55,7 +56,7 @@ Standard decorators have no parameter decorators, so v4's `@body()`, `@param()` 
 | `body` | Checked by the `body` schema, or the parsed body (`unknown`) without one | `@body()`, `@validatedBody(schema)` |
 | `params`, `query` | Checked by their schemas, or strings without one | `@param()`, `@query()`, `@validatedParam()`, `@validatedQuery()` |
 | `headers` | Checked by the `headers` schema, or every header by its lower-case name | `@headers()`, `@validatedHeaders()` |
-| `cookies` | The cookies by name; the first of a name wins | `@cookies()` |
+| `cookies` | The cookies by name; the first of a name wins. To send one, see [Cookies](#cookies) | `@cookies()` |
 | `principal` | The caller, typed by the route's guards | `@principal()` |
 | `request` | The Fetch `Request` | `@request()` |
 | `env` | The runtime's bindings: a Worker's `env` | |
@@ -68,6 +69,24 @@ A handler whose type does not fit its route's options does not compile. TypeScri
 @GET("/:id", { params: UserParamsSchema })
 get({ params }: { params: { id: string } }) {} // TS1241: the schema makes id a number
 ```
+
+## Body size and uploads
+
+A route reads a body of up to 1 MiB, or `createApp()`'s `maxBodySize`. Give a route its own limit, larger or smaller:
+
+```ts
+@POST("/avatar", { maxBodySize: 5 * 1024 * 1024, guards: [requireAuth()] })
+upload({ body }: { body: unknown }) {
+  const { file } = body as { file: File }; // a multipart form field
+  return { size: file.size };
+}
+```
+
+A body over the limit is answered with 413. Guards run first, so a refused caller is answered with no byte of the body read. The body is held in memory whole: for large files, let the client upload to your storage with a signed URL.
+
+A route's limit is a whole number of bytes above 0. The application's may also be `0`, which means no limit. Anything else stops the start with [EXP4006](../errors/codes/exp4006.mdx), such as the `NaN` that `Number(process.env.MAX_BODY)` gives when the variable is unset.
+
+An application middleware that reads the body does so under the application's limit. A body over that is refused on every route, and a route's smaller limit is applied after. A route's own middleware has the route's limit but runs before the guards: do not read the body there on a guarded upload.
 
 ## What a handler returns
 
@@ -90,6 +109,24 @@ home(): Response {
 ```
 
 Throw `new AppError(message, StatusCode.NotFound)` to answer with an error, as in v4; its message is sent to the caller. Anything else thrown is a 500 with no detail in production. Every error is a problem document with a code.
+
+## Cookies
+
+`cookies` in the handler's object holds the request's cookies. To send one, put `cookie()` in a `set-cookie` header:
+
+```ts
+import { cookie } from "@expressots/core/next";
+
+return Response.json(user, { headers: { "set-cookie": cookie("theme", "dark", { maxAge: 86400 }) } });
+```
+
+For two, give the headers as pairs: `headers: [["set-cookie", cookie("a", "1")], ["set-cookie", cookie("b", "2")]]`. To remove one: `cookie("theme", "", { maxAge: 0 })`, with the path and domain it was set with.
+
+The cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` unless you say otherwise. Options: `maxAge` (seconds), `path`, `domain`, `httpOnly`, `secure`, `sameSite` (`"strict"`, `"lax"`, `"none"`), `partitioned`. What a browser would drop, such as `sameSite: "none"` with `secure: false`, throws [EXP4006](../errors/codes/exp4006.mdx).
+
+`cookie()` does not sign or encrypt: whoever has the cookie can read and change it. For a session use [`@expressots/auth`](./sign-in.mdx), or send only a random id and keep the rest on the server.
+
+**On `http://localhost`**, Chrome and Firefox accept a `Secure` cookie; Safari may not. Develop over HTTPS, or add `COOKIE_SECURE: z.stringbool().default(true)` to the schema you give `defineEnv()`, set `COOKIE_SECURE=false` in your own `.env`, and pass `{ secure: env.COOKIE_SECURE }`. Nothing turns it off by itself.
 
 ## The validation error
 
