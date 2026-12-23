@@ -122,7 +122,28 @@ export class OfficeHoursGuard implements Guard {
 @POST("/", { guards: [OfficeHoursGuard] })
 ```
 
-A guard class is created by the container: list it in a route's options and it can `inject()`. `check` returns `false` to refuse (401 with no caller, 403 with one), or throws an `AppError` to answer with its own status. It returns a boolean, so an allowed request needs no promise; v4's `canActivate` is NestJS's name and is not used.
+A guard class is created by the container: list it in a route's options and it can `inject()`. To answer with a status of its own, `check` throws an `AppError`.
+
+**Only `true` lets a request through,** or a promise of `true`. Anything else is refused, with 401 if there is no caller and 403 if there is one. That includes `1`, a string and an object. It is the same inside `combineGuards()` and `anyGuards()`.
+
+So return a boolean. Where a value is not one, or may be missing, compare it:
+
+```ts
+@provideSingleton()
+export class StaffGuard implements Guard<Account> {
+  readonly name = "Staff";
+
+  check({ principal }: GuardContext<Account>): boolean {
+    return principal?.details.isStaff === true;
+  }
+}
+```
+
+The compiler finds a `check` that returns something else, unless its type is `any`.
+
+:::note Coming from v4
+v4's `canActivate()` may return a `GuardResult`. In v5 that is an object like any other, so `GuardResult.allow()` is refused too: return `true`. [`expressots upgrade`](../cli/upgrade.mdx) writes `true` and `false` in the guards it moves.
+:::
 
 ## Ownership
 
