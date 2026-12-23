@@ -9,19 +9,17 @@ description: Test a v5 preview application with createTestApp(app), in process a
 From 4.6.0, which is not on npm yet, `createTestApp()` from `@expressots/core/testing` takes a v5 application: the `app` that `createApp()` returns, not a class. Requests are answered in process, with no server and no port.
 
 ```ts title="test/users.spec.ts"
-import { randomBytes } from "node:crypto";
 import { createTestApp, type TestAppResult } from "@expressots/core/testing";
 import { app } from "../src/app";
+import { env } from "../src/env";
 
-const ADMIN = randomBytes(32).toString("hex");
-const MEMBER = randomBytes(32).toString("hex");
+// jest.config.ts makes new tokens for each run.
+const { MEMBER_TOKEN: MEMBER } = env;
 
 describe("users", () => {
   let test: TestAppResult;
   beforeAll(async () => {
-    test = await createTestApp(app, {
-      env: { ADMIN_TOKEN: ADMIN, MEMBER_TOKEN: MEMBER },
-    });
+    test = await createTestApp(app);
   });
   afterAll(() => test.cleanup());
 
@@ -46,7 +44,7 @@ describe("users", () => {
 });
 ```
 
-This runs against the [`v5-preview` template](./overview.mdx#try-the-template), whose own `test/app.spec.ts` tests more of it the same way.
+This runs against the [`v5-preview` template](./overview.mdx#try-the-template), whose own `test/app.spec.ts` tests more of it the same way. Its `src/env.ts` reads the two tokens when the test imports the application, so `jest.config.ts` sets them first: see [Set variables](#set-variables).
 
 - **`.execute()` sends the request.** Without it nothing is sent and nothing is checked.
 - **Call `cleanup()` in `afterAll`.** `autoCleanup` is off for a v5 application, so `createTestApp(app)` works inside `beforeAll`, where Jest accepts no further hook. With `autoCleanup: true` it registers its own `afterAll`, which works only while tests are being defined.
@@ -68,7 +66,19 @@ const test = await createTestApp(app, {
 
 ## Set variables
 
-`env` sets `process.env` before the providers are created, so constructors and `bootstrap()` see it, and `NODE_ENV` is `test`. Code that ran when the test imported the application, such as `useValue: process.env.API_KEY` in a module, has already read its value: replace that provider instead. That is also so for [`defineEnv()`](./environment.mdx#in-a-test).
+[`defineEnv()`](./environment.mdx) reads the variables when the test imports the application, before `createTestApp()` runs. Give those with no default a value at the top of `jest.config.ts`, as the template does:
+
+```ts title="jest.config.ts"
+import { randomBytes } from "node:crypto";
+
+// src/env.ts asks for these when a test imports the application.
+process.env.ADMIN_TOKEN ??= randomBytes(32).toString("hex");
+process.env.MEMBER_TOKEN ??= randomBytes(32).toString("hex");
+```
+
+To change one for a single test, [replace the provider of `ENV`](./environment.mdx#in-a-test).
+
+The `env` option of `createTestApp()` sets `process.env` before the providers are created. It is for constructors and a `bootstrap()` that read `process.env` themselves, and comes too late for `defineEnv()` and for a `useValue: process.env.API_KEY` in a module: replace that provider instead. `NODE_ENV` is `test`.
 
 ## The client address
 
@@ -91,13 +101,29 @@ server.close();
 
 ## A start that must fail
 
-When a provider's `bootstrap()` throws, `createTestApp()` rejects with its error:
+A variable that `defineEnv()` refuses throws [EXP4008](../errors/codes/exp4008.mdx) when the application is imported. Import it again, with the wrong value set:
 
 ```ts
-await expect(createTestApp(app, { env: { ADMIN_TOKEN: "short" } })).rejects.toThrow("Set ADMIN_TOKEN");
+it("does not start with a short ADMIN_TOKEN", () => {
+  const given = process.env.ADMIN_TOKEN;
+  process.env.ADMIN_TOKEN = "short";
+  try {
+    jest.isolateModules(() => {
+      expect(() => require("../src/app")).toThrow("ADMIN_TOKEN is not valid");
+    });
+  } finally {
+    process.env.ADMIN_TOKEN = given;
+  }
+});
 ```
 
-A wiring mistake throws earlier, from `createApp()` itself, when the test imports `app`.
+A wiring mistake throws there too, from `createApp()` itself.
+
+When a provider's `bootstrap()` throws, `createTestApp()` rejects with its error. Here one throws `Set API_URL` when `process.env.API_URL` is empty:
+
+```ts
+await expect(createTestApp(app, { env: { API_URL: "" } })).rejects.toThrow("Set API_URL");
+```
 
 ## What differs from v4
 

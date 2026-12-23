@@ -20,7 +20,7 @@ A v4 application does not have to switch to v5 in one step. On Node, `serve()` t
 
 [`expressots upgrade --write`](../cli/upgrade.mdx) writes this setup for you when only some modules are ready:
 
-```ts title="src/main.ts"
+```ts title="src/main.ts, shortened"
 const v4 = new App();
 await serve(app, { port, fallback: await v4.getRequestListener() });
 ```
@@ -37,36 +37,18 @@ The rest of this page is the same setup by hand, and how the two applications sh
 
 A v4 project with orders and users. `GET /api/users/:id` has moved to v5; everything else is still v4's.
 
-Add the packages v5 needs, `@expressots/micro` at the version of your `@expressots/core`, and zod if you do not have it. Leave `tsconfig.json` as it is: v5's decorators work with `experimentalDecorators` on.
+Add the packages v5 needs, `@expressots/micro` at the version of your `@expressots/core`, and zod if you do not have it. Leave `tsconfig.json` as it is: v5's decorators work with `experimentalDecorators` on. In `expressots.config.ts`, add `preview: "v5"`, so that `expressots check` reads the v5 application.
 
-Move the v4 application to `src/v4/` and give `src/app.ts` to v5, where `expressots check` looks for it. To let `expressots upgrade --write` move the other modules later, keep both in `src/app.ts` instead, exported as `App` and `app`: it refuses any other place.
+Keep both applications in `src/app.ts`, exported as `App` (v4) and `app` (v5). `expressots upgrade --write` writes them there, and can then move the other modules later: it refuses any other place.
 
-```ts title="src/v4/app.ts"
-import { AppExpress, body, controller, Delete, Get, Http, param, Post } from "@expressots/adapter-express";
+```ts title="src/app.ts"
+import { AppExpress } from "@expressots/adapter-express";
 import { CreateModule } from "@expressots/core";
-
-@controller("/orders")
-class OrderController {
-  @Get("/:id")
-  find(@param("id") id: string) {
-    return { by: "v4", id };
-  }
-
-  @Post("/")
-  @Http(201)
-  create(@body() order: { item: string }) {
-    return { by: "v4", order };
-  }
-}
-
-@controller("/users")
-class LegacyUserController {
-  // GET /:id has moved to v5, and is deleted here.
-  @Delete("/:id")
-  remove(@param("id") id: string): void {
-    console.log(`v4 removes user ${id}`);
-  }
-}
+import { createApp, createModule, requireAuth } from "@expressots/core/next";
+import { TokenAuthenticator } from "./auth/token.authenticator";
+import { OrderController } from "./orders/order.controller";
+import { LegacyUserController } from "./users/legacy-user.controller";
+import { UserController } from "./users/user.controller";
 
 export class App extends AppExpress {
   private readonly container = this.configContainer([
@@ -82,37 +64,6 @@ export class App extends AppExpress {
     this.Middleware.setErrorHandler({ problemJson: true });
   }
 }
-```
-
-```ts title="src/app.ts"
-import {
-  GET,
-  controller,
-  createApp,
-  createModule,
-  provideSingleton,
-  requireAuth,
-  type Authenticator,
-} from "@expressots/core/next";
-import { z } from "zod";
-
-@provideSingleton()
-class TokenAuthenticator implements Authenticator {
-  authenticate(request: Request) {
-    const token = process.env.API_TOKEN;
-    return token && request.headers.get("authorization") === `Bearer ${token}`
-      ? { details: { name: "Ada" } }
-      : undefined;
-  }
-}
-
-@controller("/users")
-class UserController {
-  @GET("/:id", { params: z.object({ id: z.string() }) })
-  find({ params }: { params: { id: string } }) {
-    return { by: "v5", id: params.id };
-  }
-}
 
 export const app = createApp([createModule([UserController], { name: "UserModule" })], {
   prefix: "/api", // the same as v4's
@@ -121,25 +72,97 @@ export const app = createApp([createModule([UserController], { name: "UserModule
 });
 ```
 
+The controllers are in files of their own, since v4 and v5 both have a `controller`. Two are still v4's:
+
+```ts title="src/orders/order.controller.ts"
+import { controller, Get, Http, param, Post, validatedBody } from "@expressots/adapter-express";
+import { z } from "zod";
+
+const OrderSchema = z.object({ item: z.string() });
+
+@controller("/orders")
+export class OrderController {
+  @Get("/:id")
+  find(@param("id") id: string) {
+    return { by: "v4", id };
+  }
+
+  @Post("/")
+  @Http(201)
+  create(@validatedBody(OrderSchema) order: z.infer<typeof OrderSchema>) {
+    return { by: "v4", order };
+  }
+}
+```
+
+```ts title="src/users/legacy-user.controller.ts"
+import { controller, Get } from "@expressots/adapter-express";
+
+@controller("/users")
+export class LegacyUserController {
+  // GET /:id has moved to v5, and is deleted here.
+  @Get("/rules/name")
+  nameRules() {
+    return { by: "v4", minLength: 1, maxLength: 40 };
+  }
+}
+```
+
+v4's routes keep their own protection, and `requireAuth()` in `createApp()` does not cover them: the three here are open to anyone, and `upgrade` writes `public: true` on routes v4 left open, so read those before you ship.
+
+The route that moved, and who may call it:
+
+```ts title="src/users/user.controller.ts"
+import { GET, controller } from "@expressots/core/next";
+import { z } from "zod";
+
+@controller("/users")
+export class UserController {
+  @GET("/:id", { params: z.object({ id: z.string() }) })
+  find({ params }: { params: { id: string } }) {
+    return { by: "v5", id: params.id };
+  }
+}
+```
+
+```ts title="src/auth/token.authenticator.ts"
+import { provideSingleton, type Authenticator } from "@expressots/core/next";
+
+@provideSingleton()
+export class TokenAuthenticator implements Authenticator {
+  authenticate(request: Request) {
+    const token = process.env.API_TOKEN;
+    return token && request.headers.get("authorization") === `Bearer ${token}`
+      ? { details: { name: "Ada" } }
+      : undefined;
+  }
+}
+```
+
+`src/env.ts` loads the `.env` files:
+
+```ts title="src/env.ts"
+import { loadEnvSync } from "@expressots/core";
+
+loadEnvSync();
+```
+
 `main.ts` starts the v4 application with `getRequestListener()`, new in 4.6.0, which is not on npm yet, and gives `serve()` the listener it returns:
 
 ```ts title="src/main.ts"
-import { loadEnvSync } from "@expressots/core";
+import "./env"; // loads .env before app.ts builds the application
 import { serve } from "@expressots/micro/node";
-import { app } from "./app";
-import { App } from "./v4/app";
-
-loadEnvSync();
+import { App, app } from "./app";
 
 async function main(): Promise<void> {
   const v4 = new App();
-  await serve(app, { port: process.env.PORT ?? 3000, fallback: await v4.getRequestListener() });
+  await serve(app, { port: Number(process.env.PORT ?? 3000), fallback: await v4.getRequestListener() });
 }
 
 void main();
 ```
 
-- **`getRequestListener()` starts v4 without a port.** It runs all that `bootstrap(App)` runs except reading `.env` files, which `loadEnvSync()` does here. It rejects with the same errors, before `serve()` opens a port.
+- **`getRequestListener()` starts v4 without a port.** It runs all that `bootstrap(App)` runs except reading `.env` files, which `src/env.ts` does here. It rejects with the same errors, before `serve()` opens a port.
 - **`serve()` stops both applications:** v5 first, then v4's `shutdown()` and `serverShutdown()`. See [Stopping](#stopping).
 - **Give `serve()` the listener itself.** It cannot stop what is behind a function around it, such as `(req, res) => listener(req, res)`.
 - **The application starts once.** A second call returns the same listener. A later `listen()` opens a port for the application that is already started.
@@ -149,7 +172,7 @@ Start it with `API_TOKEN=secret`, then:
 ```bash
 curl localhost:3000/api/users/1                                     # 401, from v5
 curl localhost:3000/api/users/1 -H 'authorization: Bearer secret'   # {"by":"v5","id":"1"}
-curl -X DELETE localhost:3000/api/users/1                           # 204, from v4: another method, same path
+curl localhost:3000/api/users/rules/name                            # {"by":"v4","minLength":1,"maxLength":40}
 curl localhost:3000/api/orders/7                                    # {"by":"v4","id":"7"}
 curl localhost:3000/api/nope                                        # 404, from v4
 ```
@@ -165,7 +188,7 @@ A plain Express application needs none of this: `serve(app, { port: 3000, fallba
 1. Write the route in v5, with its guards. From then on v5 answers it, and v4's middleware no longer runs for it.
 2. Delete the v4 method. A copy left behind is code nobody runs, and v4 middleware that rewrites requests, such as a method override, could still reach it.
 
-Methods move one at a time: in the example, v5 answers `GET /api/users/:id` and v4 answers `DELETE` on the same path. When v4 has no routes left, remove `fallback`, the v4 application and its packages.
+Methods move one at a time: v5 can answer `GET /api/users/:id` while v4 still answers `DELETE` on the same path. When v4 has no routes left, remove `fallback`, the v4 application and its packages.
 
 ## What the fallback receives
 
@@ -241,7 +264,7 @@ Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4'
 ## Limits
 
 - **No server in v4.** `postServerInitialization()` runs before the server exists, so `getHttpServer()` throws there. Use the server `serve()` returns.
-- **`expressots check`, `inspect` and `openapi`** read one application: v5's when `expressots.config.ts` has `preview: "v5"`, v4's without it. When `src/app.ts` exports `App` too, as `upgrade` writes it, they say that v4's routes are not covered. With v4 in a file of its own, as in the example above, they do not.
+- **`expressots check`, `inspect` and `openapi`** read one application: v5's when `expressots.config.ts` has `preview: "v5"`, v4's without it. When `src/app.ts` exports `App` too, as `upgrade` writes it, they say that v4's routes are not covered. With v4 in a file of its own, they do not.
 - **An OpenAPI document** written now misses the routes still on v4. `openapi` says that on stderr in the same case, and its exit status does not change.
 - **WebSockets** do not pass through `fallback`. Attach them to the server `serve()` returns.
 - **Your own server:** `toNodeHandler(app, { fallback })` gives the same listener for `https.createServer()`. It starts and stops nothing: call `await app.start()` before you listen, and `app.stop()` and `v4.stop()` when you stop.
