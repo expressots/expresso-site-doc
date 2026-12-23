@@ -117,7 +117,9 @@ Throw `new AppError(message, StatusCode.NotFound)` to answer with an error, as i
 ```ts
 import { cookie } from "@expressots/core/next";
 
-return Response.json(user, { headers: { "set-cookie": cookie("theme", "dark", { maxAge: 86400 }) } });
+return Response.json(user, {
+  headers: { "set-cookie": cookie("theme", "dark", { maxAge: 86400 }) },
+});
 ```
 
 For two, give the headers as pairs: `headers: [["set-cookie", cookie("a", "1")], ["set-cookie", cookie("b", "2")]]`. To remove one: `cookie("theme", "", { maxAge: 0 })`, with the path and domain it was set with.
