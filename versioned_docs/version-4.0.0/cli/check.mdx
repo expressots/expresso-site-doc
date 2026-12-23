@@ -73,6 +73,23 @@ A failure carries the framework's error in parts:
 }
 ```
 
+### Warnings in `--json`
+
+From 4.6.0, which is not on npm yet, the framework's [development warnings](../errors/index.mdx#framework-codes) are in the object too, under `warnings`:
+
+```json
+{ "ok": true, "warnings": [{ "code": "EXP3001", "summary": "…", "why": "…", "fix": "…" }] }
+```
+
+A warning does not fail the check: the exit status stays 0. Without `--json`, warnings are printed as text. In a v4 project this needs `@expressots/core` 4.6 or later, and a warning that has no code is only in the text.
+
+In a [v5 preview](#v5-preview-applications) project, `warnings` names:
+
+- Controllers in no module, with the code [EXP4002](../errors/codes/exp4002.mdx). `controllers` lists each with its `name`, `file` and `line`.
+- When the application has `authenticate`, routes that change data and have no guard. This one has no code.
+
+`NODE_ENV=production` and `EXPRESSOTS_DEV_WARNINGS=off` turn off the development warnings, but not `EXP4002`.
+
 ## What runs and what does not
 
 A check run does what a start does before it listens: `globalConfiguration()`, `configureServices()` and the building of the container all run, so a mistake in any of them is found. `postServerInitialization()` and the providers' `bootstrap()` do not run, because the server never listens.
@@ -96,7 +113,7 @@ expressots check
 - Nothing listens, Studio does not start, and no provider's `bootstrap()` runs, so the check needs no database in CI.
 - The count of public routes is there to be read: each is open without a caller.
 - **Routes still on v4 are not checked.** After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules, `check` reads the v5 half alone and says so in a second line: `Not covered: the routes and providers of App, which are still on v4.` The exit status does not change. It says this only when the app file exports the v4 application class too.
-- A controller that no module lists is a warning, also when no file imports it: its routes answer 404. The warning names the class, the file and the fix, with the code [EXP4002](../errors/codes/exp4002.mdx). The check still passes, because the project may hold another application. With `--json` it is under `warnings`: `[{"code":"EXP4002","summary":"…","why":"…","fix":"…","controllers":[{"name":"ReportController","file":"src/report/report.controller.ts","line":3}]}]`. Test files and controllers still on v4 are left out.
+- A controller that no module lists is a warning, also when no file imports it: its routes answer 404. The warning names the class, the file and the fix, with the code [EXP4002](../errors/codes/exp4002.mdx). The check still passes, because the project may hold another application. With `--json` it is under [`warnings`](#warnings-in---json). Test files and controllers still on v4 are left out.
 - A failure prints the framework's message, with its code, and exits with status 1:
 
 ```text
