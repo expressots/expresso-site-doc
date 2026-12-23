@@ -92,7 +92,7 @@ Register the application with each provider, and give it the callback URL: `orig
 | Google | [Google Cloud credentials](https://console.cloud.google.com/apis/credentials) | `https://app.example.com/api/auth/google/callback` |
 | GitHub | [GitHub developer settings](https://github.com/settings/developers) | `https://app.example.com/api/auth/github/callback` |
 
-On your machine, set `origin` to `http://localhost:3000` and register `http://localhost:3000/api/auth/google/callback`. Plain `http` is accepted for localhost only. The cookies are `Secure` there too: Chrome and Firefox accept that over `http`, Safari does not.
+On your machine, set `origin` to `http://localhost:3000` and register `http://localhost:3000/api/auth/google/callback`. Plain `http` is accepted for localhost only. The cookies are `Secure` there too: Chrome and Firefox accept that over `http`; Safari may not.
 
 The callback URL is made from `origin`, never from the request's `Host` header.
 
