@@ -105,35 +105,37 @@ Then make sure `src/filters/index.ts` is imported once, typically from your `App
 
 ## Scoping filters with `@UseFilters`
 
-By default a filter applies **wherever its `@Catch` types match**. To restrict a filter to one controller or one method only, use `@UseFilters`:
+`@Catch(...)` registers a filter for the whole application. `@UseFilters` puts it first on one controller or method. There too it answers only the errors its `@Catch()` names, subclasses included. A guard's refusal is an `AppError` (401 or 403), so a `@Catch(PaymentError)` filter leaves it to the framework.
 
 ```typescript title="src/users/users.controller.ts"
-import { provide } from "@expressots/core";
 import { UseFilters } from "@expressots/core";
 import { controller, Get, Post } from "@expressots/adapter-express";
 import { TenantErrorFilter } from "../filters/tenant-error.filter";
 import { AdminErrorFilter } from "../filters/admin-error.filter";
 
-@provide(UsersController)
 @controller("/users")
-@UseFilters(TenantErrorFilter)               // Applies to the whole controller
+@UseFilters(TenantErrorFilter)               // First on every route of the controller
 export class UsersController {
     @Get("/")
     list() { /* … */ }
 
     @Post("/admin")
-    @UseFilters(AdminErrorFilter)            // Method-level filter (runs first)
+    @UseFilters(AdminErrorFilter)            // On this route, before the controller's
     adminAction() { /* … */ }
 }
 ```
 
 The resolution order is:
 
-1. **Method-level** filters (from `@UseFilters` on the method); these run for any error thrown on that route
-2. **Controller-level** filters (from `@UseFilters` on the controller); same, for any error in that controller
-3. **Global** filters (from `@Catch` discovery), matched by exception type walking up the inheritance chain (exact type first, then parent classes, then catch-all filters)
+1. **Method-level** filters that name the error
+2. **Controller-level** filters that name the error
+3. **Global** filters that name the error
+
+Within each step the closest type goes first: the error's own class, then its parents, then catch-all filters. In `@UseFilters`, a filter with `@Catch()` and nothing named answers every error, refusals included. So does a class with no `@Catch()`, unless it extends a filter that has one.
 
 Filters run in that order; the first one that sends a response stops the chain. If no filter sends a response, a fallback handler answers with `{ "code": <status>, "error": "<message>" }`.
+
+That a filter in `@UseFilters` answers only what it names is new in 4.6.0, which is not on npm yet. Until 4.5 it answered every error of its route. To keep that, write `@Catch()` on it.
 
 ## Catching everything
 
@@ -160,6 +162,8 @@ export class FallbackFilter extends BaseExceptionFilter {
     }
 }
 ```
+
+Name it in `@UseFilters` on each controller that needs it. Found globally, it comes after the built-in filters, which have answered every error by then.
 
 You usually don't need this. `GlobalExceptionFilter` already provides a sensible default. Define your own catch-all only when you need to:
 

@@ -108,7 +108,7 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP2006`](./codes/exp2006.mdx) | Caller not allowed (v5 preview) | HTTP and routing |
 | [`EXP2007`](./codes/exp2007.mdx) | Sign-in refused (v5 preview) | HTTP and routing |
 | [`EXP2008`](./codes/exp2008.mdx) | Sign-in provider failed (v5 preview) | HTTP and routing |
-| [`EXP3001`](./codes/exp3001.mdx) | Body type is unknown at runtime | Validation |
+| [`EXP3001`](./codes/exp3001.mdx) | Parameter is not validated | Validation |
 | [`EXP3002`](./codes/exp3002.mdx) | Validation package is not available | Validation |
 | [`EXP3003`](./codes/exp3003.mdx) | Request failed validation | Validation |
 | [`EXP3004`](./codes/exp3004.mdx) | No validator can apply the schema | Validation |
@@ -119,4 +119,4 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4007`](./codes/exp4007.mdx) | Not possible on a v5 test application (v5 preview) | Testing |
 | [`EXP4008`](./codes/exp4008.mdx) | Environment is not valid (v5 preview) | Configuration and boot |
 
-Development warnings are printed once each, outside production. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
+Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.

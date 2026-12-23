@@ -41,7 +41,7 @@ expressots g <schematic-alias> [path] [method] [options]
 | ------------ | ------------------------- | ------- | --------------------------------------------------------------------------------------------- |
 | `path`       | every schematic           | (none)  | The resource path. Two forms: `folder/name` or shorthand `folder-name`. See [Path forms](#path-forms). |
 | `method`     | `controller`, `service`   | `get`   | HTTP method: `get` / `post` / `put` / `patch` / `delete`. Drives the controller template body. |
-| `--event`    | `handler`                 | `MyEvent` | The event class name the handler subscribes to.                                              |
+| `--event`    | `handler`                 | `MyEvent` | The event class the handler subscribes to. From 4.6.0, `UserCreated` and `UserCreatedEvent` name the same event. |
 | `--priority` | `interceptor`, `handler`  | `10`    | Numeric priority. **Lower runs earlier**.                                                    |
 | `--method` `-m` | `controller`, `service`| (none)  | Shorthand for the `method` positional, e.g. `-m post`.                                       |
 
@@ -102,8 +102,10 @@ From 4.6.0, which is not on npm yet, two features no longer get the same class n
 
 - If the project has the name already, the feature goes in front: `expressots g s invoice-create` then writes `InvoiceCreateController`, and says so.
 - Existing classes and file names stay as they are.
-- Events and configs are never renamed.
-- The feature comes from the folders in the path. A name without one, as in `expressots g c health`, stays as it is.
+- The feature comes from the folders in the path. It also goes in front when the short name is one the file imports: `expressots g mo order/create` with `opinionated: false` writes `OrderCreateModule`, since `CreateModule` is ExpressoTS's own function.
+- With `opinionated: false`, a controller's route is its short name: `/create`. When another controller has that route, the folder goes in front: `bill/create` gets `/bill/create`.
+
+Also from 4.6.0: when the name is taken and there is no folder to put in front, as in `expressots g c health` in a project where another file has a `HealthController`, nothing is written. The message names the file that has the class, and a command that works: `expressots g controller app/health`. Events and configs keep the name you gave, or are refused.
 
 ## Opinionated vs non-opinionated
 
@@ -112,7 +114,7 @@ The CLI behaviour depends on `expressots.config.ts → opinionated`:
 | `opinionated` | Behaviour                                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `true`        | Every schematic goes under its **`scaffoldSchematics` folder** (e.g. controllers under `useCases/`). Generating a `service` also patches the matching `*.module.ts` and the `AppContainer.modules` list. Custom folder names are auto-added to `tsconfig.json` `paths` and `tsconfig.build.json`. |
-| `false`       | Everything goes flat under `sourceRoot`. The `scaffoldSchematics` map is only used to override the file's middle segment (the part between the kebab name and `.ts`). No module wiring. |
+| `false`       | Everything goes flat under `sourceRoot`. The `scaffoldSchematics` map is only used to override the file's middle segment (the part between the kebab name and `.ts`). From 4.6.0, a name the map gives to two schematics is used by neither: with the starter's map, files end in `.controller.ts`, `.usecase.ts`, `.dto.ts`, `.module.ts`, `.event.ts` and `.handler.ts`. No module wiring. |
 
 ### Default opinionated folders
 
@@ -234,7 +236,7 @@ expressots g c health
 ```
 
 ```text
-src/useCases/
+src/useCases/health/
 └── health.controller.ts
 ```
 
