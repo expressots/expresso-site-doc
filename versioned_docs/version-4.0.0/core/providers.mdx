@@ -279,7 +279,7 @@ This matches the **Send verification email** flow from the [Use cases](./usecase
 
 | Decorator | Scope | Typical use |
 | --- | --- | --- |
-| `@provide(Provider)` | Request (default) | Per-request services |
+| `@provide(Provider)` | Request (default) | Services that keep no state |
 | `@provideSingleton(Provider)` | Singleton | DB pools, config, shared clients |
 | `@provideTransient(Provider)` | Transient | New instance on every injection |
 | `@provideInScope(Provider, "tenant")` | Custom named scope | Multi-tenant, transaction-scoped |

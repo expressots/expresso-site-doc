@@ -87,7 +87,7 @@ await bootstrap(App, {
 
 If you do **nothing**, v4 will silently skip `.env` loading and rely on `process.env` only. CI environments are auto-detected (GitHub Actions, GitLab CI, Jenkins, generic `CI=true`).
 
-> **Recommended alternative:** call `loadEnvSync()` (also from `@expressots/core`) in a file of its own, `src/env.ts`, and import that file first in `src/main.ts`. This is what the `application` and `application-with-events` templates do. It loads `.env`, `.env.${NODE_ENV}`, and the matching `.local` overrides before any other file runs, with no extra `bootstrap()` config to remember:
+> **Recommended alternative:** call `loadEnvSync()` (also from `@expressots/core`) in a file of its own, `src/env.ts`, and import that file first in `src/main.ts`. This is what the `application` and `application-with-events` templates do. It loads `.env`, `.env.local`, `.env.${NODE_ENV}.local` and `.env.${NODE_ENV}` (the last file that sets a variable wins) before any other file runs, with no extra `bootstrap()` config to remember:
 >
 > ```typescript title="src/env.ts"
 > import { loadEnvSync } from "@expressots/core";

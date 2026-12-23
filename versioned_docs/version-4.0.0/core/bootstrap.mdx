@@ -885,7 +885,7 @@ the loaded values.
 ```typescript title="src/env.ts"
 import { loadEnvSync } from "@expressots/core";
 
-loadEnvSync(); // loads .env, then .env.${NODE_ENV}
+loadEnvSync(); // .env, .env.local, .env.${NODE_ENV}.local, .env.${NODE_ENV}: the last one wins
 ```
 
 ```typescript title="src/main.ts"
@@ -897,7 +897,9 @@ import { App } from "./app";
 void bootstrap(App);
 ```
 
-With `NODE_ENV=development` (the default), this loads `.env` then `.env.development`.
+With `NODE_ENV=development` (the default), this loads `.env`, `.env.local`, `.env.development.local`, then `.env.development`. The last file that sets a variable wins.
+
+A value in a file replaces a variable that is already set in the environment (except `NODE_ENV`), so a variable set on the server has no effect while a `.env` file there sets it too.
 
 - **Why a file of its own:** imports run before the statements of a file. With `loadEnvSync()` in `main.ts`, below `import { App }`, a constant such as `const SECRET = process.env.JWT_SECRET` at the top of a file does not see `.env`.
 - **The empty line** keeps the import first when an editor sorts the imports.
@@ -1298,12 +1300,13 @@ If a `files` mapping is provided, the mapped filename replaces `.env.{env}`.
 APP_NAME=MyApp
 LOG_LEVEL=info
 
-# .env.development (env-specific, highest priority)
-LOG_LEVEL=debug          # overrides LOG_LEVEL from .env
-DATABASE_URL=postgresql://localhost:5432/dev
-
 # .env.local (personal overrides, gitignored)
-DATABASE_URL=postgresql://localhost:5433/mylocal  # overrides dev DB
+APP_NAME=MyLocalApp      # overrides APP_NAME from .env
+LOG_LEVEL=warn           # no effect: .env.development sets it too
+
+# .env.development (env-specific, highest priority)
+LOG_LEVEL=debug          # overrides LOG_LEVEL from .env and .env.local
+DATABASE_URL=postgresql://localhost:5432/dev
 ```
 
 :::tip Testing Best Practice
@@ -1382,8 +1385,8 @@ The `bootstrap()` function orchestrates application startup through 8 sequential
 │ ├─ Load files in priority order:                         │
 │ │  1. .env                                                │
 │ │  2. .env.local                                          │
-│ │  3. .env.{environment}                                  │
-│ │  4. .env.{environment}.local                            │
+│ │  3. .env.{environment}.local                            │
+│ │  4. .env.{environment}                                  │
 │ ├─ Create .env.template if autoCreateTemplate=true       │
 │ └─ Validate required variables if validateValues=true    │
 │                                                           │

@@ -249,7 +249,7 @@ import { App } from "./app";
 void bootstrap(App);
 ```
 
-- **`loadEnvSync()`** is the recommended way to load `.env` files. It has a file of its own, which `main.ts` imports first, so every other file sees `.env`, also in a constant at its top. The empty line keeps the import first when an editor sorts the imports. By default it loads `.env`, then layers `.env.${NODE_ENV}` and the matching `.local` overrides on top: no arguments needed.
+- **`loadEnvSync()`** is the recommended way to load `.env` files. It has a file of its own, which `main.ts` imports first, so every other file sees `.env`, also in a constant at its top. The empty line keeps the import first when an editor sorts the imports. By default it loads `.env`, `.env.local`, `.env.${NODE_ENV}.local` and `.env.${NODE_ENV}`, and the last file that sets a variable wins: no arguments needed.
 - **`bootstrap(App)`** instantiates the `AppExpress` subclass, runs the lifecycle hooks (`globalConfiguration` → `configureServices` → `postServerInitialization`), starts the HTTP server, and wires up graceful shutdown on `SIGINT` / `SIGTERM`.
 
 If you don't call `loadEnvSync()` and don't pass an `envFileConfig` option to `bootstrap()`, **no `.env` files are read**: only the variables already in `process.env` (the deployment platform, Docker secrets, CI runner, etc.). This is intentional: it keeps containerized and CI deployments fast and predictable. See [Bootstrap → Environment file loading](./bootstrap.mdx#environment-file-loading) for the full opt-in matrix.

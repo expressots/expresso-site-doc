@@ -22,7 +22,7 @@ interface ContainerOptions {
 
 ### Default Values
 
--   `defaultScope`: `"Request"` (creates new instance per HTTP request)
+-   `defaultScope`: `"Request"` (one instance per lookup in the container, not per HTTP request: see [Request scope](./di.mdx#request-scope-default))
 -   `autoBindInjectable`: `true` (automatically binds @injectable classes)
 -   `skipBaseClassChecks`: `false` (validates class inheritance)
 
@@ -34,7 +34,7 @@ Controls the default lifecycle for all bindings in the container.
 
 | Scope         | Lifecycle           | Performance | Use Case                     | Memory  |
 | ------------- | ------------------- | ----------- | ---------------------------- | ------- |
-| **Request**   | New per request     | Fast        | Stateless services (default) | Low     |
+| **Request**   | One per lookup      | Fast        | Stateless services (default) | Low     |
 | **Singleton** | Single instance     | Fastest     | DB connections, config       | High    |
 | **Transient** | New every injection | Slowest     | Pure functions, disposable   | Highest |
 
@@ -235,7 +235,7 @@ private container: AppContainer = this.configContainer([AppModule], {
 ### Memory Considerations
 
 -   Singleton: Lives for application lifetime
--   Request: Cleaned up after request completes
+-   Request: Lives as long as what looked it up
 -   Transient: Creates memory churn if overused
 
 ## Troubleshooting

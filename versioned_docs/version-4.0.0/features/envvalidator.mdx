@@ -52,7 +52,7 @@ export type AppConfig = typeof appConfig;
 ```typescript title="src/env.ts"
 import { loadEnvSync } from "@expressots/core";
 
-loadEnvSync();         // Load .env, .env.local, .env.${NODE_ENV} (last wins)
+loadEnvSync();         // Load .env, .env.local, .env.${NODE_ENV}.local, .env.${NODE_ENV} (last wins)
 ```
 
 ```typescript title="src/main.ts"

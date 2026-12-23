@@ -53,7 +53,7 @@ Scopes control how many instances of a class the container creates:
 
 | Decorator | Scope | Behavior |
 | --- | --- | --- |
-| `@provide(Class)` | Request | One instance per HTTP request (default) |
+| `@provide(Class)` | Request | One instance per lookup in the container (default) |
 | `@provideSingleton(Class)` | Singleton | One instance for the entire application lifetime |
 | `@provideTransient(Class)` | Transient | New instance on every injection |
 | `@provideInScope(Class, "name")` | Custom | Shared within the same named scope context |
@@ -65,10 +65,11 @@ import { provide } from "@expressots/core";
 
 @provide(UserService)
 export class UserService {
-    // New instance created for each HTTP request
-    // Disposed when the request completes
+    // One instance for a controller and everything it injects
 }
 ```
+
+Request scope means one instance per lookup in the container, not per HTTP request. A controller and everything it injects are one lookup, so they share the instance. A middleware or guard that looks the class up gets its own.
 
 ### Singleton scope
 
