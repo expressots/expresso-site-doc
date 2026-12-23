@@ -30,7 +30,7 @@ For the v5 preview there is a package that does it: [`@expressots/auth`](../v5-p
 | Piece | Owner | Responsibility |
 |---|---|---|
 | `AuthProvider.getUser()` | Your code | Read the request, verify the credential, return a `Principal`. |
-| `Principal` | Your code | Holds user details and answers `isAuthenticated`, `isInRole`, `isResourceOwner`. |
+| `Principal` | Your code | Holds user details and answers `isAuthenticated`, `isInRole`, `hasPermission`, `isResourceOwner`. |
 | `@RequireAuthentication`, `@RequireRoles`, `@RequirePermissions`, `@RequireOwnership` | Framework | Declarative guards on controllers and methods. |
 | `setupAuthorizationForExpress(...)` | Framework | Binds your provider, wires preloading, and enables guard caching. |
 | `@principal()` | Framework | Injects the resolved `Principal` into your handler. |
@@ -46,7 +46,7 @@ npm install -D @types/jsonwebtoken @types/bcryptjs
 
 ## Step 2: Define your Principal
 
-A `Principal<T>` is the framework's view of "who is making this request". Its three async methods are what guards call.
+A `Principal<T>` is the framework's view of "who is making this request". Its async methods are what guards call.
 
 ```typescript title="src/auth/app-principal.ts"
 import { Principal } from "@expressots/core";
@@ -69,6 +69,10 @@ export class AppPrincipal implements Principal<UserDetails> {
         return this.details.roles.includes(role);
     }
 
+    async hasPermission(permission: string): Promise<boolean> {
+        return this.details.permissions.includes(permission);
+    }
+
     async isResourceOwner(resourceId: unknown): Promise<boolean> {
         return resourceId === this.details.id;
     }
@@ -76,7 +80,7 @@ export class AppPrincipal implements Principal<UserDetails> {
 ```
 
 :::tip
-`isResourceOwner` is what `@RequireOwnership` calls. Keep the logic simple here; you can layer real resource lookups in your use case if needed.
+`@RequirePermissions` calls `hasPermission`, which the `Principal` interface does not name: without it, every caller is refused. `isResourceOwner` is what `@RequireOwnership` calls. Keep the logic simple here; you can layer real resource lookups in your use case if needed.
 :::
 
 ## Step 3: Implement the AuthProvider
@@ -141,10 +145,6 @@ export class App extends AppExpress {
             {
                 enablePreloading: true,
                 enableCaching: true,
-                permissionHierarchy: {
-                    admin: ["moderator", "user"],
-                    moderator: ["user"],
-                },
             },
             this.Middleware,
             JwtAuthProvider,
@@ -157,7 +157,8 @@ What that gives you for free:
 
 - **Preloading**: the provider runs once per request, before guards. No accidental double verification.
 - **Caching**: guard results are memoized within the request scope.
-- **Permission hierarchy**: granting `admin` automatically satisfies `moderator` and `user` checks.
+
+A role that includes others is the principal's answer to give. For an `admin` who passes `moderator` and `user` checks too, see [Roles that include other roles](../features/authorization.mdx#roles-that-include-other-roles).
 
 ## Step 5: Protect routes with guards
 
@@ -313,13 +314,13 @@ See [Testing](../features/testing.mdx) for the full surface (`createTestApp`, fl
 | Rotate refresh tokens on use | Detects reuse and locks out stolen tokens. |
 | Hash passwords with bcrypt cost 10+ | Slows offline attacks. |
 | Rate-limit `/auth/login` | Prevents credential stuffing. |
-| Use `permissionHierarchy` in `setupAuthorizationForExpress` | Avoids hand-maintained role tables. |
+| Keep [included roles](../features/authorization.mdx#roles-that-include-other-roles) in one table, read by the principal | Every guard gets the same answer. |
 | Terminate TLS at the edge | Bearer tokens are useless if they ride plaintext. |
 
 ## See also
 
 - [Guards](../features/guards.mdx): the full guard surface, including `UseGuards` composition.
-- [Authorization](../features/authorization.mdx): ABAC, permission hierarchy, guard caching.
+- [Authorization](../features/authorization.mdx): setup, roles that include others, guard caching.
 - [Sign in with Google, GitHub and OpenID Connect](../v5-preview/sign-in.mdx): `@expressots/auth`, for the v5 preview.
 - [Testing](../features/testing.mdx): `createTestServer` and the full test toolkit.
 

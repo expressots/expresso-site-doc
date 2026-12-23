@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Authorization Setup
-description: Wire up the v4 authorization subsystem with one call - permission hierarchy, caching, preloading, and your AuthProvider.
+description: Wire up the v4 authorization subsystem with one call - caching, preloading, and your AuthProvider.
 ---
 
 import Tabs from "@theme/Tabs";
@@ -18,7 +18,7 @@ This page documents `setupAuthorizationForExpress` - the **systems-level** entry
 
 | Component                     | Why it is registered                                            |
 | ----------------------------- | --------------------------------------------------------------- |
-| `setupAuthorization` (core)   | Permission service, hierarchy, request-scoped cache.            |
+| `setupAuthorization` (core)   | Permission service, guard registry, request-scoped cache.       |
 | `ScopeExtractor`              | Pulls request, tenant, user scope out of the Express request.   |
 | `GuardContextFactory`         | Builds the `GuardContext` consumed by every guard.              |
 | `GuardMiddleware`             | Per-route guard executor wired into Express.                    |
@@ -29,20 +29,18 @@ This page documents `setupAuthorizationForExpress` - the **systems-level** entry
 
 ```typescript
 import { AppExpress, setupAuthorizationForExpress } from "@expressots/adapter-express";
+import { AppModule } from "./app.module";
 import { MyAuthProvider } from "./auth/my-auth-provider";
 
 export class App extends AppExpress {
+  private readonly container = this.configContainer([AppModule]);
+
   async configureServices(): Promise<void> {
     setupAuthorizationForExpress(
-      this.config.Container,
+      this.container.Container,
       {
         enablePreloading: true,
         enableCaching: true,
-        permissionHierarchy: {
-          "super-admin": ["admin", "moderator", "user"],
-          admin: ["moderator", "user"],
-          moderator: ["user"],
-        },
       },
       this.Middleware,
       MyAuthProvider,
@@ -57,27 +55,52 @@ export class App extends AppExpress {
 | --------------------- | ----------------------------- | ------- | ---------------------------------------------------------------------- |
 | `enablePreloading`    | `boolean`                     | `true`  | Mount the preloader middleware so guards never re-resolve permissions. |
 | `enableCaching`       | `boolean`                     | `true`  | Use the request-scoped permission cache.                               |
-| `permissionHierarchy` | `Record<string, string[]>`    | `{}`    | Implicit permissions inherited by higher roles.                        |
-| `policies`            | `Record<string, PolicyFn>`    | `{}`    | Named ABAC policies referenced by `RequirePolicy("name")`.             |
-| `errorOnMissingScope` | `boolean`                     | `false` | Throw if `ScopeExtractor` cannot resolve a tenant/user.                |
 
 ## The `AuthProvider` contract
 
+The provider resolves a `Principal` for each request with `getUser()`. The principal answers what the guards ask:
+
 ```typescript
+import { provide } from "@expressots/core";
 import type { AuthProvider, Principal } from "@expressots/adapter-express";
+import type { Request } from "express";
 
+interface UserDetails {
+  id?: string;
+  roles: Array<string>;
+  permissions: Array<string>;
+}
+
+export class AppPrincipal implements Principal<UserDetails> {
+  constructor(public details: UserDetails) {}
+
+  async isAuthenticated(): Promise<boolean> {
+    return this.details.id !== undefined;
+  }
+
+  // Asked by RequireRoles()
+  async isInRole(role: string): Promise<boolean> {
+    return this.details.roles.includes(role);
+  }
+
+  // Asked by RequirePermissions(), which refuses the caller without it
+  async hasPermission(permission: string): Promise<boolean> {
+    return this.details.permissions.includes(permission);
+  }
+
+  // Asked by RequireOwnership()
+  async isResourceOwner(resourceId: unknown): Promise<boolean> {
+    return this.details.id !== undefined && resourceId === this.details.id;
+  }
+}
+
+@provide(MyAuthProvider)
 export class MyAuthProvider implements AuthProvider {
-  async authenticate(req: import("express").Request): Promise<Principal | null> {
+  async getUser(req: Request): Promise<Principal> {
     const token = req.headers.authorization?.replace(/^Bearer /, "");
-    if (!token) return null;
-
-    const user = await verifyJwt(token);
-    return {
-      id: user.id,
-      details: user,
-      isAuthenticated: () => true,
-      isInRole: (role) => user.roles.includes(role),
-    };
+    // verifyJwt() is yours: undefined for a token that is not valid
+    const user = token ? await verifyJwt(token) : undefined;
+    return new AppPrincipal(user ?? { roles: [], permissions: [] });
   }
 }
 ```
@@ -97,16 +120,29 @@ Pass this class as the **fourth argument** of `setupAuthorizationForExpress`; th
 - **Preloading on** (default): one resolution per request, cached for every guard.
 - **Preloading off**: each guard pays the resolution cost the first time it asks. Useful when only a small fraction of routes is guarded.
 
-## Permission hierarchy in practice
+## Roles that include other roles
+
+`RequireRoles()` asks the principal's `isInRole()`, and `RequirePermissions()` its `hasPermission()`. A role that includes others is the principal's answer to give:
 
 ```typescript
-permissionHierarchy: {
+const INCLUDED: Record<string, Array<string>> = {
   admin: ["moderator", "user"],
   moderator: ["user"],
+};
+
+// In the principal:
+async isInRole(role: string): Promise<boolean> {
+  return this.details.roles.some(
+    (own) => own === role || INCLUDED[own]?.includes(role),
+  );
 }
 ```
 
-A user with permission `admin` is treated as if they also held `moderator` and `user`. Hierarchies do not need to be a tree; cycles are detected and rejected at startup.
+List every included role: `admin` names `user` as well as `moderator`. Do the same in `hasPermission()` for the permissions a role brings.
+
+:::caution `permissionHierarchy` is deprecated
+No guard reads this option of `setupAuthorization()` and `setupAuthorizationForExpress()`, so it lets nobody in. From 4.6.0, which is not on npm yet, the application says so at the start in development. Remove it, unless your own code asks the `IPermissionHierarchy` service, which still works.
+:::
 
 ## Pairing with route decorators
 
@@ -127,7 +163,7 @@ export class UserController {
 | Symptom                                                | Cause                                                                                  | Fix                                                                                |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `principal` is always `undefined` in handlers          | `setupAuthorizationForExpress` not called, or called after `Middleware.add(...)`.      | Call it inside `configureServices()` *before* registering domain middleware.       |
-| 403 on routes you expect to pass                       | Permission name typo, or `permissionHierarchy` is missing a parent role.               | Log `principal.details.permissions` once and align with hierarchy.                 |
+| 403 on routes you expect to pass                       | The principal answers `false`: a typo in the name, no `hasPermission()`, or an included role it does not name. | Compare the name in the guard with the principal's roles and permissions. See [Roles that include other roles](#roles-that-include-other-roles). |
 | Auth provider runs twice per request                   | `enablePreloading` disabled and the same guard re-evaluated.                           | Re-enable preloading or attach the cache decorator on the guard.                   |
 | `IScopeExtractor` not bound at startup                 | Setup helper not called or container snapshotted before setup.                         | Call `setupAuthorizationForExpress` first; do not snapshot the container too soon. |
 

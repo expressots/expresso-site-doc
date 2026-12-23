@@ -111,7 +111,7 @@ Highlights, with the full list in the [GitHub release](https://github.com/expres
 | Lazy-Loading   | On-demand module loading                                                                                                       |
 | Configuration  | Type-safe config with validation                                                                                               |
 | Logging        | 11-phase logging system with transports                                                                                        |
-| Authorization  | Guards with permission hierarchy                                                                                               |
+| Authorization  | Guards for roles, permissions, policies, ownership                                                                              |
 | Studio         | Local developer experience platform: request timeline, architecture map, live logs, error inspector, security view |
 
 ## Versioning Scheme
@@ -460,7 +460,7 @@ Guard system with advanced access control:
 - ABAC with `RequirePolicy()`
 - Composition: `combineGuards()`, `sequenceGuards()`, `whenGuard()`
 - Request-scoped caching for performance
-- Permission hierarchy and multi-tenant support
+- Multi-tenant support
 - Decorators: `@RequireAuthentication()`, `@RequireRoles()`, `@RequirePermissions()`
 
 ```ts

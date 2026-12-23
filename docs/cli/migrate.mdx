@@ -19,29 +19,33 @@ expressots migration ...
 
 | Action      | Purpose                                                                       |
 | ----------- | ----------------------------------------------------------------------------- |
-| `init`      | Interactive: pick a source + target platform and walk through the steps.       |
+| `init`      | Interactive: pick a source and a target platform, then generate the files.    |
 | `generate`  | Non-interactive: pass `--from` and `--to` flags.                               |
 | `list`      | Show every supported source → target combination.                              |
-| `analyze`   | Detect the current platform from artifacts in your repo and recommend targets. |
+| `analyze`   | Detect the current platform from the files in your repo. With `--to`, show how complex the move is. |
 
 ## Supported migration paths
 
 | From               | To                                                                                |
 | ------------------ | --------------------------------------------------------------------------------- |
-| Heroku             | Railway, Render, Fly.io                                                           |
-| Docker Compose     | Kubernetes, Railway, Render                                                       |
-| Generic            | Docker, Kubernetes, AWS ECS, GCP Cloud Run, Azure Container Apps                  |
+| Heroku             | Railway, Render, Fly.io, Kubernetes                                               |
+| Docker Compose     | Kubernetes, Railway, Render, Fly.io                                               |
+| Vercel             | Railway, Render                                                                   |
+| AWS ECS            | GCP Cloud Run, Kubernetes                                                         |
+| GCP Cloud Run      | AWS ECS                                                                           |
+
+Heroku to Railway, Render and Fly.io, and Docker Compose to Kubernetes, Railway and Render, get files of their own. Any other pair gets a general checklist, notes and a mapping of the variables.
 
 ## Options
 
 | Option              | Alias | Default        | Description                                                                       |
 | ------------------- | ----- | -------------- | --------------------------------------------------------------------------------- |
-| `--from`            | `-f`  | (interactive)  | Source platform: `heroku` / `compose` / `generic`.                                |
-| `--to`              | `-t`  | (interactive)  | Target platform: `railway` / `render` / `fly` / `kubernetes` / `ecs` / `cloudrun` / `aca`. |
-| `--include-data`    |       | `false`        | Include data migration steps (database dump/restore checklist).                    |
-| `--include-secrets` |       | `true`         | Include a secrets-migration checklist (mapping of env vars).                       |
-| `--dry-run`         |       | `false`        | Print the files that *would* be generated without writing.                         |
-| `--output-dir`      | `-o`  | `./migration`  | Folder the migration scaffold is written to.                                       |
+| `--from`            | `-f`  | (interactive)  | Source platform: `heroku` / `docker-compose` / `vercel` / `aws-ecs` / `gcp-cloudrun` / `azure-container`. |
+| `--to`              | `-t`  | (interactive)  | Target platform: `railway` / `render` / `fly` / `kubernetes` / `aws-ecs` / `gcp-cloudrun` / `azure-container`. |
+| `--include-data`    |       | `false`        | Add a reminder about data to the steps printed at the end. No script is written. |
+| `--include-secrets` |       | `true`         | From Heroku to Railway or Render, write `env-mapping.md`. |
+| `--dry-run`         |       | `false`        | Print the steps without writing a file. |
+| `--output-dir`      | `-o`  | `./migration`  | Folder the files are written to. |
 
 ## Examples
 
@@ -52,10 +56,10 @@ expressots migrate init
 # Heroku to Railway
 expressots migrate generate --from heroku --to railway
 
-# Compose to Kubernetes with a data-migration checklist
-expressots migrate generate --from compose --to kubernetes --include-data
+# Docker Compose to Kubernetes
+expressots migrate generate --from docker-compose --to kubernetes
 
-# Just analyze: what platform am I on, what could I move to?
+# Which platform does this project use now?
 expressots migrate analyze
 
 # Show every supported path
@@ -64,18 +68,39 @@ expressots migrate list
 
 ## What `migrate` writes
 
-A typical Heroku → Railway scaffold lands in `./migration/heroku-to-railway/`:
+Heroku to Railway writes these files to `./migration`:
 
 ```text
-migration/heroku-to-railway/
-├── README.md                  # Step-by-step checklist
-├── railway.json               # Railway service config
-├── Procfile.notes.md          # Mapping from Heroku Procfile
-├── env.mapping.md             # Heroku → Railway env-var mapping
-└── deploy.sh                  # Optional CLI helper
+migration/
+├── MIGRATION_CHECKLIST.md     # Every step, to tick off
+├── env-mapping.md             # Heroku → Railway variable names, and the database
+├── migrate.js                 # Creates the service, sets the variables, deploys
+├── migrate.sh                 # Runs migrate.js, for macOS and Linux
+└── railway.json               # Railway service config
 ```
 
-The exact files vary by source/target pair. All scaffolds include a **README checklist** so you can sanity-check the migration steps.
+To Fly.io, it is `fly.toml` in place of `railway.json`, and no `env-mapping.md`. To Render, it is `render.yaml`, `env-mapping.md` and the checklist, with no script. Every move has a `MIGRATION_CHECKLIST.md`.
+
+## Move from Heroku with `migrate.js`
+
+To Fly.io or Railway, `migrate.js` creates the application, sets its variables and deploys. Sign in to the platform's CLI, and to Heroku's. Copy `fly.toml` or `railway.json` to the project root, and run the script from there:
+
+```bash
+export HEROKU_APP_NAME=my-app
+export FLY_APP_NAME=my-app        # Fly.io only: the same name as `app` in fly.toml
+node migration/migrate.js
+```
+
+From 4.6.0, which is not on npm yet:
+
+- **The variables** are read with `heroku config --json`. Without the Heroku CLI, they are read from a `.env.heroku` in the same folder, made with `heroku config --shell --app my-app > .env.heroku`. It holds your secrets: do not commit it, and delete it afterwards. With neither, the script says that there are no variables to set, and deploys without them.
+- **Values** arrive as they are and are never printed.
+- **When a variable could not be set**, nothing is deployed. The script names it, says how to set it and how to deploy by hand, and exits with 1.
+- **On Railway**, the script creates a project, for which `railway init` asks the name, and a service with the name in `HEROKU_APP_NAME`. Run again in the same folder, it goes on with that project and service. When either cannot be created, it stops and says what to do.
+
+:::caution Scripts from an earlier version
+They can change a value that holds `$`, a backtick or a quote. Generate them again, and delete the `.env.heroku` they left behind.
+:::
 
 ## See also
 

@@ -16,9 +16,9 @@ Four CLI commands cover the full local lifecycle: write code with `dev`, compile
 | `dev`           | Hot-reload dev server via `tsx watch`                                         |
 | `build`         | `tsc -p tsconfig.build.json`; rewrites alias imports in opinionated projects   |
 | `prod`          | `node` against the compiled JavaScript, with `NODE_ENV=production`            |
-| `container-dev` | Docker-compose-based development workflow (`start`, `stop`, `attach`, `shell`, `status`, `logs`) |
+| `container-dev` | Docker Compose development workflow (`start`, `stop`, `attach`, `shell`, `status`, `logs`) |
 
-All four read `expressots.config.ts` from the project root and the compile path from `tsconfig.build.json`.
+`dev`, `build` and `prod` read `expressots.config.ts` from the project root and the compile path from `tsconfig.build.json`.
 
 ## Prerequisites
 
@@ -80,15 +80,28 @@ $env:EXPRESSOTS_WATCH_POLL = "1"; expressots dev
 
 | Flag        | Alias | Default | Description                                                                |
 | ----------- | ----- | ------- | -------------------------------------------------------------------------- |
-| `--container` | `-c` | `false` | Run dev inside Docker. Generates Dockerfiles + compose if missing.          |
-| `--build`     | `-b` | `false` | (With `--container`) Rebuild the dev container before starting.             |
-| `--detach`    | `-d` | `false` | (With `--container`) Run the dev container in the background.               |
+| `--container` | `-c` | `false` | Run dev [in Docker](#dev-in-docker).                                        |
+| `--build`     | `-b` | `false` | (With `--container`) Rebuild the containers before starting.                |
+| `--detach`    | `-d` | `false` | (With `--container`) Leave the containers in the background.                |
+
+### Dev in Docker
 
 ```bash
-expressots dev --container --build --detach
+expressots dev -c          # start the project's containers
+expressots dev -c -b       # rebuild them first
+expressots dev -c -d       # leave them in the background
+
+expressots container-dev logs
+expressots container-dev stop
 ```
 
-When `--container` is set, the CLI invokes Compose v2 (`docker compose`) when available and falls back to Compose v1 (`docker-compose`). Both `Dockerfile.development` and `docker-compose.development.yml` are generated on demand.
+The CLI runs `docker compose`, or `docker-compose` where that is not there. When `Dockerfile.development` or `docker-compose.development.yml` is missing, `dev -c` writes the Docker files again, the production ones included. Commit your own changes to them first.
+
+From 4.6.0, which is not on npm yet:
+
+- `-b` works. Before, Docker Compose refused it with `unknown flag: --build`.
+- In the foreground, `dev -c` exits with the code of Docker Compose. A stop with Ctrl+C is no failure: the command waits for Compose to stop and exits with 0. Where another signal ends Compose, the exit code is 128 plus its number.
+- It exits with 1 when Docker is not running, when the containers do not start in the background, and when `docker-setup.js` fails. The CLI writes that script for a project with local `file:` dependencies.
 
 ## build
 
@@ -149,11 +162,11 @@ A [v5 preview](../v5-preview/overview.mdx#try-the-template) project builds to `d
 
 ## container-dev
 
-Compose-driven development workflow. Use this when your dev story requires sidecar services (Postgres, Redis, RabbitMQ) and you want them all running on `docker compose up`.
+Compose-driven development workflow. Use this when your dev story requires sidecar services (Postgres, Redis, RabbitMQ) and you want them all started together.
 
 | Action  | Purpose                                                  |
 | ------- | -------------------------------------------------------- |
-| `start` | (default) Boot the dev compose file in the foreground.   |
+| `start` | (default) With `-c`, start the dev compose file in the foreground. |
 | `stop`  | Stop the dev compose stack.                              |
 | `attach`| Attach to the app container's stdout.                    |
 | `shell` | Open an interactive shell inside the app container.      |
@@ -161,24 +174,32 @@ Compose-driven development workflow. Use this when your dev story requires sidec
 | `logs`  | Tail the app container's logs.                           |
 
 ```bash
-expressots container-dev start --build
-expressots container-dev logs --follow --tail 200
+expressots container-dev start -c --build
+expressots container-dev logs --tail 200
 expressots container-dev shell
 expressots container-dev stop
 ```
+
+`start` needs `-c`. Without it, the command starts nothing: it prints how to, and exits with 0.
+
+From 4.6.0, which is not on npm yet:
+
+- `attach`, `shell`, `logs` and `start -c` in the foreground exit as [`dev -c`](#dev-in-docker) does: with the code of Docker Compose, and with 0 after Ctrl+C.
+- Every action but `start` without `-c` exits with 1 when Docker is not running.
+- `container-dev` writes no compose file. When it is missing, the command exits with 1 and names the one that writes it: `expressots containerize docker --env development`. `stop` and `status` use `docker-compose.yml` instead, if there is one.
 
 ### Options
 
 | Flag              | Alias | Default                              | Description                                       |
 | ----------------- | ----- | ------------------------------------ | ------------------------------------------------- |
-| `--container`     | `-c`  | `false`                              | Force the container path. Without this, `start` only prints guidance. |
+| `--container`     | `-c`  | `false`                              | Needed by `start`. The other actions work without it. |
 | `--service`       | `-s`  | `app`                                | Service name from the compose file.               |
 | `--compose-file`  | `-f`  | `docker-compose.development.yml`     | Compose file to use.                              |
 | `--build`         | `-b`  | `false`                              | Rebuild images on `start`.                        |
 | `--detach`        | `-d`  | `false`                              | Run `start` in the background.                    |
-| `--port`          | `-p`  | (compose-driven)                     | Override the host port for `start`.               |
-| `--debug-port`    |       | `9229`                               | Expose the Node inspector on this port.           |
-| `--watch`         | `-w`  | `true`                               | Mount source for live edits.                      |
+| `--port`          | `-p`  | (compose-driven)                     | Set `PORT` for Docker Compose on `start`. The generated compose file has fixed ports: write `${PORT:-3000}` in it to use this. |
+| `--debug-port`    |       | `9229`                               | Set `DEBUG_PORT` for Docker Compose, in the same way. |
+| `--watch`         | `-w`  | `true`                               | Say at the start that hot reload is on. The mount is in the compose file. |
 | `--follow`        |       | `true`                               | `logs` follow mode.                               |
 | `--tail`          |       | `100`                                | `logs` tail line count.                           |
 

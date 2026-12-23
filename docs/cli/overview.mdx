@@ -17,7 +17,7 @@ The ExpressoTS CLI (`@expressots/cli`) is a single binary that covers the full l
 
 | Requirement | Version       |
 | ----------- | ------------- |
-| Node.js     | `>= 20.18.0`  |
+| Node.js     | `>= 20.19.0`  |
 | Package mgr | npm, yarn, pnpm, or bun (bun is unavailable on Windows for `expressots new`) |
 
 ## Installation
@@ -73,6 +73,9 @@ The CLI is grouped by what stage of the app's life it serves.
 
 | Command     | Alias | Purpose                                                            | Page |
 | ----------- | ----- | ------------------------------------------------------------------ | ---- |
+| `check`     | (none) | Check that modules, routes and dependencies resolve, without starting the application | [check](./check.mdx) |
+| `inspect`   | (none) | Print routes, controllers, providers, middleware, modules and dependencies. In a v4 project they are read from source with `@expressots/studio`, which must be installed | [inspect](./inspect.mdx) |
+| `openapi`   | (none) | Write an OpenAPI 3.1 document, or with `--fail-on-drift` compare one with the application in CI. In a v4 project it installs `@expressots/studio` if missing | [openapi](../features/openapi.mdx) |
 | `upgrade`   | (none) | Move a v4 project to the v5 API: show what each module becomes and what blocks the rest, and with `--write` change the files | [upgrade](./upgrade.mdx) |
 | `llms`      | (none) | Print the installed framework's guidance for AI coding tools. In a v5 preview project it prints the v5 API alone. `--package` names another package | (none) |
 | `info`      | `i`   | Print OS, Node, CLI bundle version, and project info from `package.json` | [info](./info.mdx#info) |
@@ -85,8 +88,8 @@ These apply across the CLI:
 
 | Convention                                  | Detail                                                                                   |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| **No global `--version`**                   | The CLI deliberately does not expose `expressots --version`. Use `expressots info` or `npm list -g @expressots/cli`. |
-| **`expressots.config.ts` is required**      | For `dev`, `build`, `prod`, and `generate`. The CLI walks up from `cwd` until it finds the file. |
+| **`--version`, `-V`**                       | Prints the version of the CLI. [`expressots info`](./info.mdx#info) adds the project and the environment. |
+| **`expressots.config.ts` is required**      | For `dev`, `build`, `prod`, `generate`, `check` and `upgrade`. The CLI walks up from `cwd` until it finds the file. |
 | **`tsconfig.build.json` with `outDir`**     | Required for `build` and `prod`. The CLI creates `outDir` if it doesn't exist.            |
 | **Strict yargs mode**                       | Unknown flags or commands fail fast, no silent typos.                                    |
 | **A subcommand is always required**         | Running `expressots` with no arguments prints the help and exits.                         |
@@ -186,6 +189,7 @@ expressots build && expressots prod
 - [`new`](./new.mdx): create a project from a template.
 - [`generate`](./generate.mdx): scaffold a resource.
 - [`running`](./running.mdx): `dev`, `build`, `prod`, and the Docker container workflow.
+- [`check`](./check.mdx) and [`inspect`](./inspect.mdx): find wiring mistakes, and see the project's structure.
 - [`providers`](./providers.mdx): `add`, `remove`, `create`.
 - [`studio`](./studio.mdx): launch the Studio UI from the CLI.
 - [`containerize`](./containerize.mdx), [`cicd`](./cicd.mdx), [`migrate`](./migrate.mdx), [`costs`](./costs.mdx): production-ready DevOps artifacts.
