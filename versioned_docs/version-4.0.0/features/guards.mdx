@@ -668,14 +668,20 @@ describe("MyAuthProvider", () => {
 Test guards in a real application:
 
 ```typescript
+import { randomBytes } from "node:crypto";
 import { bootstrap } from "@expressots/core";
+import jwt from "jsonwebtoken";
 import { App } from "./app";
+
+// A secret of its own, new in each run
+const TEST_JWT_SECRET = randomBytes(48).toString("base64");
 
 describe("Guards E2E", () => {
     let app: Awaited<ReturnType<typeof bootstrap>>;
     let port: number;
 
     beforeAll(async () => {
+        process.env.JWT_SECRET = TEST_JWT_SECRET; // read when the app starts
         app = await bootstrap(App, { port: 0 });
         port = await app.getPort();
     });
@@ -749,7 +755,7 @@ describe("Guards E2E", () => {
 
 async function getTestToken(payload: any): Promise<string> {
     // Generate a test JWT token
-    return jwt.sign(payload, process.env.JWT_SECRET, { audience: "access" });
+    return jwt.sign(payload, TEST_JWT_SECRET, { audience: "access" });
 }
 ```
 
