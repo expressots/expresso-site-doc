@@ -351,13 +351,14 @@ async isInRole(role: string): Promise<boolean> {
 
 ## Auth Provider
 
-Implement an `AuthProvider` to integrate with your authentication system. The provider resolves a `Principal` for each request via `getUser()`, and the `Principal` itself answers the authorization questions:
+Implement an `AuthProvider` to integrate with your authentication system. The provider resolves a `Principal` for each request via `getUser()`, and the `Principal` itself answers the authorization questions. The secret comes from `src/auth/jwt-secret.ts` of the [authentication guide](../guides/authentication.mdx#step-3-implement-the-authprovider), which has no default for it:
 
 ```typescript
-import { provide } from "@expressots/core";
+import { inject, provide } from "@expressots/core";
 import { AuthProvider, Principal } from "@expressots/adapter-express";
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { JWT_SECRET } from "./jwt-secret";
 
 interface JwtClaims {
     sub: string;
@@ -367,6 +368,8 @@ interface JwtClaims {
 
 @provide(MyAuthProvider)
 export class MyAuthProvider implements AuthProvider {
+    @inject(JWT_SECRET) private readonly secret!: string;
+
     async getUser(
         req: Request,
         res: Response,
@@ -377,7 +380,7 @@ export class MyAuthProvider implements AuthProvider {
         let claims: JwtClaims | null = null;
         if (token) {
             try {
-                claims = jwt.verify(token, process.env.JWT_SECRET!) as JwtClaims;
+                claims = jwt.verify(token, this.secret) as JwtClaims;
             } catch {
                 claims = null;
             }
@@ -403,14 +406,17 @@ export class MyAuthProvider implements AuthProvider {
 
 ## Setup
 
-Configure the authorization system in your application:
+Configure the authorization system in your application. `readJwtSecret()` stops the start when `JWT_SECRET` is missing or shorter than 32 bytes:
 
 ```typescript
 import { setupAuthorizationForExpress } from "@expressots/adapter-express";
+import { JWT_SECRET, readJwtSecret } from "./auth/jwt-secret";
 import { MyAuthProvider } from "./auth/my-auth-provider";
 
 export class App extends AppExpress {
     async configureServices(): Promise<void> {
+        this.container.Container.bind(JWT_SECRET).toConstantValue(readJwtSecret());
+
         setupAuthorizationForExpress(
             this.container.Container,
             {},

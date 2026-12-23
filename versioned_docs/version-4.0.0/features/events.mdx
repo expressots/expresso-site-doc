@@ -264,9 +264,9 @@ export class RetryableHandler implements IEventHandler<UserCreatedEvent> {
 Record events for debugging and replay:
 
 ```typescript
-import { EventRecorder } from "@expressots/core";
+import { EventRecorder, inject } from "@expressots/core";
+import { controller, Get, query } from "@expressots/adapter-express";
 
-@provide(DebugController)
 @controller("/debug")
 export class DebugController {
     constructor(@inject(EventRecorder) private recorder: EventRecorder) {}
@@ -277,10 +277,9 @@ export class DebugController {
     }
 
     @Get("/events/replay")
-    replayEvents(@query("from") fromTimestamp: number) {
-        return this.recorder.replay({
-            fromTimestamp,
-        });
+    async replayEvents(@query("from") from: string) {
+        await this.recorder.replay({ fromTimestamp: Number(from) });
+        return { replayed: true };
     }
 
     @Get("/events/export")
@@ -328,9 +327,9 @@ const timeline = recorder.export("timeline");
 Track event propagation through your application:
 
 ```typescript
-import { EventFlowTracker } from "@expressots/core";
+import { EventFlowTracker, inject } from "@expressots/core";
+import { controller, Get, param } from "@expressots/adapter-express";
 
-@provide(DiagnosticsController)
 @controller("/diagnostics")
 export class DiagnosticsController {
     constructor(@inject(EventFlowTracker) private flowTracker: EventFlowTracker) {}

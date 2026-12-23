@@ -48,7 +48,7 @@ const user = await this.userRepo.findById(id);
 if (!user) throw new NotFoundError("User", id); // "User with id ... not found"
 ```
 
-`ValidationErrorClass` carries a list of `ValidationError` items (`{ property, messages, value? }`). Note that the request validation decorators (`@validatedBody` / `@validatedQuery` etc.) do **not** throw it; they answer invalid requests directly with a plain JSON 400 (see [Validation](./validation.mdx)). Throw `ValidationErrorClass` yourself when you want a validation failure to go through the exception-filter pipeline.
+`ValidationErrorClass` carries a list of `ValidationError` items (`{ property, messages, value? }`). Note that the request validation decorators (`@validatedBody` / `@validatedQuery` etc.) do **not** throw it; they answer invalid requests directly with a 400 (see [Validation](./validation.mdx#validation-error-format)). Throw `ValidationErrorClass` yourself when you want a validation failure to go through the exception-filter pipeline.
 
 ## RFC 7807 problem details
 
@@ -84,7 +84,7 @@ For a thrown `ValidationErrorClass`, the built-in `ValidationErrorFilter` respon
 }
 ```
 
-By contrast, the 400 responses produced by the request validation decorators (`@validatedBody` etc.) are plain `application/json`, not `application/problem+json`; see [Validation](./validation.mdx#validation-error-format).
+The 400 responses of the request validation decorators (`@validatedBody` etc.) do not pass through the filters. With `setErrorHandler({ problemJson: true })` they are `application/problem+json`, with or without exception filters. Without `problemJson: true` they are plain `application/json`. [Validation](./validation.mdx#validation-error-format) shows both bodies.
 
 Need a different shape? Register a custom filter that sets its own body (and, if needed, its own Content-Type before calling `sendErrorResponse`): see **[Exception filters](./exception-filters.mdx)**.
 
@@ -140,7 +140,7 @@ export class App extends AppExpress {
 
 With `enableExceptionFilters: true`, every imported class decorated with `@Catch()` is auto-discovered, including the built-in `AppErrorFilter`, `NotFoundFilter`, `ValidationErrorFilter`, and `GlobalExceptionFilter` shipped by `@expressots/core`. Custom filters are registered with the `@Catch()` decorator: see **[Exception filters](./exception-filters.mdx)**.
 
-Calling `setErrorHandler()` with no options (or omitting `enableExceptionFilters`) installs a minimal default handler that responds with `{ "code": <status>, "error": "<message>" }` as plain JSON.
+Without `enableExceptionFilters`, `setErrorHandler()` installs a minimal default handler that responds with `{ "code": <status>, "error": "<message>" }` as plain JSON. With `problemJson: true` it answers with a [problem document](../errors/index.mdx) instead.
 
 `showStackTrace` controls whether stack traces are written to the logs. `GlobalExceptionFilter` additionally includes the stack in the response body when `NODE_ENV` is `development` or `test`.
 
@@ -166,5 +166,5 @@ async execute(data: ICreateUserRequestDTO) {
 
 - **[Exception filters](./exception-filters.mdx)**: `@Catch`, `@UseFilters`, custom global filters, removing RFC 7807.
 - **[Status codes](./status-code.mdx)**: the `StatusCode` enum used everywhere.
-- **[Validation](./validation.mdx)**: request validation and its plain JSON 400 error format.
+- **[Validation](./validation.mdx)**: request validation and the body of its 400 responses.
 - **[Logging](./logging.mdx)**: structured error logs and redaction.
