@@ -47,6 +47,28 @@ A controller keeps no state: one instance answers every request, unless it is ma
 | `public` | The application's guards do not apply to this route |
 | `middleware` | micro middleware for this route alone, such as [`rateLimit()`](./middleware.mdx#rate-limit) |
 
+### A misspelled option
+
+A route takes only the options listed here. A name that is not one of them does not compile, and if nothing checks your types (`npm run dev` and `expressots check` do not), the application does not start:
+
+```text
+DELETE /invoice/:id (Invoices.remove) has no option "guard".
+  Requested by: DELETE /invoice/:id (Invoices.remove)
+  Fix: Did you mean guards? The options are body, params, query, headers, status, middleware, maxBodySize, guards, interceptors, public.
+  Code: EXP4006
+```
+
+A route's options can be kept in a const or spread in: they are checked too, and type the handler as if written in place.
+
+The start also refuses a wrong name in `@controller()`, `defineController()` and `createApp()`, with [EXP4006](../errors/codes/exp4006.mdx#an-option-that-does-not-exist). Written in place, it does not compile there either. In a const or a spread that has right names too, it compiles, and only the start refuses it.
+
+A function of your own that is generic over a route's options, and passes them on, does not compile. Take `RouteOptions`, or call the decorator directly:
+
+```ts
+const list = <O extends RouteOptions>(options: O) => GET("/", options); // does not compile
+const list = (options: RouteOptions) => GET("/", options);              // compiles
+```
+
 ## The handler's object
 
 Standard decorators have no parameter decorators, so v4's `@body()`, `@param()` and the rest become members of one object, with the same names:

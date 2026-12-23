@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP4006: option is not valid. What it me
 
 A function was given an option, or a cookie's name or value, that it cannot use. The message says which. Raised as an error, in every environment:
 
-- **At start**, by the [middleware of `@expressots/micro`](../../v5-preview/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, by the `trustProxy` option of `serve()` and `toNodeHandler()`, and by the [`maxBodySize`](../../v5-preview/routes.mdx#body-size-and-uploads) of `createApp()`, `micro()` or a route. The application does not start.
+- **At start**, by the [middleware of `@expressots/micro`](../../v5-preview/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, by the `trustProxy` option of `serve()` and `toNodeHandler()`, by the [`maxBodySize`](../../v5-preview/routes.mdx#body-size-and-uploads) of `createApp()`, `micro()` or a route, and by `createApp()` for [an option that does not exist](#an-option-that-does-not-exist). The application does not start.
 - **While a request is answered**, usually, by [`cookie()`](../../v5-preview/routes.mdx#cookies) of `@expressots/core/next`, when it is called, and by a `ctx.maxBodySize` that a middleware set, when the body is read. That request is answered with 500.
 
 An option has a value that cannot be used, or a name the function does not have. In middleware, sending no header, or a wrong one, would look like protection that is not there.
@@ -37,5 +37,20 @@ Do what the message's `Fix` line says. The usual causes:
 | `maxBodySize: Number(process.env.MAX_BODY)`, with the variable not set | A default: `Number(process.env.MAX_BODY ?? 1_048_576)`. See [Body size and uploads](../../v5-preview/routes.mdx#body-size-and-uploads) |
 | `cookie()` with `sameSite: "none"` and `secure: false` | Leave `secure` out: it is on by default. See [Cookies](../../v5-preview/routes.mdx#cookies) |
 | `scriptSrc: ["self"]` | The keyword in single quotes: `["'self'"]` |
+
+### An option that does not exist
+
+`… has no option "guard"`: the options of a route, a controller or `createApp()` hold a name ExpressoTS does not know. It stops the start because an ignored `guards` would leave the route open to everyone.
+
+```text
+DELETE /invoice/:id (Invoices.remove) has no option "guard".
+  Requested by: DELETE /invoice/:id (Invoices.remove)
+  Fix: Did you mean guards? The options are body, params, query, headers, status, middleware, maxBodySize, guards, interceptors, public.
+  Code: EXP4006
+```
+
+The first line names the route, the controller or `createApp()`. The fix names the nearest option, when one is close, and lists all of them. Correct the name, or remove it. If you keep data of your own beside the options, take it out before you pass them.
+
+[A misspelled option](../../v5-preview/routes.mdx#a-misspelled-option) says what the compiler finds before the start does.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).
