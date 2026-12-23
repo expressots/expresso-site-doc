@@ -69,7 +69,6 @@ If you skip the schema, the decorator just injects the value (same as the legacy
 
 ```typescript
 import { z } from "zod";
-import { provide } from "@expressots/core";
 import { controller, Post, validatedBody } from "@expressots/adapter-express";
 
 const CreateUserSchema = z.object({
@@ -79,7 +78,6 @@ const CreateUserSchema = z.object({
 });
 type CreateUserDTO = z.infer<typeof CreateUserSchema>;
 
-@provide(UsersController)
 @controller("/users")
 export class UsersController {
     @Post("/")
@@ -96,7 +94,6 @@ export class UsersController {
 
 ```typescript
 import * as yup from "yup";
-import { provide } from "@expressots/core";
 import { controller, Post, validatedBody } from "@expressots/adapter-express";
 
 const CreateUserSchema = yup.object({
@@ -106,7 +103,6 @@ const CreateUserSchema = yup.object({
 });
 type CreateUserDTO = yup.InferType<typeof CreateUserSchema>;
 
-@provide(UsersController)
 @controller("/users")
 export class UsersController {
     @Post("/")
@@ -122,7 +118,6 @@ export class UsersController {
 
 ```typescript
 import { IsEmail, IsString, MinLength } from "class-validator";
-import { provide } from "@expressots/core";
 import { controller, Post, validatedBody } from "@expressots/adapter-express";
 
 export class CreateUserDTO {
@@ -138,7 +133,6 @@ export class CreateUserDTO {
     password!: string;
 }
 
-@provide(UsersController)
 @controller("/users")
 export class UsersController {
     @Post("/")
@@ -152,14 +146,13 @@ export class UsersController {
 
 </Tabs>
 
-The behaviour is identical for every flavour: a request with an invalid body is rejected before your handler runs with a `400` plain JSON response formatted by the validation system (see [Validation error format](#validation-error-format) below).
+The behaviour is identical for every flavour: a request with an invalid body is answered with a `400` before your handler runs. See [Validation error format](#validation-error-format) for the body.
 
 ## Validating query / params / headers
 
 ```typescript
 import { z } from "zod";
 import { controller, Get, validatedQuery, validatedParam } from "@expressots/adapter-express";
-import { provide } from "@expressots/core";
 
 const ListQuery = z.object({
     page: z.coerce.number().int().min(1).default(1),
@@ -168,7 +161,6 @@ const ListQuery = z.object({
 
 const UserId = z.string().uuid();
 
-@provide(UsersController)
 @controller("/users")
 export class UsersController {
     @Get("/")
@@ -266,7 +258,54 @@ this.Middleware.addValidation({ adapters: [MyCustomAdapter] });
 
 ## Validation error format
 
-When request validation fails, the framework formats the `ValidationFieldError[]` with `HelpfulErrorFormatter` and responds with `res.status(400).json(...)`. The response is plain `application/json` (validation responses do not use `application/problem+json`). The default `helpful` format includes the received value, an example, and a hint per error:
+A request that fails validation is answered with 400. `setErrorHandler()` decides how it is sent:
+
+| In `configureServices()` | `Content-Type` | Body |
+| --- | --- | --- |
+| `this.Middleware.setErrorHandler({ problemJson: true })` | `application/problem+json` | A [problem document](../errors/validation-failed.mdx) |
+| `setErrorHandler()` without `problemJson: true`, or no call | `application/json` | The same `errors`, without `instance` and `errorCode`, and with another `type` |
+
+Projects created with `expressots new` set `problemJson: true`, from 4.4.0. In a `micro()` application, `validateBody()` always answers with the problem document.
+
+This is what the class-validator example above answers to `{ "name": "Ada", "email": "not-an-email", "password": "short" }`:
+
+<Tabs>
+
+<TabItem value="problem-json" label="With problemJson: true">
+
+```json
+{
+  "type": "https://doc.expresso-ts.com/docs/errors/validation-failed",
+  "title": "Validation Failed",
+  "status": 400,
+  "detail": "2 validation errors in fields: email, password",
+  "instance": "/users",
+  "errorCode": "EXP3003",
+  "errors": [
+    {
+      "field": "email",
+      "message": "email must be an email",
+      "code": "isEmail",
+      "received": "not-an-email",
+      "expected": "valid email address",
+      "example": "user@example.com",
+      "hint": "Check for missing @ symbol or domain"
+    },
+    {
+      "field": "password",
+      "message": "password must be longer than or equal to 8 characters",
+      "code": "minLength",
+      "received": "short",
+      "expected": "string with minimum length",
+      "hint": "Value \"short\" is too short"
+    }
+  ]
+}
+```
+
+</TabItem>
+
+<TabItem value="plain-json" label="Without it">
 
 ```json
 {
@@ -277,31 +316,38 @@ When request validation fails, the framework formats the `ValidationFieldError[]
   "errors": [
     {
       "field": "email",
-      "message": "Must be a valid email address",
-      "code": "invalid_email",
+      "message": "email must be an email",
+      "code": "isEmail",
       "received": "not-an-email",
-      "expected": "valid email format",
+      "expected": "valid email address",
       "example": "user@example.com",
-      "hint": "Must be a valid email address with @ and domain"
+      "hint": "Check for missing @ symbol or domain"
     },
     {
       "field": "password",
-      "message": "Password must be at least 8 characters",
-      "code": "min_length",
+      "message": "password must be longer than or equal to 8 characters",
+      "code": "minLength",
       "received": "short",
-      "expected": "string with at least 8 characters",
-      "example": "SecureP@ss123",
-      "hint": "Password should be at least 8 characters"
+      "expected": "string with minimum length",
+      "hint": "Value \"short\" is too short"
     }
   ]
 }
 ```
 
-Switch the shape with the `errorFormat` config option (`"helpful"`, `"simple"`, or `"rfc7807"`):
+</TabItem>
+
+</Tabs>
+
+The messages and codes come from the validation library. `received`, `expected`, `example` and `hint` are there when they are known: an error from Zod 4 has only `field`, `message` and `code`.
+
+This is the default format, `helpful`. Switch it with the `errorFormat` config option (`"helpful"`, `"simple"`, or `"rfc7807"`):
 
 ```typescript
 this.Middleware.addValidation({ errorFormat: "simple" });
 ```
+
+`errorFormat` changes the body, not the `Content-Type`: `"rfc7807"` without `problemJson: true` is still sent as `application/json`.
 
 ## See also
 
