@@ -64,7 +64,7 @@ export class App extends AppExpress {
 
 Name the class or schema in the brackets: `@validatedBody(CreateUserDTO)`. The payload is checked against it before your method runs, and a request that breaks a rule is answered with 400. This works in every build, with or without `addValidation()`.
 
-`@validatedBody()` with empty brackets checks nothing by itself. It is checked only when `addValidation()` is on, the build emits parameter types (`tsx` does not) and the type is a class with class-validator rules. From 4.6.0, which is not on npm yet, the application warns about such a handler at the start in development ([EXP3001](../errors/codes/exp3001.mdx)).
+`@validatedBody()` with empty brackets checks nothing by itself. It is checked only when `addValidation()` is on, the build emits parameter types (`tsx` does not) and the type is a class with class-validator rules. From 4.6.0, the application warns about such a handler at the start in development ([EXP3001](../errors/codes/exp3001.mdx)).
 
 ```typescript title="src/usecases/users/users.controller.ts"
 import { controller, Post, validatedBody } from "@expressots/adapter-express";

@@ -10,10 +10,10 @@ description: Validate environment variables in v4 with defineConfig + Env.* and 
 
 The v4 way to validate environment variables is the combination of:
 
-1. **`loadEnvSync()`** in `src/main.ts` to load `.env` files into `process.env`.
+1. **`loadEnvSync()`** in `src/env.ts`, the first import of `src/main.ts`, to load `.env` files into `process.env`.
 2. **`defineConfig` + `Env.*` builders** in `src/config/app.config.ts` to declare every variable, its type, default, and validation rules.
 
-If anything is missing or misshapen, configuration resolution reports a structured error block at startup. Validation runs on first access to the config (for example `appConfig.values` or `appConfig.isValid()`); in production (`throwOnError` defaults to `true` when `NODE_ENV=production`) it also throws and aborts the boot.
+If anything is missing or misshapen, configuration resolution reports a structured error block at startup. Validation runs on first access to `appConfig.values`; `appConfig.isValid()` checks without printing. The block is printed in every environment; in production (`throwOnError` defaults to `true` when `NODE_ENV=production`) it also throws and aborts the boot.
 
 ## Quick example
 
@@ -32,7 +32,7 @@ export const appConfig = defineConfig({
     },
 
     database: {
-        url: Env.url("DATABASE_URL", { required: true }),
+        url: Env.url("DATABASE_URL", { required: true, protocols: ["postgres", "postgresql"] }),
         poolSize: Env.number("DB_POOL_SIZE", { default: 10, min: 1, max: 100 }),
     },
 
@@ -49,28 +49,35 @@ export const appConfig = defineConfig({
 export type AppConfig = typeof appConfig;
 ```
 
+```typescript title="src/env.ts"
+import { loadEnvSync } from "@expressots/core";
+
+loadEnvSync();         // Load .env, .env.local, .env.${NODE_ENV} (last wins)
+```
+
 ```typescript title="src/main.ts"
-import { bootstrap, loadEnvSync } from "@expressots/core";
+import "./env";        // stays first, with the empty line
+
+import { bootstrap } from "@expressots/core";
 import { App } from "./app";
 import { appConfig } from "./config/app.config";
 
-loadEnvSync();         // Load .env, .env.local, .env.${NODE_ENV} (last wins)
-
 if (!appConfig.isValid()) {
-    process.exit(1);   // Errors were already printed as a structured block
+    console.error(appConfig.getErrors()); // Every issue at once; no secret is shown
+    process.exit(1);
 }
 
 void bootstrap(App);
 ```
 
-If `JWT_SECRET` is shorter than 32 chars, or `DATABASE_URL` is unset, or `PORT` is non-numeric, the boot fails with a single error block listing every issue at once.
+If `JWT_SECRET` is shorter than 32 chars, or `DATABASE_URL` is unset, or `PORT` is non-numeric, the application does not start, and one list names every issue.
 
 ## Mapping from the legacy provider
 
 | Legacy v2/v3 | v4 equivalent |
 | --- | --- |
 | `this.provider.register(Env)` | (not needed; configuration is always available) |
-| `Env.checkFile()` | `loadEnvSync()` in `main.ts` |
+| `Env.checkFile()` | `loadEnvSync()` in `src/env.ts` |
 | `Env.checkAll()` | Automatic during `defineConfig` resolution |
 | `Env.get("FOO")` | `appConfig.values.foo` (typed) |
 | Manual fallbacks | `Env.string("FOO", { default: "bar" })` |

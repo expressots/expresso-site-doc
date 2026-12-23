@@ -47,7 +47,7 @@ What a handler returns is the response. The status does not depend on the method
 | a `ReadableStream`, `Blob`, `ArrayBuffer` or typed array | the body, streamed |
 | anything else | JSON |
 
-From 4.6 a string is text, so one made from what a caller sent cannot run a script in a browser. 4.6.0 is not on npm yet; 4.5.2 still sends `text/html`. To send HTML, return a `Response` with its own content type, which works in every version:
+From 4.6 a string is text, so one made from what a caller sent cannot run a script in a browser. 4.5 sends it as `text/html`. To send HTML, return a `Response` with its own content type, which works in every version:
 
 ```typescript
 app.get("/", () => new Response("<h1>Hello</h1>", { headers: { "content-type": "text/html; charset=utf-8" } }));
@@ -93,7 +93,7 @@ app.get("/orders/:id", loadOrder, showOrder);
 
 A middleware answers by returning a value, as a handler does, or lets the request go on by returning `next()` (whose response it may change) or by returning nothing. It runs in the order it was added among the routes, as in Express: middleware added after a route does not run for requests that route answers. Middleware for one route goes before its handler.
 
-From 4.6.0, which is not on npm yet, `next()` resolves with the response to an error thrown further in, and never rejects. What a middleware does to a response, it does to a 404 or a 500 too. So a `try` / `catch` around `next()` no longer sees an error: read `response.status`, or answer errors in [`setErrorHandler()`](#errors). In 4.5 `next()` rejects with the error.
+From 4.6.0, `next()` resolves with the response to an error thrown further in, and never rejects. What a middleware does to a response, it does to a 404 or a 500 too. So a `try` / `catch` around `next()` no longer sees an error: read `response.status`, or answer errors in [`setErrorHandler()`](#errors). In 4.5 `next()` rejects with the error.
 
 Express middleware does not run here: `(req, res, next)` functions need `micro()` from `@expressots/adapter-express`.
 
@@ -111,7 +111,7 @@ app.use(secureHeaders(), cors({ origin: "https://app.example.com" }));
 
 ### Rate limit
 
-From 4.6.0, which is not on npm yet, `rateLimit()` from `@expressots/micro/node` answers a client past 100 requests a minute with 429 and `Retry-After`. Put it on the routes that need it, such as sign-in, not on the whole application:
+From 4.6.0, `rateLimit()` from `@expressots/micro/node` answers a client past 100 requests a minute with 429 and `Retry-After`. Put it on the routes that need it, such as sign-in, not on the whole application:
 
 ```typescript
 import { rateLimit } from "@expressots/micro/node";
@@ -147,7 +147,7 @@ The environment is `micro({ environment })` when given, else `NODE_ENV`. When ne
 
 ## Logs
 
-From 4.6.0, which is not on npm yet, what the package logs in production is one line of JSON for each entry: unexpected errors, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [Logs in production](../v5-preview/middleware.mdx#logs-in-production) lists the fields. In production `serve()` logs that it listens, so print your own "Listening on" in development only.
+From 4.6.0, what the package logs in production is one line of JSON for each entry: unexpected errors, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [Logs in production](../v5-preview/middleware.mdx#logs-in-production) lists the fields. In production `serve()` logs that it listens, so print your own "Listening on" in development only.
 
 ## Running it
 
@@ -186,7 +186,7 @@ await serve(app, { port: 3000 });
 
 `toNodeHandler(app)` gives a `node:http` request listener for a server you create yourself. Request and response bodies stream in both directions, each `Set-Cookie` stays its own header, and a request's `signal` aborts when the client goes away.
 
-From 4.6.0, which is not on npm yet, `serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work for up to 10 seconds, runs the application's `stop()` if it has one, for up to as long again, and ends the process. A v4 application given as [`fallback`](#hand-requests-to-another-application) is stopped after it, within the same time. The exit status is 0, or 1 when something was cut off or failed. In 4.5 a signal ends the process at once.
+From 4.6.0, `serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work for up to 10 seconds, runs the application's `stop()` if it has one, for up to as long again, and ends the process. A v4 application given as [`fallback`](#hand-requests-to-another-application) is stopped after it, within the same time. The exit status is 0, or 1 when something was cut off or failed. In 4.5 a signal ends the process at once.
 
 ```typescript
 await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds

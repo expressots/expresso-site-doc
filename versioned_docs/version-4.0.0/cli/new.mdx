@@ -136,6 +136,19 @@ There is no short alias — `--target` is spelled out.
 - **`--target` implies `--template`.** Passing `--target` on its own is rejected by yargs before anything is written to disk.
 - **`cloudflare` supports only `micro`.** Any other template fails with `The "cloudflare" target supports only the "micro" template.`, and it fails *before* the project directory is created — a rejected run leaves nothing behind.
 
+:::caution npm 10.9 on Node.js 22
+With `-p npm`, the install fails there with `Cannot read properties of null (reading 'edgesOut')`. This is a fault of npm. npm 11 does not have it: `npm install -g npm@11`.
+
+With npm 10.9, install with `--legacy-peer-deps`. The project's files are there already, so this finishes it:
+
+```bash
+cd edge-api
+npm install --legacy-peer-deps
+```
+
+The `name` in `package.json` is still the template's: write your own.
+:::
+
 The generated project's README and `AGENTS.md` document the runtime constraints that apply on Workers. See [Cloudflare Workers](../guides/micro-api.mdx#cloudflare-workers) in the Micro API guide for the runtime detail.
 
 ## Interactive vs silent

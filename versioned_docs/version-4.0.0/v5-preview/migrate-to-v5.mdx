@@ -8,8 +8,8 @@ description: Move a v4 application to the v5 API with expressots upgrade --write
 
 `expressots upgrade` rewrites a v4 application to `@expressots/core/next`. It shows the change first. With `--write` it moves the modules that are ready, and the others stay on v4, on the same port.
 
-:::caution Preview, not on npm yet
-The command is new in 4.6.0, which is not released: the newest version on npm is 4.5.2. The result is a [v5 preview](./overview.mdx) application, whose API can change between minor releases until 5.0.
+:::caution Preview
+The command is new in 4.6.0. The result is a [v5 preview](./overview.mdx) application, whose API can change between minor releases until 5.0.
 :::
 
 It needs `@expressots/core`, `@expressots/adapter-express` and `@expressots/cli` 4.6 or later, and the project's packages installed. `--write` also needs the project in git.

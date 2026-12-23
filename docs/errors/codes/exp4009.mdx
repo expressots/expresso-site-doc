@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP4009: class registered twice. What it
 
 # EXP4009: Class registered twice
 
-Raised as an error when the file with the class is loaded, in every environment. The application does not start. New in 4.6.0, which is not on npm yet.
+Raised as an error when the file with the class is loaded, in every environment. The application does not start. New in 4.6.0.
 
 A class has two decorators that register it with the container, such as `@provide(UserController)` and `@controller("/users")`. Each may ask for another scope, and nothing in the code would say which one counts. The message names the class, both decorators and the one to remove.
 

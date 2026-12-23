@@ -59,7 +59,7 @@ Each decorator supports two validated forms:
 - `(schema, options?)`: validate the **whole** source object against the schema.
 - `(name, schema)` (query, params, headers): extract the single named value and validate just it. Error paths are prefixed with the name (e.g. `id`), and header names are matched case-insensitively.
 
-If you skip the schema, the decorator just injects the value (same as the legacy `@body` etc.). From 4.6.0, which is not on npm yet, development warns about it at the start when the parameter's type gives no rules either ([EXP3001](../errors/codes/exp3001.mdx)). The "validated" power kicks in when you pass a schema.
+If you skip the schema, the decorator just injects the value (same as the legacy `@body` etc.). From 4.6.0, development warns about it at the start when the parameter's type gives no rules either ([EXP3001](../errors/codes/exp3001.mdx)). The "validated" power kicks in when you pass a schema.
 
 ## End-to-end examples
 

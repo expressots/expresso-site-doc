@@ -1,0 +1,45 @@
+---
+title: "EXP4004: Guarded route without authorization set up"
+description: "ExpressoTS framework code EXP4004: guarded route without authorization set up. What it means and how to fix it."
+---
+
+# EXP4004: Guarded route without authorization set up
+
+Raised as an error at the start, in every environment. The application does not start. New in 4.6.0.
+
+A route or its controller declares a guard, with `@UseGuards`, `@RequireAuthentication`, `@RequireRoles`, `@RequirePermissions` or `@RequireOwnership`, and nothing was set up to run guards. The message names the routes.
+
+```text
+The route GET /users/me (UserController.me) declares a guard, and authorization is not set up.
+  Why: GuardExecutor, GuardContextFactory, GuardMiddleware not bound in the container, so the guards could not run.
+  Fix: import setupAuthorizationForExpress from @expressots/adapter-express and call it in configureServices(): setupAuthorizationForExpress(this.container.Container, {}, this.Middleware, YourAuthProvider), where this.container is what configContainer() returned and YourAuthProvider is the class that tells who the caller is.
+  Code: EXP4004
+```
+
+Earlier versions served such a route without its guard.
+
+## Fix
+
+Call `setupAuthorizationForExpress()` in `configureServices()`:
+
+```typescript title="src/app.ts"
+import { AppExpress, setupAuthorizationForExpress } from "@expressots/adapter-express";
+import { AppModule } from "./app.module";
+import { MyAuthProvider } from "./auth/my-auth-provider";
+
+export class App extends AppExpress {
+    private readonly container = this.configContainer([AppModule]);
+
+    async configureServices(): Promise<void> {
+        setupAuthorizationForExpress(this.container.Container, {}, this.Middleware, MyAuthProvider);
+    }
+}
+```
+
+[Authorization setup](../../features/authorization.mdx) shows how to write the `AuthProvider`.
+
+If you make this call already, `Why` has another error in brackets. Correct that one. When it is about `IScopeExtractor`, [bind your own](../../features/authorization.mdx#your-own-tenant-and-session) before the call.
+
+[`expressots check`](../../cli/check.mdx) fails with this error and its code, so it can be caught in CI before a deploy.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

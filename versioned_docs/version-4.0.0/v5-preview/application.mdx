@@ -148,7 +148,7 @@ export class DatabaseProvider implements Bootstrap, Shutdown {
 
 ### What serve() prints
 
-From 4.6.0, which is not on npm yet, `serve()` logs its start and its stop in production, each as [one line of JSON](./middleware.mdx#logs-in-production). A start that fails is one line too, `The server did not start`, with the error. If nothing handles the rejection, the process then exits with status 1.
+From 4.6.0, `serve()` logs its start and its stop in production, each as [one line of JSON](./middleware.mdx#logs-in-production). A start that fails is one line too, `The server did not start`, with the error. If nothing handles the rejection, the process then exits with status 1.
 
 In development it prints no "Listening on". Print your own there, and only there:
 
@@ -164,7 +164,7 @@ For a line for each request, use [`requestLog()`](./middleware.mdx#request-log).
 
 ### Stopping
 
-From 4.6.0, which is not on npm yet, `serve()` does this on SIGTERM and SIGINT. It:
+From 4.6.0, `serve()` does this on SIGTERM and SIGINT. It:
 
 1. stops accepting requests,
 2. finishes those in progress and their `waitUntil()` work, for up to 10 seconds, and cuts off what is left,
@@ -200,7 +200,7 @@ const response = await app.handler(new Request("http://test/api/users/1"));
 
 ### The schemas of the routes
 
-From 4.6.0, which is not on npm yet, `describe()` can add the JSON Schema of each route's `body`, `params`, `query` and `headers`:
+From 4.6.0, `describe()` can add the JSON Schema of each route's `body`, `params`, `query` and `headers`:
 
 ```ts
 import { jsonSchemaOf } from "@expressots/core/next";

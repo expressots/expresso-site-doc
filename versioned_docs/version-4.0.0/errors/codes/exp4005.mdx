@@ -1,0 +1,38 @@
+---
+title: "EXP4005: CORS allows credentials for any origin"
+description: "ExpressoTS framework code EXP4005: CORS allows credentials for any origin. What it means and how to fix it."
+---
+
+# EXP4005: CORS allows credentials for any origin
+
+Raised as an error at the start, in every environment. The application does not start. New in 4.6.0.
+
+The CORS settings have `credentials: true` with an `origin` that accepts every origin: `true`, `"*"`, or a pattern that matches any.
+
+```text
+CORS is configured to allow credentials for any origin.
+  Why: the origin setting accepts every origin, and credentials: true may only be used with origins you trust.
+  Fix: list the allowed origins: cors: { origin: ["https://app.example.com"], credentials: true }. If the API needs no cookies from other sites, remove credentials: true instead.
+  Code: EXP4005
+```
+
+## Fix
+
+List the origins you trust:
+
+```typescript
+this.Middleware.applyPreset("api", {
+    security: {
+        cors: { origin: ["https://app.example.com"], credentials: true },
+        rateLimit: { windowMs: 60_000, max: 100 },
+    },
+});
+```
+
+Your `security` [takes the place of the preset's](../../features/middleware.mdx#overriding-a-preset), so name the rate limit too.
+
+If no other site sends cookies to your API, remove `credentials: true` instead. Without an `origin`, `credentials: true` has no effect.
+
+[`expressots check`](../../cli/check.mdx) fails with this error and its code, so it can be caught in CI before a deploy.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

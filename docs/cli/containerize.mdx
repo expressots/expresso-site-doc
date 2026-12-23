@@ -37,11 +37,11 @@ expressots containerize <target> [environment] [options]
 | `production`  | (default) `Dockerfile` and `docker-compose.yml`.                                               |
 | `all`         | The development and the production files, without staging.                                      |
 
-With `kubernetes` or `--include-ci`, `development` writes the production `Dockerfile` too, because both use it. `staging` writes only its own. Before 4.6.0, which is not on npm yet, `development` always writes the production files as well.
+With `kubernetes` or `--include-ci`, `development` writes the production `Dockerfile` too, because both use it. `staging` writes only its own. Before 4.6.0, `development` always wrote the production files as well.
 
 ### Files that exist already
 
-From 4.6.0, which is not on npm yet, `expressots containerize` creates the files that are missing and leaves those that exist as they are. It lists both. To write all of them again, and lose the changes in them, add `--force`.
+From 4.6.0, `expressots containerize` creates the files that are missing and leaves those that exist as they are. It lists both. To write all of them again, and lose the changes in them, add `--force`.
 
 - **A kept file may not fit a new one.** The command names the two. Compare the ports, stages and file names in them.
 - **In a project with local packages (`file:`)**, the command adds `docker:setup` to `package.json`, and `docker:build` and `docker:run` when there is a `Dockerfile`. A script that exists with another command stays, unless you add `--force`.

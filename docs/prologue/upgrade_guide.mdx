@@ -10,7 +10,7 @@ import TabItem from "@theme/TabItem";
 
 # Upgrade Guide: v3 to v4
 
-Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later).
+Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46).
 
 :::info
 v4.0.0 is officially released. Install the latest packages: `npm install @expressots/core @expressots/adapter-express`.
@@ -87,13 +87,20 @@ await bootstrap(App, {
 
 If you do **nothing**, v4 will silently skip `.env` loading and rely on `process.env` only. CI environments are auto-detected (GitHub Actions, GitLab CI, Jenkins, generic `CI=true`).
 
-> **Recommended alternative:** call `loadEnvSync()` (also from `@expressots/core`) directly in `src/main.ts` *before* `bootstrap(App)`. This is what the `application` and `application-with-events` templates do. It's an explicit, side-effect-free import that loads `.env`, `.env.${NODE_ENV}`, and the matching `.local` overrides, with no extra `bootstrap()` config to remember:
+> **Recommended alternative:** call `loadEnvSync()` (also from `@expressots/core`) in a file of its own, `src/env.ts`, and import that file first in `src/main.ts`. This is what the `application` and `application-with-events` templates do. It loads `.env`, `.env.${NODE_ENV}`, and the matching `.local` overrides before any other file runs, with no extra `bootstrap()` config to remember:
 >
-> ```typescript title="src/main.ts"
-> import { bootstrap, loadEnvSync } from "@expressots/core";
-> import { App } from "./app";
+> ```typescript title="src/env.ts"
+> import { loadEnvSync } from "@expressots/core";
 >
 > loadEnvSync();
+> ```
+>
+> ```typescript title="src/main.ts"
+> import "./env"; // stays first, with the empty line
+>
+> import { bootstrap } from "@expressots/core";
+> import { App } from "./app";
+>
 > void bootstrap(App);
 > ```
 >
@@ -315,6 +322,84 @@ pnpm test
 
 </TabItem>
 </Tabs>
+
+## Upgrading from 4.5 to 4.6
+
+Upgrade soon if you use guards, `@FileUpload()` or the `api` preset with v4: 4.6.0 has [six security fixes](#security-fixes-in-460). An application may now refuse to start where it used to start with a hole in it. The error names the place and the fix.
+
+Update every `@expressots/*` package of the project to 4.6.0. Then run [`npx expressots check`](../cli/check.mdx): it finds what stops the start, without opening a port.
+
+### What can stop the start
+
+| You see | Why | What to change |
+| --- | --- | --- |
+| [`EXP4004`](../errors/codes/exp4004.mdx) | A route declares a guard, and authorization is not set up. Until now such a route was served without the guard. | Call [`setupAuthorizationForExpress()`](../features/authorization.mdx#quick-start) in `configureServices()`. If you bind an `IScopeExtractor` of your own, [bind it before that call](../features/authorization.mdx#your-own-tenant-and-session). |
+| [`EXP4005`](../errors/codes/exp4005.mdx) | CORS allows credentials for every origin. | List your origins: `cors: { origin: ["https://app.example.com"], credentials: true }`. |
+| [`EXP4009`](../errors/codes/exp4009.mdx) | Two decorators register one class, such as `@provide(X)` beside `@controller()`. This stopped the start before too. | Remove the decorator the error names. |
+
+### What changes in an answer
+
+**A front end on another origin no longer gets its cookies through the `api` preset.** The preset does not allow credentials any more. List the origin:
+
+```typescript
+this.Middleware.applyPreset("api", {
+    security: {
+        cors: { origin: ["https://app.example.com"], credentials: true },
+        rateLimit: { windowMs: 60_000, max: 100 },
+    },
+});
+```
+
+Your `security` takes the place of the preset's, so name the rate limit too. See [Overriding a preset](../features/middleware.mdx#overriding-a-preset).
+
+**Your own filter for all errors is asked before the framework's.** With `@Catch()` or `@Catch(AppError)` it now also gets a guard's 401 and 403. Send `exception.statusCode`, not always 500.
+
+:::caution If you copied `FallbackFilter` from these docs
+Change it before you upgrade: it turns a guard's 401 and 403 into 500. Put this line first in its `catch()`:
+
+```typescript
+if (exception instanceof AppError) return;
+```
+
+The whole filter is under [Answer unexpected errors yourself](../features/exception-filters.mdx#answer-unexpected-errors-yourself).
+:::
+
+**A filter in `@UseFilters()` answers only what its `@Catch(...)` names.** Other errors of the route now go to the next filter. To answer every error, write `@Catch()` on it. See [Scoping filters](../features/exception-filters.mdx#scoping-filters-with-usefilters).
+
+**Input that was never checked can now get a 400.** A schema is applied to the value its parameter reads, also on a route inherited from a parent class. If a caller you want to serve gets a 400, correct the schema. See [Validation](../features/validation.mdx#validating-query--params--headers).
+
+**A request may stay unanswered behind `combine()` or `sequence()`.** Each middleware in them must call `next()` for the request to go on. Add the call where it is missing. See [Middleware composition](../features/middleware.mdx#middleware-composition).
+
+**An application runs as in production where it ran as in development.** The `NODE_ENV` of the process wins over the one in `.env`, and `expressots prod` sets `NODE_ENV=production`. To run it under another name, set `NODE_ENV` in the shell, such as `NODE_ENV=staging`. See [`NODE_ENV`](../cli/running.mdx#node_env).
+
+### What changes in commands
+
+| Command | You see | What to change |
+| --- | --- | --- |
+| [`expressots containerize`](../cli/containerize.mdx#files-that-exist-already) | It replaces no file. With `--env development` it writes the development files alone. | Add `--force` to write existing files again. For the production files, run it with `--env production` or `--env all`. |
+| [`expressots openapi`](../features/openapi.mdx#1-from-the-cli-headless-ci-friendly) | It exits with 1 where there is no application. It wrote an empty document before. | Run it in the folder of the application, or name the source folder with `--src`. |
+| [`container-dev`](../cli/running.mdx#container-dev) and [`dev -c`](../cli/running.mdx#dev-in-docker) | They exit with Docker Compose's exit code. They reported success before. | A script or CI job that runs them can now fail. Correct what Compose reports. |
+
+### New projects only
+
+The starters load `.env` before every other file, so a constant at the top of a file sees it. There too, `.env` wins over a variable of the shell or the server, except for `NODE_ENV`. Keep `.env` off production servers. To do the same in your project, add [`src/env.ts`](../core/bootstrap.mdx#zero-config-default-convention).
+
+### Security fixes in 4.6.0
+
+- Routes with guards were served without them when authorization was not set up, or when setting it up failed. [GHSA-4mjr-5xcr-v2rf](https://github.com/expressots/expressots/security/advisories/GHSA-4mjr-5xcr-v2rf)
+- The `api` preset allowed credentials from every origin. [GHSA-wcvg-qgh9-4xp9](https://github.com/expressots/expressots/security/advisories/GHSA-wcvg-qgh9-4xp9)
+- `@FileUpload()` answered twice, which could end the server process. [GHSA-wwfq-3h8g-58wc](https://github.com/expressots/expressots/security/advisories/GHSA-wwfq-3h8g-58wc)
+- A guard's cached answer could be reused for another caller where the application takes the request id from a header. [GHSA-hvjg-rp63-x3f4](https://github.com/expressots/expressots/security/advisories/GHSA-hvjg-rp63-x3f4)
+- With `addValidation()`, or `@Validate()` on the parameter, the request's body could replace the caller that `@principal()` gives a handler. [GHSA-jx47-43wj-jjqv](https://github.com/expressots/expressots/security/advisories/GHSA-jx47-43wj-jjqv)
+- A route inherited from a parent class was served without the validation the parent declares. [GHSA-2cj3-jw78-fp57](https://github.com/expressots/expressots/security/advisories/GHSA-2cj3-jw78-fp57)
+
+Each advisory has the affected versions and a workaround.
+
+### New in 4.6
+
+- The [v5 preview](../v5-preview/overview.mdx): the next major version's API, from `@expressots/core/next`. It changes nothing for you until you import it.
+- [`expressots upgrade`](../cli/upgrade.mdx) shows what a v4 project becomes on it.
+- [`@expressots/micro`](../guides/micro-runtime.mdx) changes in three places: a returned string is sent [as `text/plain`](../guides/micro-runtime.mdx#what-a-handler-returns), `try` / `catch` around `next()` [no longer sees an error](../guides/micro-runtime.mdx#middleware), and `serve()` reports a port in use as [`EXP4001`](../errors/codes/exp4001.mdx).
 
 ## Upgrading from 4.4 to 4.5
 

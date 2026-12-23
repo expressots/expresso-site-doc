@@ -8,7 +8,7 @@ description: expressots upgrade shows what a v4 project becomes on the v5 API an
 
 `expressots upgrade` moves a v4 project to the [v5 API](../v5-preview/overview.mdx) (`@expressots/core/next`). It reports, module by module, what stands in the way, and shows what the code becomes, as a diff. With `--write` it moves the modules that are ready. The others stay on v4, and the report says what blocks each.
 
-Without `--write` it writes no file and runs none of your code. It is new in 4.6.0, which is not on npm yet. [Migrate to v5](../v5-preview/migrate-to-v5.mdx) has the steps, and the fix of each finding.
+Without `--write` it writes no file and runs none of your code. It is new in 4.6.0. [Migrate to v5](../v5-preview/migrate-to-v5.mdx) has the steps, and the fix of each finding.
 
 ```bash
 expressots upgrade                        # what would change, for every module

@@ -40,7 +40,7 @@ The two pages that go deeper on each side are [Guards](../features/guards.mdx) a
 ## Step 1: Install dependencies
 
 ```bash
-npm install jsonwebtoken bcryptjs
+npm install jsonwebtoken bcryptjs zod
 npm install -D @types/jsonwebtoken @types/bcryptjs
 ```
 
@@ -127,8 +127,10 @@ export class JwtAuthProvider implements AuthProvider {
         }
 
         try {
-            // Refuses a refresh token, and a token that names no audience.
+            // Refuses a token signed another way, one made for something else,
+            // and one that names no audience.
             const payload = jwt.verify(header.slice(7), this.secret, {
+                algorithms: ["HS256"],
                 audience: "access",
             }) as UserDetails;
             return new AppPrincipal(payload);
@@ -159,6 +161,11 @@ export class App extends AppExpress {
     private container: AppContainer = this.configContainer([AppModule]);
 
     protected configureServices(): void {
+        // Both are in a new project already: login needs the parsed body, and a
+        // refused one is answered with 401 and a problem document.
+        this.Middleware.applyPreset("api");
+        this.Middleware.setErrorHandler({ problemJson: true });
+
         this.container.Container.bind(JWT_SECRET).toConstantValue(readJwtSecret());
 
         setupAuthorizationForExpress(
@@ -242,17 +249,15 @@ delete(@param("id") id: string) {
 The framework does not ship a login controller. You write the one your app needs. The pattern below covers login.
 
 ```typescript title="src/auth/auth.controller.ts"
-import { controller, Post, body } from "@expressots/adapter-express";
-import { inject } from "@expressots/core";
+import { controller, Post, validatedBody } from "@expressots/adapter-express";
+import { AppError, inject, StatusCode } from "@expressots/core";
 import * as bcrypt from "bcryptjs";
 import * as jwt from "jsonwebtoken";
+import { z } from "zod";
 import { UserRepository } from "../users/user.repository";
 import { JWT_SECRET } from "./jwt-secret";
 
-interface Credentials {
-    email: string;
-    password: string;
-}
+const credentials = z.object({ email: z.string(), password: z.string() });
 
 @controller("/auth")
 export class AuthController {
@@ -262,10 +267,11 @@ export class AuthController {
     ) {}
 
     @Post("/login")
-    async login(@body() dto: Credentials) {
+    async login(@validatedBody(credentials) dto: z.infer<typeof credentials>) {
         const user = await this.users.findByEmail(dto.email);
         if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
-            return { error: "Invalid credentials" };
+            // One answer for both: it does not say whether the address has an account.
+            throw new AppError("Invalid credentials", StatusCode.Unauthorized);
         }
 
         // The audience says what a token is for: JwtAuthProvider accepts "access".
@@ -275,17 +281,14 @@ export class AuthController {
             { audience: "access", expiresIn: "15m" },
         );
 
-        const refreshToken = jwt.sign({ id: user.id }, this.secret, {
-            audience: "refresh",
-            expiresIn: "7d",
-        });
-
-        return { accessToken, refreshToken };
+        return { accessToken };
     }
 }
 ```
 
-Both tokens are signed with the same secret, so each says what it is for. In a route that takes a refresh token, verify with `audience: "refresh"`.
+An unknown address and a wrong password both answer 401 with "Invalid credentials", and a body without one of the fields answers 400. An unknown address is answered sooner, because no password is compared, so limit the rate of this route.
+
+After 15 minutes the token expires, and the user signs in again.
 
 If your application already signs tokens without an audience, they are refused once you add this, and everyone signs in again.
 
@@ -358,8 +361,8 @@ See [Testing](../features/testing.mdx) for the full surface (`createTestApp`, fl
 |---|---|
 | Load `JWT_SECRET` from a secret store, with no default in the code | Hardcoded secrets leak via VCS. |
 | Use short access-token lifetimes (15 min) | Limits the blast radius of a leaked token. |
-| Give each token an `audience`, and check it | A refresh token does not pass as an access token. |
-| Rotate refresh tokens on use | Detects reuse and locks out stolen tokens. |
+| Give each token an `audience`, and check it | A token made for something else does not pass as an access token. |
+| If you add refresh tokens, give them another `audience` and rotate them on use | They do not pass as access tokens, and reuse of a stolen one is detected. |
 | Hash passwords with bcrypt cost 10+ | Slows offline attacks. |
 | Rate-limit `/auth/login` | Prevents credential stuffing. |
 | Keep [included roles](../features/authorization.mdx#roles-that-include-other-roles) in one table, read by the principal | Every guard gets the same answer. |

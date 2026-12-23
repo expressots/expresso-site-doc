@@ -228,7 +228,7 @@ export class App extends AppExpress {
 
 | Preset         | Parse                                  | Security                                        | Compression | Logger | Best for                              |
 | -------------- | -------------------------------------- | ----------------------------------------------- | ----------- | ------ | ------------------------------------- |
-| `api`          | JSON 10mb, urlencoded 10mb             | Helmet + CORS (methods/headers/credentials) + rate limit 100/min | level 6     | auto   | REST APIs, mobile/SPA backends        |
+| `api`          | JSON 10mb, urlencoded 10mb             | Helmet + CORS (methods/headers, no credentials) + rate limit 100/min | level 6     | auto   | REST APIs, mobile/SPA backends        |
 | `web`          | JSON 5mb, urlencoded 5mb, cookies      | Helmet + permissive CORS, no rate limit         | default     | auto   | Server-rendered web apps with sessions |
 | `spa`          | JSON 5mb, urlencoded 5mb               | Helmet + permissive CORS                        | default     | none   | SPA backends with static fallback     |
 | `microservice` | JSON 1mb, urlencoded 1mb               | None (assumes trusted internal network)         | level 6     | none   | Service-to-service communication      |
@@ -255,7 +255,6 @@ Below is the exact configuration each built-in preset resolves to at runtime. Us
   //   headers: "helmet" (default Helmet options)
   //   cors: {
   //     origin: true,
-  //     credentials: true,
   //     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   //     allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
   //   }
@@ -395,15 +394,17 @@ The `security` field accepts a string preset name or a full `SecurityConfig` obj
 
 | Tier | Helmet | CORS | Rate Limit |
 | --- | --- | --- | --- |
-| `"api"` | On (defaults) | `origin: true`, `credentials: true`, explicit methods + `allowedHeaders` | 100 req / 60s |
+| `"api"` | On (defaults) | `origin: true`, explicit methods + `allowedHeaders` | 100 req / 60s |
 | `"standard"` | On (defaults) | `origin: true` (permissive) | Off |
 | `"strict"` | On (defaults) | `origin: false`, `credentials: true` | 60 req / 60s |
 | `"relaxed"` | Off | `origin: true` | Off |
 | `"minimal"` | Off | `origin: true` | Off |
 
+From 4.6.0 no tier allows credentials by itself. To accept cookies from a front end on another origin, list that origin with `credentials: true`, as below. Credentials for every origin stop the start with [`EXP4005`](../errors/codes/exp4005.mdx).
+
 ### Overriding a preset
 
-`applyPreset()` accepts an override object that deep-merges with the preset defaults. Set any category to `false` to disable it, or pass an options object to tune it.
+`applyPreset()` accepts an override object. Set any category to `false` to disable it, or pass an options object to tune it. Options for `parse` and `logger` are added to the preset's. Any other category you name replaces the preset's: with your own `security`, name the `rateLimit` too, or there is none.
 
 ```typescript
 export class App extends AppExpress {
@@ -593,6 +594,8 @@ async apiHandler() {}
 @Get("/data", sequence(ValidateMiddleware, TransformMiddleware, ProcessMiddleware))
 async dataHandler() {}
 ```
+
+Each middleware in a group must call `next()` for the request to go on. From 4.6.0, a request stays unanswered where one neither calls it nor sends a response.
 
 ### Class Reference Support
 
@@ -952,7 +955,7 @@ app.use(timeout(2000, externalApiMw));    // emits a 504-style error after 2s
 
 ## Preset API
 
-Presets are applied through `this.Middleware.applyPreset(name, overrides?)`. The override object deep-merges with the preset defaults so you only need to specify what you want to change.
+Presets are applied through `this.Middleware.applyPreset(name, overrides?)`. Name only the categories you want to change. See [Overriding a preset](#overriding-a-preset) for what is kept of the preset's.
 
 ```ts
 import type { MiddlewareConfig } from "@expressots/core";
