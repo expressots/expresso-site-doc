@@ -140,7 +140,7 @@ Without it every client has the proxy's address, so all of them share one limit.
 - **In a [test](./testing.mdx#the-client-address)** with `createTestApp(app)`, every request comes from `127.0.0.1`, so they share one limit. A test that calls `app.handler()` itself gives no address: those requests share one limit too, and a warning says so.
 - **On Workers**, use Cloudflare's own rate limiting: a Worker's memory is not shared between its instances.
 
-The routes of `@expressots/auth` need [a middleware around it](./sign-in.mdx#limit-the-rate-of-sign-ins).
+The routes of `@expressots/auth`, which is not on npm yet, need [a middleware around it](./sign-in.mdx#limit-the-rate-of-sign-ins).
 
 ## Behind a proxy
 
