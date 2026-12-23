@@ -5,7 +5,10 @@ description: "ExpressoTS framework code EXP4006: option is not valid. What it me
 
 # EXP4006: Option is not valid
 
-A function of `@expressots/micro` was given an option it cannot use. The message names both. Raised as an error by the [middleware of `@expressots/micro`](../../v5-preview/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, and by the `trustProxy` option of `serve()` and `toNodeHandler()`. It is raised in every environment. The application does not start.
+A function was given an option, or a cookie's name or value, that it cannot use. The message says which. Raised as an error, in every environment:
+
+- **At start**, by the [middleware of `@expressots/micro`](../../v5-preview/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, by the `trustProxy` option of `serve()` and `toNodeHandler()`, and by the [`maxBodySize`](../../v5-preview/routes.mdx#body-size-and-uploads) of `createApp()`, `micro()` or a route. The application does not start.
+- **While a request is answered**, usually, by [`cookie()`](../../v5-preview/routes.mdx#cookies) of `@expressots/core/next`, when it is called, and by a `ctx.maxBodySize` that a middleware set, when the body is read. That request is answered with 500.
 
 An option has a value that cannot be used, or a name the function does not have. In middleware, sending no header, or a wrong one, would look like protection that is not there.
 
@@ -31,6 +34,8 @@ Do what the message's `Fix` line says. The usual causes:
 | `strictTransportSecurity: "31536000"` | `"max-age=31536000; includeSubDomains"` |
 | `trustProxy: true`, or `["0.0.0.0/0"]` | The number of proxies in front of the application, such as `1`, or [their own addresses](../../v5-preview/middleware.mdx#behind-a-proxy) |
 | `rateLimit({ windowMs: 60 })` | Milliseconds, 1000 or more: `60_000` is a minute |
+| `maxBodySize: Number(process.env.MAX_BODY)`, with the variable not set | A default: `Number(process.env.MAX_BODY ?? 1_048_576)`. See [Body size and uploads](../../v5-preview/routes.mdx#body-size-and-uploads) |
+| `cookie()` with `sameSite: "none"` and `secure: false` | Leave `secure` out: it is on by default. See [Cookies](../../v5-preview/routes.mdx#cookies) |
 | `scriptSrc: ["self"]` | The keyword in single quotes: `["'self'"]` |
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

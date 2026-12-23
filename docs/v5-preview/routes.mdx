@@ -128,7 +128,7 @@ The cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` unless you say o
 
 `cookie()` does not sign or encrypt: whoever has the cookie can read and change it. For a session use [`@expressots/auth`](./sign-in.mdx), or send only a random id and keep the rest on the server.
 
-**On `http://localhost`**, Chrome and Firefox accept a `Secure` cookie; Safari may not. Develop over HTTPS, or add `COOKIE_SECURE: z.stringbool().default(true)` to the schema you give `defineEnv()`, set `COOKIE_SECURE=false` in your own `.env`, and pass `{ secure: env.COOKIE_SECURE }`. Nothing turns it off by itself.
+**On `http://localhost`**, Chrome and Firefox accept a `Secure` cookie; Safari may not. Develop over HTTPS, or add `COOKIE_SECURE: z.stringbool().default(true)` to the schema you give [`defineEnv()`](./environment.mdx), set `COOKIE_SECURE=false` in your own `.env`, and pass `{ secure: env.COOKIE_SECURE }`. Nothing turns it off by itself.
 
 ## The validation error
 
