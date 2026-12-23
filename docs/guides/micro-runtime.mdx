@@ -208,10 +208,9 @@ With a number too high, a client can choose its address. [Behind a proxy](../v5-
 
 ### `serve()` on Bun and Deno
 
-micro's behaviour and middleware suites, and those of `serve()`, run on Bun 1.5.0 and Deno 2.9.9. Two things differ:
+micro's behaviour and middleware suites, and those of `serve()`, run on Bun 1.5.0 and Deno 2.9.9.
 
-- **Deno:** pass `request.clone()` to `fetch()`, not the request a handler was given. That fails as on Node, but the error does not name the fix.
-- **Bun:** a signal to an idle server may still print that it finishes requests in progress. It stops at once all the same.
+On Node and Deno, pass `request.clone()` to `fetch()`, not the request a handler was given: `fetch()` refuses that one.
 
 ### Hand requests to another application
 
