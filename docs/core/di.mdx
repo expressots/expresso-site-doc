@@ -33,9 +33,8 @@ The diagram below shows how the DI container, modules, controllers, use cases, a
 
 ---
 
-- The container has a default scope (`Request`) that can be overridden per module.
-- Defining a scope for a module forces all controllers under that module to share the same scope.
-- Not defining a scope for a module allows each controller to declare its own scope with `@scope()`.
+- The container has a default scope, `Request`.
+- Each request makes a new controller. Neither the scope of a module nor `@scope()` changes that: see [Controller scope](#controller-scope).
 - Providers, use cases, entities, and other classes can have independent scopes via their decorator.
 
 ## Components
@@ -180,20 +179,30 @@ export class NotificationService {
 
 ## Controller scope
 
-Controllers can declare their own scope using the `@scope()` decorator, provided the parent module does not already enforce a scope:
+Each request makes a new controller. `@scope()` on a controller and the scope of its module, as in `CreateModule([MetricsController], Scope.Singleton)`, have no effect on it. What must last between requests goes in a class of its own with `@provideSingleton()`:
 
 ```typescript
-import { scope, controller } from "@expressots/core";
+import { controller, Get } from "@expressots/adapter-express";
+import { inject, provideSingleton } from "@expressots/core";
 
-@scope("Singleton")
+@provideSingleton(HitCounter)
+export class HitCounter {
+    count = 0; // one instance for the whole application
+}
+
 @controller("/metrics")
 export class MetricsController {
-    // Singleton-scoped controller
+    constructor(@inject(HitCounter) private readonly hits: HitCounter) {}
+
+    @Get("/")
+    read() {
+        return { hits: ++this.hits.count };
+    }
 }
 ```
 
 :::info
-You cannot define a scope for a controller if the parent module already has a scope defined. The module scope takes precedence.
+With `defaultScope: "Singleton"` in the [container](#container-configuration), one instance of each controller answers every request. So does one of each `@provide()` class. None of them may then keep the data of a request in a field.
 :::
 
 ## Container configuration
