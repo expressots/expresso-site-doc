@@ -191,7 +191,7 @@ The report says what it leaves out, under "Not in this report" and in the `notRe
 - **A route whose path is not written as a string**, such as `app.get(ROUTES.users, list)`. It is named with its file, line and call.
 - **A micro application on which no route was found.** This happens when the application is reached under a name with no type, for example the result of a function of your own that calls `micro()`.
 
-Use [`check`](./check.mdx) to find out whether such an application starts.
+Use [`check`](./check.mdx) to find out whether the wiring of such an application holds.
 
 :::note
 Modules with no name, the middleware set up by calls, the routes of micro applications and `notRead` are reported since 4.4.1. In 4.4.0 only named modules, middleware classes and controllers' routes were read, so a new application showed "0 middleware, 0 modules" and a micro application showed no routes.
@@ -233,4 +233,4 @@ The scan is the one ExpressoTS Studio uses, so the project needs `@expressots/st
 
 ## Inspect or check
 
-`inspect` reads the source and tells you what is declared. [`check`](./check.mdx) starts the application and tells you whether what is declared can be resolved. A route can be listed by `inspect` in a project that `check` refuses.
+`inspect` reads the source and tells you what is declared. [`check`](./check.mdx) builds the application and tells you whether what is declared can be resolved. A route can be listed by `inspect` in a project that `check` refuses.
