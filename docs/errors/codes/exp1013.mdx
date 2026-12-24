@@ -1,0 +1,41 @@
+---
+title: "EXP1013: More than one binding matches"
+description: "ExpressoTS framework code EXP1013: more than one binding matches. What it means and how to fix it."
+---
+
+# EXP1013: More than one binding matches
+
+Raised as an error, in every environment. New in 4.6.1: before, the message had no code and no `Why` line.
+
+One provider is asked for, and the container has several under that name.
+
+```text
+Ambiguous match found for serviceIdentifier: Cache
+Registered bindings:
+...
+  Requested by: Reports (constructor argument 0)
+  Why: 3 bindings match, and one is needed: Redis, Memory, a constant value.
+  Fix: remove all but one of the bindings, or give each a name of its own with .whenTargetNamed("<name>") and ask for it with @named("<name>") on constructor argument 0 of Reports.
+  Code: EXP1013
+```
+
+## Fix
+
+- **The same class is bound twice.** Remove all but one binding. A class with `@provide()` needs no `bind()` in a module.
+- **Several implementations are meant.** Give each a name, and ask for one of them:
+
+```typescript
+bind(Cache).to(RedisCache).whenTargetNamed("redis");
+bind(Cache).to(MemoryCache).whenTargetNamed("memory");
+```
+
+```typescript
+@provide(Reports)
+export class Reports {
+    constructor(@inject(Cache) @named("redis") private readonly cache: Cache) {}
+}
+```
+
+When you ask the container directly, use `container.getNamed(Cache, "redis")`.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

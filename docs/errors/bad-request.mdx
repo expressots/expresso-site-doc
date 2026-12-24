@@ -15,7 +15,9 @@ The request could not be understood as it was sent.
 ## When it is sent
 
 - A handler throws `AppError.badRequest(message, details?)`.
-- Middleware rejects the request with a 400, for example the body parser on malformed JSON. The middleware's own message is the `detail`.
+- Middleware rejects the request with a 400, and `detail` is its message.
+- The body is not valid JSON, or not valid for its `Content-Type`. Since 4.6.1 `detail` is a fixed sentence that says so.
+- Since 4.6.1, [`@FileUpload()`](../guides/file-upload.mdx#errors) refuses an upload.
 
 ```json
 {

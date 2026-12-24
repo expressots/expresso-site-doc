@@ -35,7 +35,7 @@ A value in the request, usually its body, broke a rule of the schema or class it
 }
 ```
 
-The messages come from the validation library the schema is written in. The members of each entry depend on the format the application chose in `addValidation()`: the default has `field`, `message` and `code`, and the `rfc7807` format has `pointer`, `title` and `code`.
+Each entry has the field, the rule and the message, not the value that was sent (4.6.0 repeated it as `received`). The messages come from the validation library the schema is written in. The members of each entry depend on the format the application chose in `addValidation()`: the default has `field`, `message` and `code`, and the `rfc7807` format has `pointer`, `title` and `code`.
 
 **The application validated something itself.** A handler throws `AppError.validationFailed(errors)` or `new ValidationError(errors)`. The status is 422 and the failures are in `validationErrors`.
 

@@ -43,7 +43,8 @@ With it, these are all answered as a problem document, in every environment:
 - an error a handler or middleware throws,
 - a request for a route that does not exist (404),
 - a request whose `Content-Type` the route does not accept (415),
-- a request that fails validation (400, with the failures in `errors`).
+- a request that fails validation (400, with the failures in `errors`),
+- since 4.6.1, the [four refusals below](#refusals-that-follow-problemjson).
 
 The document also keeps `code` and `error`, the two members of the response `setErrorHandler()` sent before 4.4.0, so a client that reads them keeps working. The examples on these pages leave them out.
 
@@ -56,9 +57,40 @@ app.setErrorHandler({ problemJson: true });
 
 Projects created with `expressots new` call it already, from 4.4.0.
 
+### Refusals that follow `problemJson`
+
+With `setErrorHandler({ problemJson: true })`, these refusals are problem documents too, since 4.6.1. Without it they keep their own shape in 4.x.
+
+| Refusal | Status | What to read | Old members, until 5.0 |
+| ------- | ------ | ------------ | ---------------------- |
+| [`@FileUpload()`](../guides/file-upload.mdx) refuses an upload | 400 | `detail`, such as `File too large` | `error` |
+| [Content negotiation](../features/content-negotiation.mdx) with `strictMode: true` | 406 | `availableTypes`, the formats the route offers | `error`, `message` |
+| [`ValidateDTO`](../features/dto-validator.mdx) | 400 | `errors`, as for `@validatedBody()` | `DTO`, `errorMessage` |
+| The rate limit of [`security()`](../features/middleware.mdx) or a preset | 429 | `detail`, and the header `Retry-After` | none: it was plain text |
+
+```json
+{
+    "type": "about:blank",
+    "title": "Not Acceptable",
+    "status": 406,
+    "detail": "The requested content type is not supported",
+    "instance": "/report",
+    "availableTypes": ["text/csv"],
+    "error": "Not Acceptable",
+    "message": "The requested content type is not supported"
+}
+```
+
+- `about:blank` means that the status says it all.
+- A rate limit with a `handler` or `message` of your own keeps your answer.
+- **Clients can go on reading the old members in 4.x.** New code reads `detail` and `errors`, because 5.0 drops the old ones.
+- **One member changes its value:** `errorCode` of `ValidateDTO` is `"EXP3003"` and no longer `400`. The number is in `status`.
+
 ### With no error handler registered
 
 An application of either kind that never calls `setErrorHandler` answers an uncaught error with a problem document **outside production only**. In production it answers as it did before 4.4.0, with Express's own HTML page. That default is planned to change in 5.0.0; until then, call `setErrorHandler({ problemJson: true })` to get the same answer everywhere.
+
+This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, such as an AWS Lambda function that runs a server of its own, answers with a problem document without a `stack`. An unexpected error has a fixed `detail`.
 
 ## What reaches the client
 
@@ -90,7 +122,7 @@ An error or development warning that the framework raises ends with a line `Code
 | Code | Failure | Area |
 | ---- | ------- | ---- |
 | [`EXP1001`](./codes/exp1001.mdx) | Dependency is not bound | Dependency injection |
-| [`EXP1002`](./codes/exp1002.mdx) | Constructor parameter type is unknown | Dependency injection |
+| [`EXP1002`](./codes/exp1002.mdx) | Dependencies of a class cannot be read | Dependency injection |
 | [`EXP1003`](./codes/exp1003.mdx) | Singleton injects a request-scoped provider (v5 preview) | Dependency injection |
 | [`EXP1004`](./codes/exp1004.mdx) | Dependency cycle (v5 preview) | Dependency injection |
 | [`EXP1005`](./codes/exp1005.mdx) | `inject()` called outside the application (v5 preview) | Dependency injection |
@@ -100,6 +132,7 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP1009`](./codes/exp1009.mdx) | Two routes answer the same request (v5 preview) | Routing |
 | [`EXP1010`](./codes/exp1010.mdx) | Controller field shared between requests (v5 preview) | Dependency injection |
 | [`EXP1011`](./codes/exp1011.mdx) | Sign-in is not configured (v5 preview) | Configuration and boot |
+| [`EXP1013`](./codes/exp1013.mdx) | More than one binding matches (from 4.6.1) | Dependency injection |
 | [`EXP2001`](./codes/exp2001.mdx) | Request body was not parsed | HTTP and routing |
 | [`EXP2002`](./codes/exp2002.mdx) | Unhandled error in a request handler | HTTP and routing |
 | [`EXP2003`](./codes/exp2003.mdx) | Route not found | HTTP and routing |
@@ -121,5 +154,11 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4007`](./codes/exp4007.mdx) | Not possible on a v5 test application (v5 preview) | Testing |
 | [`EXP4008`](./codes/exp4008.mdx) | Environment is not valid (v5 preview) | Configuration and boot |
 | [`EXP4009`](./codes/exp4009.mdx) | Class registered twice (from 4.6.0) | Dependency injection |
+| [`EXP4010`](./codes/exp4010.mdx) | Preset overrides drop security settings (from 4.6.1) | Configuration and boot |
+| [`EXP4011`](./codes/exp4011.mdx) | Package of a security middleware is not installed (from 4.6.1) | Configuration and boot |
+| [`EXP4012`](./codes/exp4012.mdx) | The `csrf` option does nothing (from 4.6.1) | Configuration and boot |
+| [`EXP4013`](./codes/exp4013.mdx) | Custom scope is shared by the application (from 4.6.1) | Dependency injection |
 
 Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
+
+`EXP4010` to `EXP4013` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off.
