@@ -320,7 +320,7 @@ All three wait for `next.handle()`, so use them on routes without guards. Elsewh
 
 Since 4.6.1, it is enough to name one on the route or the controller. Before, `LoggingInterceptor` and `PerformanceInterceptor` also needed `builtIn: { performance: true, logging: true }` in `setupInterceptorsForExpress()`.
 
-If your application binds a built-in interceptor itself before the first request, that binding is the one that runs.
+If your application binds a built-in interceptor itself before the first request, that binding is the one that runs. If `builtIn` names it too, bind yours before you call `setupInterceptorsForExpress()`.
 
 To read the metrics, also call `setupInterceptorsForExpress()` in `configureServices()`. It does not need `builtIn.performance`:
 
@@ -334,7 +334,7 @@ export class App extends AppExpress {
 }
 ```
 
-A singleton binding of your own for `PerformanceInterceptorService` does the same. Without one of the two, the container gives a new, empty service, and `getMetrics()` answers `{}` without an error.
+A singleton binding of your own for `PerformanceInterceptorService`, also made in `configureServices()`, does the same. Without one of the two, the container gives a new, empty service, and `getMetrics()` answers `{}` without an error.
 
 For a time limit, use `new TimeoutInterceptor({ timeout })` on the route:
 
