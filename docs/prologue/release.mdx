@@ -31,17 +31,27 @@ New:
 
 Corrected:
 
-- **A response that fails halfway is ended**, and an [exception filter](../features/exception-filters.mdx) is asked once for each error, whatever was thrown.
+- **A response that fails halfway is ended**, and an [exception filter](../features/exception-filters.mdx) is asked once for each error, whatever was thrown. With filters on, an answer that goes on after an error is ended once nothing has been sent for a minute.
+- **A middleware in `when()` or `unless()` that rejects** is answered as an error.
+- **More errors are answered with `@expressots/micro` and in the v5 preview**: a fetch function given to `serve()` or `toNodeHandler()` that throws, an error while a schema checks `query`, `params` or `headers`, and a body that cannot be read while your code awaits something else.
+- **[`serve()`](../v5-preview/application.mdx#stopping) handles a signal during the start**, and opens no port in a run of `expressots check`.
 - **A promise of any library is awaited**, such as an ORM's query.
 - **`getAsync()` tries again** after a [singleton](../core/di.mdx) that is created asynchronously has failed.
 - **[`expressots generate`](../cli/generate.mdx#routes-of-generated-controllers)** keeps the name you type, and gives no two controllers the same route. Its [guard](../cli/generate.mdx#guard) refuses every request until you write the check, and its [interceptor](../cli/generate.mdx#interceptor) logs when the answer is sent.
 - **The [presets of `containerize`](../cli/containerize.mdx#presets)** each write an image of their own.
 - **Mocks take a class with typed constructor parameters**: see [Smart Mocks](../features/testing.mdx#smart-mocks).
-- **Studio** sends a [replay](../studio/features/replay.mdx) as the request was recorded, blanks [more fields](../studio/installation.mdx#what-is-redacted) and records a trace for every request.
+- **`createTestApp()` closes the server when the application does not start**, so the test run ends.
+- **Studio** sends a [replay](../studio/features/replay.mdx) as the request was recorded, blanks [more fields](../studio/installation.mdx#what-is-redacted) and records a trace for every request. The `traceId` of a recorded request is the id of that trace, no longer the `x-trace-id` header. When its [port is taken](../cli/studio.mdx#two-applications-on-one-machine), the application runs on without Studio and the log says so in one line.
 
 Deprecated:
 
-- **`@provideInScope()` and custom scopes** ([`EXP4013`](../errors/codes/exp4013.mdx)), and the `csrf` option of `security()` ([`EXP4012`](../errors/codes/exp4012.mdx)). Both pages say what to use instead.
+Each page says what to use instead.
+
+- **`@provideInScope()` and custom scopes** ([`EXP4013`](../errors/codes/exp4013.mdx)), and the `csrf` option of `security()` ([`EXP4012`](../errors/codes/exp4012.mdx)).
+- **`@scope()`**, and a scope given to `CreateModule()`: neither has an effect on a controller. See [Controller scope](../core/di.mdx#controller-scope).
+- **`SecurityContext`, `ISecurityContext` and `PermissionPreloaderMiddleware`**: see [Permission-Based Access](../features/guards.mdx#permission-based-access).
+- **`resource.owner` in a policy of `RequirePolicy()`**: see [Resource Ownership](../features/guards.mdx#resource-ownership).
+- **`skipModules` and `enableLogging` of `createTestApp()`** ([`EXP4015`](../errors/codes/exp4015.mdx)).
 
 ## 4.6.0 (2026-12-23)
 

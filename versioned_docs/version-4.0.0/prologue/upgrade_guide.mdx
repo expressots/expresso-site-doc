@@ -332,9 +332,15 @@ pnpm test
 ## Upgrading from 4.6.0 to 4.6.1
 
 - **[`EXP4010`](../errors/codes/exp4010.mdx), [`EXP4011`](../errors/codes/exp4011.mdx), [`EXP4012`](../errors/codes/exp4012.mdx) and [`EXP4013`](../errors/codes/exp4013.mdx) are logged at every start**, in every environment. The application starts all the same. Each page has the fix.
-- **The `limits` of `this.Middleware.upload()` count for every `@FileUpload()`.** An upload above them gets 400. To allow more on one route, [set the limit in its decorator](../guides/file-upload.mdx#limits-for-every-upload).
+- **The `limits` of `this.Middleware.upload()` count for every `@FileUpload()`.** An upload above them gets 400. To allow more on one route, [set the limit in its decorator](../guides/file-upload.mdx#limits-for-every-upload). A limit that multer refuses, such as `"10mb"`, answers every upload with 400 and is logged.
 - **With `problemJson: true`, four more refusals are problem documents**: see [the table](../errors/index.mdx#refusals-that-follow-problemjson). The 429 was plain text, and the `errorCode` of `ValidateDTO` is `"EXP3003"` instead of 400.
-- **The 400 of validation no longer repeats the value** that was sent (`received`). [`onValidationError`](../features/validation.mdx) still gets it.
+- **With exception filters and `problemJson: true`, a request that middleware refuses keeps its 4xx**, such as 400 for broken JSON or 413 for a body over the limit. It was a 500.
+- **With exception filters, a path parameter that cannot be decoded**, as in `/users/%zz`, gets 400. It was a 500.
+- **`throw null`, `throw undefined`, `throw "route"` and `throw "router"` give a 500**, like any unexpected error. They were a 404, or went on to the next route, as `next("route")` still does.
+- **Without an error handler, some applications answer an error with a problem document** instead of Express's HTML page: `createMicroAPI()` in development, and a function deployed without `NODE_ENV` that runs a server of its own. See [the default](../errors/index.mdx#with-no-error-handler-registered). An application class started with `listen()` instead of `bootstrap()` does so in production too.
+- **The `detail` for broken JSON, an unknown charset or an unknown `Content-Encoding`** is a fixed text, no longer the parser's. Compare the status.
+- **More failures are answered with a fixed sentence**, and the log has the cause: a [storage of `@FileUpload()`](../guides/file-upload.mdx#errors) that fails, a [lazy module](../features/lazy-loading.mdx) that does not load, and [`/__views`](../features/render.mdx). The `message` of a [health check](../features/health-monitoring.mdx) that throws is fixed too.
+- **The 400 of validation no longer repeats the value** that was sent (`received`). [`onValidationError`](../features/validation.mdx) still gets it. A message of yup or zod 3 that ended with the value stops before it, and a transform that fails with a `SyntaxError` or a `TypeError` says `Validation failed unexpectedly`.
 - **A 401 has `WWW-Authenticate`, and a 401 or 403 has `Cache-Control: no-store`.** See [Headers of a 401 and a 403](../features/authorization.mdx#headers-of-a-401-and-a-403).
 - **A 403 of the role and permission guards says "Access denied"**, without the name of the role or permission. The log has it.
 - **The error answers of `createProxy()` no longer name the service.** The log has [the address and the cause](../guides/micro-api.mdx#gateway).
@@ -345,11 +351,14 @@ pnpm test
 - **An `IGuardCache` of your own gets `clearScope()`** when a response closes: see [what to delete there](../features/guards.mdx#guard-caching).
 - **Tests:** `loadTest()` rejects a `concurrent` below 1, and its time assertions fail when no request succeeded. `stressTest()` gives `Infinity` when every step passed, which JSON writes as `null`. See [Load testing](../features/testing.mdx#load-testing). `skipModules` and `enableLogging` of `createTestApp()` log a warning: see [what to use instead](../features/testing.mdx#options).
 - **v5 preview, `authenticate()`:** a result other than an object, such as `true`, gets 401, and `roles` that are no array count as none. Return [`{ details, roles }`](../v5-preview/guards.mdx).
-- **v5 preview, `app.stop()`** calls `shutdown()` only on providers that started. A `bootstrap()` that fails has to [close what it opened](../v5-preview/application.mdx#appstop).
+- **v5 preview, `app.stop()`** calls `shutdown()` only on providers that started. A `bootstrap()` that fails has to [close what it opened](../v5-preview/application.mdx#appstop). Give one that can hang a time limit: after a signal, [the process ends](../v5-preview/application.mdx#stopping) without any `shutdown()`.
 - **v5 preview, `expressots openapi --fail-on-drift` reports a difference once**, such as `POST /users: responses, security changed`. Run `expressots openapi` again and commit the document. Then add again what [you had added by hand](../features/openapi.mdx#v5-preview-projects).
 - **v5 preview, interceptors:** return or await `next()` to see [the handler's error](../v5-preview/interceptors-events.mdx).
 - **`expressots new MyApp` names the package `myapp`**, and `"My App"` gives `my-app`.
-- **Files that `containerize`, `cicd` and `migrate` wrote earlier stay as they are** until you run the command again with `--force`, which loses your changes in them. A database keeps the password its volume was first started with: see [how to change it](../cli/containerize.mdx#variables-and-the-database).
+- **`expressots check` in a project on v4 and v5 exits with 1 if either half fails**: see [both halves](../cli/check.mdx#a-project-on-v4-and-v5). It checked v5's alone.
+- **`expressots upgrade` exits with 2 when it finds no module**, and says [where it looked](../cli/upgrade.mdx#exit-status).
+- **Files that `containerize`, `cicd` and `migrate` wrote earlier stay as they are** until you run the command again with `--force`, which loses your changes in them. A database keeps the password its volume was first started with: see [how to change it](../cli/containerize.mdx#variables-and-the-database). A new Compose file for production or staging starts only when `POSTGRES_PASSWORD` and the variables your application requires are set.
+- **Remove `- /app/node_modules` from an older `docker-compose.development.yml`**: with it, [a rebuild](../cli/running.mdx#dev-in-docker) runs the old packages.
 
 ## Upgrading from 4.5 to 4.6
 
