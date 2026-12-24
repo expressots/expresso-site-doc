@@ -25,146 +25,92 @@ Install the `multer` middleware using npm.
 npm i multer && npm i -D @types/multer
 ```
 
-With `multer` installed in your project, you can now use it to handle file uploads in your ExpressoTS application via `app provider` or on specific routes.
+## Upload a file
 
-## Usage example
+```typescript title="src/useCases/upload/upload.controller.ts"
+import { controller, FileUpload, Post, request } from "@expressots/adapter-express";
+import { AppError, StatusCode } from "@expressots/core";
+import type { Request } from "express";
 
-Here's an example of how to use `multer` in the `app.provider.ts` file to handle file uploads.
-
-```typescript title="Create multer object then use it in the router"
-@provide(App)
-export class App extends AppExpress {
-    protected configureServices(): void {
-        const file = this.Middleware.setupMulter({ dest: "uploads" });
-
-        this.Middleware.addMiddleware({
-            path: "/",
-            middlewares: [file.single("file")],
-        });
-    }
-}
-```
-
-In the example above, we create a `multer` object with the destination folder for storing the uploaded files. We then use the `file.single("file")` middleware to handle a single file upload with the field name `file`.
-
-Simplest use case of file upload with ExpressoTS.
-
-```typescript title="Simplest use case of file upload"
-@controller("/")
-export class AppController {
+@controller("/upload")
+export class UploadController {
     @Post("/avatar")
-    @FileUpload({ fieldName: "avatar" }, { dest: "uploads/" })
-    execute() {
-        return "File uploaded successfully";
-    }
-}
-```
-
-If Request and Response objects are not included in the method, the `@FileUpload` decorator will automatically inject them into the method providing a standard
-response using `res.send()` method.
-
-## File upload decorator
-
-You can also use the `@FileUpload` decorator to handle file uploads on specific routes.
-
-```typescript title="File upload decorator"
-@FileUpload({ fieldName: "file" }, { dest: "uploads/" })
-```
-
-## Single file upload
-
-You can handle single file uploads by specifying the `fieldName` option in the `@FileUpload` decorator.
-
-```typescript title="Single file upload"
-@controller("/")
-export class AppController {
-    @Post("/")
-    @FileUpload({ fieldName: "file" }, { dest: "uploads/" })
-    execute(@request() req: Request, @response() res: Response) {
-        return res.status(200).send("File uploaded successfully");
-    }
-}
-```
-
-In the example above, we use the `@FileUpload` decorator to handle file uploads on the `/` route. The `fieldName` option specifies the field name of the file input, and the `dest` option specifies the destination folder for storing the uploaded files.
-
-## Array of files
-
-You can also handle multiple file uploads by specifying the `maxCount` option in the `@FileUpload` decorator.
-
-```typescript title="Multiple file uploads"
-@controller("/")
-export class AppController {
-    @Post("/")
-    @FileUpload({ fieldName: "files", maxCount: 5 }, { dest: "uploads/" })
-    execute(@request() req: Request, @response() res: Response) {
-        return res.status(200).send("Files uploaded successfully");
-    }
-}
-```
-
-In the example above, we use the `maxCount` option to specify that a maximum of 5 files can be uploaded. The `fieldName` option specifies the field name of the file input, and the `dest` option specifies the destination folder for storing the uploaded files.
-
-## Multiple file fields
-
-You can handle multiple file fields by specifying the `fields` option in the `@FileUpload` decorator.
-
-```typescript title="Multiple file fields"
-@controller("/")
-export class AppController {
-    @Post("/")
     @FileUpload(
-        [
-            { fieldName: "avatar", maxCount: 1 },
-            { fieldName: "gallery", maxCount: 2 },
-        ],
-        { dest: "fields/" }
+        { fieldName: "avatar" },
+        {
+            dest: "uploads/",
+            limits: { fileSize: 5 * 1024 * 1024 },
+            fileFilter: (_req, file, cb) =>
+                cb(null, ["image/png", "image/jpeg"].includes(file.mimetype)),
+        },
     )
-    execute(@request() req: Request, @response() res: Response) {
-        return res.status(200).send("Files uploaded successfully");
+    uploadAvatar(@request() req: Request) {
+        if (!req.file) {
+            throw new AppError(
+                "Send a PNG or JPEG in the form field `avatar`",
+                StatusCode.BadRequest,
+            );
+        }
+        return { filename: req.file.filename, originalname: req.file.originalname };
     }
 }
 ```
 
-In the example above, we use an array of objects to specify multiple file fields. Each object contains the `fieldName` and `maxCount` options for the file input fields. The `dest` option specifies the destination folder for storing the uploaded files.
+The decorator is all it takes: there is nothing to register in `configureServices()`.
 
-## Any file type
+## First argument: which fields
 
-You can allow any file type to be uploaded by specifying the `fileFilter` option in the `@FileUpload` decorator.
+| First argument | Accepts | Read it from |
+| --- | --- | --- |
+| `{ fieldName: "avatar" }` | One file | `req.file` |
+| `{ fieldName: "files", maxCount: 5 }` | Up to 5 files in one field | `req.files`, an array |
+| `[{ fieldName: "avatar", maxCount: 1 }, { fieldName: "gallery", maxCount: 2 }]` | Files in several fields | `req.files`, an object by field |
+| `{ any: true }` | Files in any field | `req.files`, an array |
+| `{ none: true }`, or nothing | Text fields only | `req.body` |
 
-```typescript title="Allow any file type"
-@controller("/")
-export class AppController {
-    @Post("/")
-    @FileUpload({ any: true })
-    execute(@request() req: Request, @response() res: Response) {
-        return res.status(200).send("File uploaded successfully");
-    }
+## Second argument: multer options
+
+| Option | What it does |
+| --- | --- |
+| `dest` | The folder for the files, each with a random name. Without `dest` or `storage`, a file stays in memory as `req.file.buffer` |
+| `limits` | [multer's limits](https://github.com/expressjs/multer#limits). `fileSize` is in bytes and has no default: set it on every upload route, or [for all of them](#limits-for-every-upload) |
+| `fileFilter` | `(req, file, cb)`. `cb(null, false)` skips the file, and the handler runs without it |
+| `storage` | A multer storage engine, instead of `dest` |
+
+`file.mimetype` and `file.originalname` come from the client. Check the content of a file before you trust it, and do not use `originalname` as a path.
+
+## Limits for every upload
+
+Since 4.6.1, the `limits` of `this.Middleware.upload()` count for every `@FileUpload()`:
+
+```typescript title="src/app.ts"
+protected configureServices(): void {
+    this.Middleware.upload({ limits: { fileSize: 10 * 1024 * 1024 } });
 }
 ```
 
-In the example above, we use the `any` option to allow any file type to be uploaded. This option bypasses the default file type filter and allows all file types to be uploaded.
+A limit in the decorator wins over the global one of the same name:
 
-## No file type filter
-
-You can disable the file type filter by specifying the `disableFileFilter` option in the `@FileUpload` decorator.
-
-```typescript title="Disable file type filter"
-@controller("/")
-export class AppController {
-    @Post("/")
-    @FileUpload({ none: true })
-    execute(@request() req: Request, @response() res: Response) {
-        return res.status(200).send("No file uploaded, form data received");
-    }
-}
+```typescript
+@FileUpload({ fieldName: "video" }, { limits: { fileSize: 500 * 1024 * 1024 } })
 ```
 
-Make sure to explore the [multer](https://www.npmjs.com/package/multer) documentation for more options and configurations to handle file uploads in your ExpressoTS application.
+Only `limits` count. `destination` has no effect on `@FileUpload()` in v4, so give the decorator its own `dest` or `storage`. 5.0 will use it.
 
-The @FileUpload decorator supports all the options provided by multer.
+## Errors
 
----
+| What happens | Answer |
+| --- | --- |
+| A file is over `fileSize` | 400 `File too large` |
+| A field you did not name, or more files than `maxCount` | 400 `Unexpected file field` |
+| Your `fileFilter` calls back with an error | 400 with the message of that error |
+| The form cannot be read | 400 with what the form's parser says |
+| The files cannot be stored: a full disk, a missing folder, an error of a cloud storage | 400 `The upload could not be processed.` |
+| No file, or one that `fileFilter` skipped | The handler runs, so check `req.file` |
+
+The body is `{ "error": "File too large" }`. With [`problemJson: true`](../features/exception-filters.mdx) it is, since 4.6.1, a problem document with `detail: "File too large"`.
+
+When the files cannot be stored, or a `fileFilter` throws, the log has the route, the field and the error. An `AppError` always keeps its message.
 
 ## Support the Project
 

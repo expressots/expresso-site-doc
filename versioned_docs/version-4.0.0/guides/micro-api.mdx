@@ -406,6 +406,35 @@ app.post("/users", async (req) => {
 app.listen(3000);
 ```
 
+### Gateway
+
+`createProxy()` passes requests on to another service:
+
+```typescript
+import { micro, createProxy } from "@expressots/adapter-express";
+
+const app = micro();
+
+const users = createProxy({
+    target: "http://user-service:3001",
+    pathRewrite: (path) => path.replace("/api/users", "/users"),
+    timeout: 5000,          // 30000 by default
+    circuitBreaker: true,   // off by default
+});
+
+app.get("/api/users/:id", users.handler());
+
+app.listen(3000);
+```
+
+| What happens | Answer |
+| --- | --- |
+| The service cannot be reached | 502 |
+| It takes longer than `timeout` | 504 |
+| The circuit breaker is open | 503 |
+
+Since 4.6.1, the body names the failure and not the service. The address and the cause are in the log.
+
 ## Health Checks (Kubernetes Ready)
 
 ```typescript

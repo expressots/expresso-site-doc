@@ -28,10 +28,10 @@ into an end-to-end workflow.
 expressots containerize
 
 # 2. Build and run locally to validate.
-docker build -t myapp .
-docker run -p 3000:3000 myapp
+#    Compose names the variables it needs: set them in .env first.
+docker compose up --build
 
-# 3. Generate a CI workflow (lint, test, coverage, image build).
+# 3. Generate a CI workflow (lint, test, build, image).
 expressots cicd init github
 
 # 4. Push to your registry / deploy from CI.
@@ -55,12 +55,10 @@ This emits, in your project root:
   every dependency and runs `<package-manager> run build`; stage 2
   copies only the compiled output and pruned production
   `node_modules`.
-- `Dockerfile.development`: single-stage image with the
-  hot-reload `dev` script as `CMD`, plus debug port `9229`.
 - `docker-compose.yml`: orchestrates your app and (when detected)
   Postgres / Redis services.
-- `.dockerignore`: excludes `node_modules/`, `dist/`, build
-  artifacts, and IDE metadata from the build context.
+- `.dockerignore`: excludes `node_modules/`, `dist/`, `.env` files,
+  and IDE metadata from the build context.
 
 The CLI **detects your package manager** (npm / pnpm / yarn / bun)
 from your lock file and uses the right install/build/dev commands
@@ -83,12 +81,9 @@ expressots containerize docker production
 
 ```bash
 expressots containerize docker staging
-# → Dockerfile.staging (multi-stage shape, NODE_ENV=staging)
-# → docker-compose.yml
+# → Dockerfile.staging (multi-stage, NODE_ENV=staging)
+# → docker-compose.staging.yml
 ```
-
-Staging shares the production multi-stage shape so the artifacts
-are byte-comparable; only `NODE_ENV` differs.
 
 </TabItem>
 <TabItem value="dev" label="Development">
@@ -96,8 +91,7 @@ are byte-comparable; only `NODE_ENV` differs.
 ```bash
 expressots containerize docker development
 # → Dockerfile.development (hot reload + debug port)
-# → Dockerfile (also written, for parity)
-# → docker-compose.development.yml + docker-compose.yml
+# → docker-compose.development.yml
 ```
 
 </TabItem>
@@ -107,14 +101,13 @@ expressots containerize docker development
 
 Presets tune the base image and security posture:
 
-| Preset         | Highlights                                                            |
-| -------------- | --------------------------------------------------------------------- |
-| `minimal`      | `node:<v>-alpine`, single-stage, smallest image.                      |
-| `standard`     | Multi-stage, healthcheck, conservative defaults. **Default.**         |
-| `secure`       | Non-root user (`uid=1001`), file ownership tightened, healthcheck on. |
-| `fast-startup` | Trims healthcheck timing and unused steps.                            |
-| `multi-arch`   | Adds `--platform` build args for amd64/arm64.                         |
-| `dev`          | Optimized for development image rebuilds.                             |
+- `standard`, the default: a multi-stage build on an Alpine image,
+  with a user that is not root and a health check.
+- `minimal`: the smallest image.
+- `secure`: no npm, and files the application cannot change.
+
+The [containerize command](../cli/containerize.mdx#presets) has all of
+them.
 
 ```bash
 expressots containerize --preset secure
@@ -123,11 +116,13 @@ expressots containerize --preset secure
 ## Step 2: Validate locally
 
 ```bash
-docker build -t myapp .
-docker run -p 3000:3000 myapp
-# or
-docker compose up
+docker compose up --build
 ```
+
+Since 4.6.1, Compose asks for the variables your application requires,
+and for `POSTGRES_PASSWORD` when there is a database. Set them in the
+shell or in `.env`: see
+[Variables and the database](../cli/containerize.mdx#variables-and-the-database).
 
 If your project uses local `file:` dependencies (monorepo style),
 the CLI also wrote `docker-setup.js` and added a
@@ -145,9 +140,10 @@ expressots cicd init github       # or gitlab / circleci / jenkins / bitbucket /
 ```
 
 This writes `.github/workflows/ci.yml` (or the canonical config
-file for the chosen platform) with lint → test → coverage → build
+file for the chosen platform) with lint → test → build
 jobs already wired to your detected package manager and Node
-version.
+version. Tests that need variables take them from the secrets of the
+platform: see [Tests in CI](../cli/cicd.mdx#tests-in-ci).
 
 Need a deploy step too?
 
@@ -190,10 +186,11 @@ expressots containerize k8s production
 This writes:
 
 - `k8s/deployment.yaml`: 3-replica `Deployment` with
-  liveness/readiness probes hitting `/health` (or whichever paths
-  the analyzer found in your controllers).
+  liveness/readiness probes on your own
+  [health route](../cli/containerize.mdx#health-check), such as
+  `/api/health`. Without one, they only see whether the port is open.
 - `k8s/service.yaml`: `LoadBalancer` Service routing port 80 to
-  the analyzed app port.
+  port 3000 of the application.
 - `k8s/configmap.yaml`: placeholder `ConfigMap` with
   `NODE_ENV=production`.
 
@@ -214,9 +211,10 @@ repository.
 
 ## Step 5: Customize freely
 
-Every generated file is **owned by you** once written. Re-running
-`containerize` or `cicd init` overwrites them, so commit your
-customizations or copy them out before regenerating.
+Every generated file is **owned by you** once written. Running
+`containerize` or `cicd init` again keeps the files that exist. With
+`--force` they are written anew and your changes in them are lost, so
+commit first.
 
 Common customizations:
 
@@ -228,22 +226,16 @@ Common customizations:
 - Add post-build scans (Cosign signature, SBOM generation) to
   `cd-docker.yml` after the `Build and push` step.
 
-## Bootstrap config and env files
+## Variables and env files
 
-If your `main.ts` calls `envFileConfig({...})`, `containerize
---analyze` will:
+`.dockerignore` keeps every `.env` file but `.env.example` out of the
+image. Give the container its variables at run time, from Compose,
+Kubernetes Secrets or the dashboard of your platform.
 
-- Detect which `.env.<environment>` files exist on disk.
-- Print a warning when a file the bootstrap requires is missing
-  (the container would crash on startup otherwise).
-- Copy the right env file into the image and add it to
-  `.dockerignore`'s allow-list so it ships with the build.
-
-For a **cleaner** container build, prefer
-`envFileConfig({ skipFileLoading: true })` and inject env vars at
-runtime via Docker / Kubernetes Secrets / your PaaS dashboard. The
-analyzer recommends this when it detects you're already
-container-bound.
+If your `main.ts` passes `envFileConfig` to `bootstrap()`, set
+[`skipFileLoading: true`](../core/bootstrap.mdx) for the environments
+that run in a container. Then it reads no file there, and still checks
+that the variables in `required` are set.
 
 ## Troubleshooting
 
@@ -252,17 +244,13 @@ directory"**: re-run `expressots containerize compose` so the
 referenced `Dockerfile` is generated alongside the compose file.
 The CLI has done this automatically since v4.
 
-**`cicd init` overwrote my custom GitHub Actions**: `cicd init` is
-a generator; it always overwrites. Keep your hand-edited files
-under different names (e.g. `release.yml`) so they aren't touched.
+**`cicd init` or `containerize` does not change my file**: they keep a
+file that exists. Add `--force` to have it written anew.
 
-**The container runs as root**: switch to the `secure` preset:
-`expressots containerize --preset secure`. It generates a non-root
-user (`uid=1001`) and chowns the app directory.
+**The container runs as root**: only the development image and the
+`dev` preset do. The other presets use a user without root's rights. A
+Dockerfile from an earlier version stays as it is until you write it
+again with `--force`.
 
-**Image is huge**: the default multi-stage build copies
-`node_modules` from the builder. For an even smaller image,
-combine `--preset secure` (which uses Alpine) with a `node`
-runtime stage that only contains the compiled JS, or extend the
-generated Dockerfile to use `npm ci --omit=dev` for the runtime
-stage.
+**Image is huge**: use `--preset minimal`, which leaves out npm, type
+declarations and source maps.
