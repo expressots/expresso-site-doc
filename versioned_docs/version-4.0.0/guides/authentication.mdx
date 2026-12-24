@@ -73,6 +73,7 @@ export class AppPrincipal implements Principal<UserDetails> {
         return this.details.permissions.includes(permission);
     }
 
+    // The resource is the user's own account, as in /users/:id
     async isResourceOwner(resourceId: unknown): Promise<boolean> {
         return resourceId === this.details.id;
     }
@@ -80,7 +81,7 @@ export class AppPrincipal implements Principal<UserDetails> {
 ```
 
 :::tip
-`@RequirePermissions` calls `hasPermission`, which the `Principal` interface does not name: without it, every caller is refused. `isResourceOwner` is what `@RequireOwnership` calls. Keep the logic simple here; you can layer real resource lookups in your use case if needed.
+`@RequirePermissions` calls `hasPermission`, which the `Principal` interface does not name: without it, every caller is refused. `isResourceOwner` is what `@RequireOwnership` calls, with the id from the route. For a resource that has an owner, such as a post, it has to load the resource first: see [Resource Ownership](../features/guards.mdx#resource-ownership).
 :::
 
 ## Step 3: Implement the AuthProvider
@@ -235,6 +236,7 @@ list() {
     <TabItem value="own" label="Require ownership">
 
 ```typescript
+// In UserController: with the principal of step 2, ":id" is the id of a user.
 @Delete("/:id")
 @RequireAuthentication()
 @RequireOwnership("id")

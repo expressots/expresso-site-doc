@@ -124,7 +124,7 @@ Imported from `@expressots/core`. See **[Guards & Authorization](./guards.mdx)**
 | `@RequireAuthentication()` | Shorthand for `@UseGuards(AuthenticatedGuard)`. |
 | `@RequireRoles(...roles)` | Require at least one of the listed roles. To require all of several, list one guard per role: `@UseGuards(RequireRole("a"), RequireRole("b"))`, since every guard must pass. |
 | `@RequirePermissions(...permissions)` | Require all the listed permissions. |
-| `@RequireOwnership(paramName)` | Require the principal to own the resource identified by `paramName`. |
+| `@RequireOwnership(paramName)` | Ask the principal's `isResourceOwner()` with the value of the route parameter `paramName`, and refuse the request unless it says yes. |
 | `RequireAuth()` / `RequireRole(...roles)` / `RequirePermission(perm)` / `RequireResourceOwner(paramName)` / `RequirePolicy(policyFn)` | Guard factories, not decorators: pass them to `@UseGuards(...)`, as in `@UseGuards(RequireRole("admin"))`. |
 
 ## Events
