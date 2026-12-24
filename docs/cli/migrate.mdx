@@ -46,6 +46,7 @@ Heroku to Railway, Render and Fly.io, and Docker Compose to Kubernetes, Railway 
 | `--include-secrets` |       | `true`         | From Heroku to Railway or Render, write `env-mapping.md`. |
 | `--dry-run`         |       | `false`        | Print the steps without writing a file. |
 | `--output-dir`      | `-o`  | `./migration`  | Folder the files are written to. |
+| `--force`           |       | `false`        | New in 4.6.1. Write files that exist again, and lose the changes in them. |
 
 ## Examples
 
@@ -81,6 +82,12 @@ migration/
 
 To Fly.io, it is `fly.toml` in place of `railway.json`, and no `env-mapping.md`. To Render, it is `render.yaml`, `env-mapping.md` and the checklist, with no script. Every move has a `MIGRATION_CHECKLIST.md`.
 
+`init` and `generate` write the files that are missing and keep those that exist, since 4.6.1. `--force` writes them again, and your changes in them are lost.
+
+From Heroku, Railway and Render start the application with the `web` process of `Procfile`. When it has none, they use the `start` script of `package.json`, or else `node` and the compiled entry point. The command says which one it used.
+
+For Kubernetes, fill in the empty values of `secrets.yaml`.
+
 ## Move from Heroku with `migrate.js`
 
 To Fly.io or Railway, `migrate.js` creates the application, sets its variables and deploys. Sign in to the platform's CLI, and to Heroku's. Copy `fly.toml` or `railway.json` to the project root, and run the script from there:
@@ -104,7 +111,7 @@ From 4.6.0:
 - **On Railway**, the script creates a project, for which `railway init` asks the name, and a service with the name in `HEROKU_APP_NAME`. The variables and the deploy go to that service, also when the folder is linked to another one. Run again in the same folder, it goes on with that project and service. When either cannot be created, it stops and says what to do.
 
 :::caution Scripts from an earlier version
-They can change a value that holds `$`, a backtick or a quote, and they skip a line of `.env.heroku` they cannot read. Generate them again, and delete the `.env.heroku` they left behind.
+They can change a value that holds `$`, a backtick or a quote, and they skip a line of `.env.heroku` they cannot read. Generate them again with `--force`, and delete the `.env.heroku` they left behind.
 :::
 
 ## See also

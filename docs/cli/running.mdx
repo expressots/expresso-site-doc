@@ -106,7 +106,10 @@ From 4.6.0:
 - `dev -c` creates only the development files that are missing, and replaces no file. See [Files that exist already](./containerize.mdx#files-that-exist-already).
 - `-b` works. Before, Docker Compose refused it with `unknown flag: --build`.
 - In the foreground, `dev -c` exits with the code of Docker Compose. A stop with Ctrl+C is no failure: the command waits for Compose to stop and exits with 0. Where another signal ends Compose, the exit code is 128 plus its number.
-- It exits with 1 when Docker is not running, when the containers do not start in the background, and when `docker-setup.js` fails. The CLI writes that script for a project with local `file:` dependencies.
+- **In a project with local packages** (`file:` or `link:`), it runs `docker-setup.js` before the first build. Since 4.6.1 also with every `-b` and when an image is missing, and so does `container-dev start -c`. The script packs tarballs and folders, without `node_modules`, `.env` files and what git ignores.
+- It exits with 1 when Docker is not running, when the containers do not start in the background, and when `docker-setup.js` fails.
+
+A project from an earlier version keeps its files. Remove `- /app/node_modules` from `docker-compose.development.yml`: with it, a rebuild runs the old packages. To get the new script and Dockerfile, delete `docker-setup.js` and the Dockerfile, then run `expressots containerize`.
 
 ## build
 

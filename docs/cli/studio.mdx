@@ -40,6 +40,22 @@ expressots studio --port 4000 --agent-port 4001 --no-browser
 expressots studio --src ./apps/api/src
 ```
 
+## Two applications on one machine
+
+Each needs an agent port of its own. In the second one, set the port in `.env`:
+
+```bash title=".env"
+EXPRESSOTS_STUDIO_PORT=3335
+```
+
+Start its Studio with both ports, and set the agent URL in Studio's Settings to `ws://localhost:3335`:
+
+```bash
+npx expressots-studio start --agent-port 3335 --port 3343
+```
+
+Without a port of its own, the second application runs on without Studio, and says so in its log.
+
 ## Prerequisites
 
 - Studio activates **only** in development. Make sure `NODE_ENV` is `development` or unset.

@@ -91,6 +91,7 @@ More counts than what is named so: middleware of a package `upgrade` does not kn
 
 - **`0` is not a security check.** With an `Authenticator`, routes move that lost middleware by `--without`, and what else it refused, such as a blocked network, is gone: read [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped).
 - **With modules named,** only what blocks them or the whole application counts. `0` then does not mean that every module is on v5.
+- **A source that does not parse** is named with its file and line, and so are `expressots.config.ts`, `package.json` and `tsconfig.json`. If `upgrade` finds no module, it says which `configContainer()` is empty and where it looked.
 - **An option that does not exist** also exits with `1`, with a message and no report.
 
 ## The diff

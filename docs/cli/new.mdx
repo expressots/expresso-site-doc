@@ -15,7 +15,20 @@ Create a new ExpressoTS v4 project from one of the official templates.
 expressots new <project-name> [options]
 ```
 
-The command clones the [`expressots/templates`](https://github.com/expressots/templates) repository at the tag matching the CLI's release (e.g. `v4.0.0`) via `degit`, pre-applies a middleware preset for `application` projects, runs `<pm> install`, and rewrites `package.json#name` to the project folder.
+The command clones the [`expressots/templates`](https://github.com/expressots/templates) repository at the tag matching the CLI's release (e.g. `v4.0.0`) via `degit`, pre-applies a middleware preset for `application` projects, names the package after the project, and runs `<pm> install`.
+
+## The project name
+
+The name may be a path. The package is named after its last part:
+
+| Command | Folder | `name` in `package.json` |
+| --- | --- | --- |
+| `expressots new apps/api` | `apps/api` | `api` |
+| `expressots new .` | the current one | the name of that folder |
+| `expressots new @acme/api` | `@acme/api` | `@acme/api` |
+| `expressots new "My App"` | `My App` | `my-app` |
+
+npm refuses capitals, spaces and some other characters in a new name. Since 4.6.1 they are replaced in `package.json`, and the folder keeps its name: `MyApp` is the package `myapp`. If no name can be made, nothing is created.
 
 ## Templates
 
@@ -145,8 +158,6 @@ With npm 10.9, install with `--legacy-peer-deps`. The project's files are there 
 cd edge-api
 npm install --legacy-peer-deps
 ```
-
-The `name` in `package.json` is still the template's: write your own.
 :::
 
 The generated project's README and `AGENTS.md` document the runtime constraints that apply on Workers. See [Cloudflare Workers](../guides/micro-api.mdx#cloudflare-workers) in the Micro API guide for the runtime detail.
@@ -198,8 +209,8 @@ For preview CLIs (`-preview.x`, `-alpha.x`, `-beta.x`, `-rc.x`), if the template
 1. Resolve the template ref (`v${BUNDLE_VERSION}`, then `feature/v4.0` for previews, then `EXPRESSOTS_TEMPLATE_REF` if set).
 2. `degit expressots/templates/<template>#<ref>` into the project folder.
 3. **For `application` / `application-with-events`**: inject preset deps into `package.json`, drop preset-specific files (e.g. `graphql/schema.ts` for the GraphQL preset), and replace `// __MIDDLEWARE_PRESET_PLACEHOLDER__` in `src/app.ts` with the matching `Middleware.applyPreset(...)` call. **For `v5-preview`**: write `.env` with random tokens.
-4. `<pm> install` (skipped under `EXPRESSOTS_SKIP_INSTALL=1`).
-5. Rewrite `package.json#name` to the project folder name.
+4. Write the [name of the package](#the-project-name) to `package.json`.
+5. `<pm> install` (skipped under `EXPRESSOTS_SKIP_INSTALL=1`).
 
 ## After it finishes
 
