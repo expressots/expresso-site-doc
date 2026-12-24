@@ -152,12 +152,13 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4005`](./codes/exp4005.mdx) | CORS allows credentials for any origin (from 4.6.0) | Configuration and boot |
 | [`EXP4006`](./codes/exp4006.mdx) | Option is not valid (v5 preview) | Configuration and boot |
 | [`EXP4007`](./codes/exp4007.mdx) | Not possible on a v5 test application (v5 preview) | Testing |
-| [`EXP4008`](./codes/exp4008.mdx) | Environment is not valid (v5 preview) | Configuration and boot |
+| [`EXP4008`](./codes/exp4008.mdx) | A required environment variable or its `.env` file is missing | Configuration and boot |
 | [`EXP4009`](./codes/exp4009.mdx) | Class registered twice (from 4.6.0) | Dependency injection |
 | [`EXP4010`](./codes/exp4010.mdx) | Preset overrides drop security settings (from 4.6.1) | Configuration and boot |
 | [`EXP4011`](./codes/exp4011.mdx) | Package of a security middleware is not installed (from 4.6.1) | Configuration and boot |
 | [`EXP4012`](./codes/exp4012.mdx) | The `csrf` option does nothing (from 4.6.1) | Configuration and boot |
 | [`EXP4013`](./codes/exp4013.mdx) | Custom scope is shared by the application (from 4.6.1) | Dependency injection |
+| [`EXP4015`](./codes/exp4015.mdx) | `createTestApp()` cannot do what an option asks (from 4.6.1) | Testing |
 
 Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
 

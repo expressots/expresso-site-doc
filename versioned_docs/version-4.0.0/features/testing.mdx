@@ -44,7 +44,7 @@ describe("UserController", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App);
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
@@ -73,9 +73,24 @@ const {
 } = await createTestApp(App);
 ```
 
+### Options
+
+- `mockProviders`: replaces providers before the application starts. The real provider is not made and its `bootstrap()` does not run. This is how to keep a database out of a test.
+- `env`: environment variables for the test. `NODE_ENV` is always `test`.
+- `port`: 0 by default, which takes a free port.
+- `autoCleanup`: set it to `false` when you call `createTestApp()` inside `beforeAll()`, and call `cleanup()` in `afterAll()`.
+- `shutdown`: with `true`, `cleanup()` also stops what the providers opened, as the next section shows.
+
+**Deprecated: `skipModules` and `enableLogging`**
+
+They have no effect, and setting one logs a warning ([EXP4015](../errors/codes/exp4015.mdx)).
+
+- Instead of `skipModules`, replace what the module's providers open with `mockProviders`.
+- Instead of `enableLogging`, call `this.Middleware.logger({ disableInTest: false })` in `configureServices()`. In v5, put `requestLog()` from `@expressots/micro/middleware` in the `middleware` of `createApp()`.
+
 ### Closing what the application opened
 
-`cleanup()` closes the HTTP server. A database pool, a timer or a queue connection that a provider opened stays open, and Jest then reports that it did not exit. Since 4.6.1, pass `shutdown: true` to stop the application as a signal does:
+Without `shutdown`, `cleanup()` only closes the HTTP server. A database pool, a timer or a queue connection that a provider opened stays open, and Jest then reports that it did not exit. Since 4.6.1, pass `shutdown: true` to stop the application as a signal does:
 
 ```typescript
 let testApp: Awaited<ReturnType<typeof createTestApp>>;
@@ -89,7 +104,7 @@ afterAll(() => testApp.cleanup());
 
 `cleanup()` then runs every provider's `shutdown()` and the application's `serverShutdown()`, closes the server and removes its signal handlers. An error in a `shutdown()` is logged with the provider's name. If the start fails, what had started is shut down before `createTestApp()` rejects.
 
-ExpressoTS 5.0 does this by default. It needs `@expressots/adapter-express` 4.6.0 or later.
+An application without `stop()` is refused with [EXP4015](../errors/codes/exp4015.mdx): update `@expressots/adapter-express` to the version of `@expressots/core`. ExpressoTS 5.0 shuts down by default.
 
 :::tip v5 preview
 From 4.6.0, `createTestApp()` also takes a v5 application: `createTestApp(app)`, answered in process with no port. `autoCleanup` is off there, so call `cleanup()` in `afterAll`. See [Testing](../v5-preview/testing.mdx) in the v5 preview for what differs.
@@ -350,6 +365,12 @@ describe("Performance Tests", () => {
 });
 ```
 
+Every worker whose ramp-up delay ends within `duration` sends at least one request, and the first worker always sends one, so a result always stands for real requests. `concurrent` must be 1 or more; `loadTest()` rejects anything lower.
+
+Response times are those of successful requests. When no request succeeded they are 0, and `maxP95`, `maxP99` and `maxAverage` fail with `actual: "no successful request"`.
+
+`stressTest()` returns the first load that failed as `breakingPoint`, or `Infinity` when every step passed.
+
 ### Percentile Metrics
 
 ```typescript
@@ -381,6 +402,9 @@ test("maintains performance under load", async () => {
             maxP95: 200,         // Max 200ms p95
         },
     });
+
+    // loadTest() does not throw when one fails
+    expect(results.assertionsPassed).toBe(true);
 });
 ```
 
@@ -496,7 +520,7 @@ describe("API Tests", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App);
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
@@ -930,7 +954,7 @@ describe("User API", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App);
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
