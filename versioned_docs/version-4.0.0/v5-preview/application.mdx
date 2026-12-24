@@ -12,7 +12,7 @@ description: createApp, createModule, @provide and typed tokens, scopes, the lif
 export const app = createApp([AppModule, UserModule, AuditModule], {
   prefix: "/api",                  // before every route
   middleware: [secureHeaders(), cors({ origin: "https://app.example.com" })], // for every request
-  authenticate: JwtAuthenticator,  // who is calling, on guarded routes
+  authenticate: JwtAuthenticator,  // who is calling, on guarded routes: a class or a function
   guards: [requireAuth()],         // for every route but those marked public
   interceptors: [TimingInterceptor],
 });
@@ -117,7 +117,7 @@ Keep state that callers are meant to share in a `@provideSingleton()` provider, 
 | [EXP1004](../errors/codes/exp1004.mdx) | Providers need each other in a cycle |
 | [EXP1005](../errors/codes/exp1005.mdx) | `inject()` is called outside the container |
 | [EXP1006](../errors/codes/exp1006.mdx) | Two modules provide the same token |
-| [EXP1007](../errors/codes/exp1007.mdx) | A route has guards and `createApp()` has no `authenticate` |
+| [EXP1007](../errors/codes/exp1007.mdx) | A route has guards and `createApp()` has no [`authenticate`](./guards.mdx#who-is-calling) it can use |
 | [EXP1008](../errors/codes/exp1008.mdx) | An `@onEvent` handler is made per request |
 | [EXP1009](../errors/codes/exp1009.mdx) | Two routes answer the same request |
 | [EXP1010](../errors/codes/exp1010.mdx) | A controller field holds something requests could change |

@@ -1,0 +1,44 @@
+---
+title: "EXP4014: Middleware path fits no route"
+description: "ExpressoTS framework code EXP4014: middleware path fits no route. What it means and how to fix it."
+---
+
+# EXP4014: Middleware path fits no route
+
+Logged as a warning, or raised as an error, for a [path given to `this.Middleware.add()`](../../features/middleware.mdx#middleware-for-a-path). New in 4.6.1.
+
+- **As a warning:** no route is at the path or below it, so the middleware runs for none. It is logged once for each path, at every start, in every environment, and in [`expressots check`](../../cli/check.mdx). `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off.
+- **As an error:** Express cannot read the path. The application does not start.
+
+```text
+The middleware for path "/user" fits no route of the application.
+  Why: it is mounted at /api/user, and no route is there or below. The nearest is /api/users.
+  Fix: write path: "/users" in this.Middleware.add(). The prefix /api is put before it. A middleware that answers this path itself is fine: give it as express.Router().use(middleware), and this message ends.
+  Code: EXP4014
+```
+
+## Fix
+
+Write the path of a route, without the global prefix, as the message shows.
+
+A middleware that answers the path itself is fine. Give it as a router and the message ends:
+
+```typescript
+this.Middleware.add({ path: "/status", middlewares: [express.Router().use(status)] });
+// an object with use(); for one with handler(), write handler in its place
+this.Middleware.add({ path: "/status", middlewares: [express.Router().use(object.use.bind(object))] });
+```
+
+For a path Express cannot read:
+
+| Instead of | Write |
+| ---------- | ----- |
+| `/files/*` | `/files/*rest` |
+| `/users/:id?` | `/users{/:id}` |
+| `/users/:id(\d+)` | `/users/:id` |
+
+## When there is no warning
+
+Nothing is said when it is not certain: for a list of paths, a RegExp, or an application with a router of its own for all paths. An application built with `createMicroAPI()` gets the error only.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

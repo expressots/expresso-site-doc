@@ -332,6 +332,7 @@ pnpm test
 ## Upgrading from 4.6.0 to 4.6.1
 
 - **[`EXP4010`](../errors/codes/exp4010.mdx), [`EXP4011`](../errors/codes/exp4011.mdx), [`EXP4012`](../errors/codes/exp4012.mdx) and [`EXP4013`](../errors/codes/exp4013.mdx) are logged at every start**, in every environment. The application starts all the same. Each page has the fix.
+- **A middleware given with a [path](../features/middleware.mdx#middleware-for-a-path) runs for that path with every way of writing the prefix and the slashes**, and an entry with an empty or missing path, which was skipped before, runs for everything below the prefix. A middleware may therefore run that did not run before: look at the paths you gave to `this.Middleware.add()`, and at any [`EXP4014`](../errors/codes/exp4014.mdx) at the start.
 - **The `limits` of `this.Middleware.upload()` count for every `@FileUpload()`.** An upload above them gets 400. To allow more on one route, [set the limit in its decorator](../guides/file-upload.mdx#limits-for-every-upload). A limit that multer refuses, such as `"10mb"`, answers every upload with 400 and is logged.
 - **With `problemJson: true`, four more refusals are problem documents**: see [the table](../errors/index.mdx#refusals-that-follow-problemjson). The 429 was plain text, and the `errorCode` of `ValidateDTO` is `"EXP3003"` instead of 400.
 - **With exception filters and `problemJson: true`, a request that middleware refuses keeps its 4xx**, such as 400 for broken JSON or 413 for a body over the limit. It was a 500.
@@ -357,7 +358,7 @@ pnpm test
 - **`expressots new MyApp` names the package `myapp`**, and `"My App"` gives `my-app`.
 - **`expressots check` in a project on v4 and v5 exits with 1 if either half fails**: see [both halves](../cli/check.mdx#a-project-on-v4-and-v5). It checked v5's alone.
 - **`expressots upgrade` exits with 2 when it finds no module**, and says [where it looked](../cli/upgrade.mdx#exit-status).
-- **Files that `containerize`, `cicd` and `migrate` wrote earlier stay as they are** until you run the command again with `--force`, which loses your changes in them. A database keeps the password its volume was first started with: see [how to change it](../cli/containerize.mdx#variables-and-the-database). A new Compose file for production or staging starts only when `POSTGRES_PASSWORD` and the variables your application requires are set.
+- **Files that `containerize`, `cicd` and `migrate` wrote earlier stay as they are** until you run the command again with `--force`, which loses your changes in them. A database keeps the password its volume was first started with: see [how to change it](../cli/containerize.mdx#variables-and-the-database). A new Compose file for production or staging starts only when the variables your application requires are set, and with a database `POSTGRES_PASSWORD` too.
 - **Remove `- /app/node_modules` from an older `docker-compose.development.yml`**: with it, [a rebuild](../cli/running.mdx#dev-in-docker) runs the old packages.
 
 ## Upgrading from 4.5 to 4.6
