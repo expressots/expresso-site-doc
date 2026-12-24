@@ -319,7 +319,7 @@ Run `upgrade --write` again as modules become ready.
 
 ### no-v5-form
 
-Blocked. The fix depends on the name. For `@Version`, put `/v1` in the path. For `@RequireOwnership`, check the owner in the service. Keep a controller with `@FileUpload` or `@Render` on v4, in a module of its own, so that the others can move.
+Blocked. The fix depends on the name. For `@Version`, put `/v1` in the path. For `@RequireOwnership`, check the owner in the service. For a guard that asks `isAuthenticated()`, see [what `upgrade` needs](../cli/upgrade.mdx#the-diff). Keep a controller with `@FileUpload` or `@Render` on v4, in a module of its own, so that the others can move.
 
 To move an upload, write the route for v5 by hand, in a `createModule([...])` that `createApp()` lists. Read the file from `body`, not from `request.formData()`:
 

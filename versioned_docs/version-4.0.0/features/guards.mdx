@@ -362,7 +362,7 @@ export class ExpensiveGuard implements IGuard {
 }
 ```
 
-If you bind an `IGuardCache` of your own, it is asked with a scope that is new for each request, and nothing calls its `clearScope()`. Let its entries expire.
+To keep the results of cacheable guards yourself, bind your own `IGuardCache` before `setupAuthorizationForExpress()`. The `scope` it receives is an opaque string that belongs to one request. When the response of that request closes, the framework calls `clearScope(scope)` once: delete everything you stored under that scope there.
 
 ## Roles That Include Other Roles
 

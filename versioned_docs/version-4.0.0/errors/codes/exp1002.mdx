@@ -53,4 +53,10 @@ Missing required @inject or @multiInject annotation in: argument 0 in class Repo
 
 Since 4.6.1. The base class has `@unmanaged()` at that place, and the derived class says nothing about its own parameter. The application starts in 4.x, and 5.0 will refuse it. Add `@inject()` to the parameter, or `@unmanaged()` if it is meant to be `undefined`.
 
+Such a parameter can also get the argument of the one after it. The warning then says which, and `@inject()` on the parameter it names corrects it:
+
+```text
+Missing required @inject or @multiInject annotation in: argument 0 in class Report. It receives Clock, which is meant for argument 1, argument 1 is undefined, and ExpressoTS 5.0 will refuse it.
+```
+
 All codes are listed under [Error responses](../index.mdx#framework-codes).

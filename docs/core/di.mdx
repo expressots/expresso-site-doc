@@ -195,7 +195,7 @@ export class UserRepository extends Repository {
 
 Do not extend a class from a library: hold it in a field, as `private readonly cache = new LRUCache({ max: 100 })`. Otherwise the application stops at startup with [`EXP1002`](../errors/codes/exp1002.mdx).
 
-`@unmanaged()` is meant for the constructor it is written in, but in 4.x a derived class without parameter decorators inherits it. In a derived class with its own constructor, write `@inject()` on each parameter, or `@unmanaged()` on one that is meant to be `undefined`. In 4.x a parameter with neither is `undefined` where the base class has `@unmanaged()`, even if its type is bound. Since 4.6.1 development names it, and 5.0 will refuse it.
+`@unmanaged()` is meant for the constructor it is written in, but in 4.x a derived class without parameter decorators inherits it. In a derived class with its own constructor, write `@inject()` on each parameter, or `@unmanaged()` on one that is meant to be `undefined`. In 4.x a parameter with neither is `undefined` where the base class has `@unmanaged()`, even if its type is bound, or gets the argument meant for the parameter after it. Since 4.6.1 development names it, and 5.0 will refuse it.
 
 ## Controller scope
 
