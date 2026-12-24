@@ -53,7 +53,7 @@ expressots pipeline ...
 | `--strategy`            | `-s`  | `comprehensive`  | One of the strategies above.                                                |
 | `--include-security`    |       | `true`           | Add security scans. `--include-security=false` leaves them out.             |
 | `--include-e2e`         |       | `false`          | Add an [end-to-end job](#end-to-end-tests-in-ci).                           |
-| `--include-coverage`    |       | `true`           | Upload coverage reports (codecov / coveralls).                              |
+| `--include-coverage`    |       | `true`           | Add the [coverage step](#what-a-pipeline-runs).                             |
 | `--docker-registry`     | `-r`  | (none)           | Image registry URL for the publish stage (e.g. `ghcr.io/acme`).             |
 | `--deploy-target`       |       | `none`           | `kubernetes` / `ecs` / `cloudrun` / `railway` / `render` / `fly` / `none`.  |
 | `--branch`              | `-b`  | `main`           | Branch that triggers the pipeline.                                          |
@@ -89,7 +89,7 @@ The exact job list depends on the strategy, but a `comprehensive` GitHub Actions
 
 | Job                  | Steps                                                                                  |
 | -------------------- | -------------------------------------------------------------------------------------- |
-| `lint`               | `npm run lint`.                                                                         |
+| `lint`               | (with a `lint` script) `npm run lint`.                                                  |
 | `test`               | `npm run test`, on the version of `--node-version`.                                     |
 | `security`           | (when `--include-security`) Trivy scan of the source.                                   |
 | `e2e`                | (when `--include-e2e`, with a `test:e2e` script) Start the application and run `test:e2e`. |
@@ -97,9 +97,24 @@ The exact job list depends on the strategy, but a `comprehensive` GitHub Actions
 | `docker`             | Build the image, push it and scan it.                                                   |
 | `deploy`             | (when `--deploy-target`) Apply manifests / call platform API.                           |
 
-The `test` job also uploads the coverage to Codecov, when `--include-coverage` is on. Each job checks out the code and installs the dependencies itself.
+When the project has a [coverage step](#what-a-pipeline-runs), the `test` job also uploads the coverage to Codecov. Each job checks out the code and installs the dependencies itself.
 
 In the GitHub pipelines, every action that is not GitHub's own (`actions/*`) is named by the commit of a released version. In the GitLab, CircleCI and Bitbucket pipelines, Trivy and kubectl are images at a version and its digest. Official images, such as `node`, stay at a major version.
+
+### What a pipeline runs
+
+`cicd` and [`containerize --include-ci`](./containerize.mdx) read `package.json` when they write a pipeline. After a change of its scripts, run the command again with `--force`.
+
+| Step | Written when the project has | Runs |
+| --- | --- | --- |
+| Lint | a `lint` script | that script |
+| Format (`containerize`, GitHub) | a script such as `format:check`, or Prettier | that script, or `prettier --check` |
+| Coverage | a `coverage`, `test:coverage` or `test:cov` script, or a `test` script that ends in Jest, or in Vitest with a `@vitest/coverage-*` package | that script, or `test` with `--coverage` |
+
+- The command says which of the lint job and the coverage step it left out, and how to get it.
+- Commit the lockfile: the pipeline installs from it. The command says so when there is none, or when `.gitignore` lists it.
+- On GitHub, and on Azure with `cicd`, a critical weakness in the pushed image stops the pipeline before a deployment, when a newer version fixes it. Other weaknesses, and those in the npm of the base image, are listed. The other platforms scan no image.
+- Audits and scans of the dependencies, and uploads of reports, do not stop the pipeline. A comment in the file says so.
 
 ### Tests in CI
 
@@ -116,7 +131,7 @@ When the `test` script runs `expressots check`, as in a new v5 project, the test
 - The application starts with the `start` script, or with `node` and the compiled entry point.
 - Required variables come from the secrets of the platform.
 - On GitLab, a project that uses PostgreSQL gets its own database in `DATABASE_URL`. On the other platforms, add a database yourself.
-- With `containerize`, only the GitHub pipeline has this job, and it tests the image it pushed.
+- With `containerize`, only the GitHub pipeline has this job, and it tests the image it pushed. It does not run for a pull request: one from a fork gets no secrets, and none pushes an image.
 
 ## See also
 
