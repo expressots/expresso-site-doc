@@ -342,8 +342,8 @@ The answer names the field, the rule (`code`) and the message. Since 4.6.1 it do
 ```typescript
 this.Middleware.addValidation({
     onValidationError: (errors) => {
-        for (const { field, code, received } of errors) {
-            console.warn(field, code, received);
+        for (const { path, code, received } of errors) {
+            console.warn(path, code, received);
         }
     },
 });

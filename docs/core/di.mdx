@@ -178,6 +178,7 @@ The container reads the constructor of every class a provider extends, so each n
 
 ```typescript
 import { inject, injectable, provide, unmanaged } from "@expressots/core";
+import { DatabaseProvider } from "./database.provider";
 
 @injectable()
 export abstract class Repository {

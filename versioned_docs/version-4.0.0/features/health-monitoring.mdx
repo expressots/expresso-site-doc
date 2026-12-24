@@ -63,11 +63,13 @@ import {
     IHealthCheck,
     HealthCheckResult,
 } from "@expressots/core";
+import { Redis } from "ioredis";
 
 @provideSingleton(CacheProvider)
 export class CacheProvider implements IProvider, IHealthCheck {
     readonly name = "cache";
     readonly version = "1.0.0";
+    private readonly redis = new Redis(process.env.REDIS_URL!);
 
     async healthCheck(): Promise<HealthCheckResult> {
         const started = Date.now();
@@ -82,7 +84,7 @@ export class CacheProvider implements IProvider, IHealthCheck {
             return {
                 status: "unhealthy",
                 latency: Date.now() - started,
-                message: "The database cannot be reached",
+                message: "Redis cannot be reached",
             };
         }
     }

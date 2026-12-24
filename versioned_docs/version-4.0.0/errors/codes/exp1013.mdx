@@ -25,8 +25,12 @@ Registered bindings:
 - **Several implementations are meant.** Give each a name, and ask for one of them:
 
 ```typescript
-bind(Cache).to(RedisCache).whenTargetNamed("redis");
-bind(Cache).to(MemoryCache).whenTargetNamed("memory");
+import { ContainerModule } from "@expressots/core";
+
+export const CacheModule = new ContainerModule((bind) => {
+    bind(Cache).to(RedisCache).whenTargetNamed("redis");
+    bind(Cache).to(MemoryCache).whenTargetNamed("memory");
+});
 ```
 
 ```typescript

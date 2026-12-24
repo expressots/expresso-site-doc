@@ -539,6 +539,7 @@ export class ErrorHandlerInterceptor implements IInterceptor {
 
             this.logger.error(
                 `Error in ${request.method} ${request.path}`,
+                "ErrorHandlerInterceptor",
                 error
             );
 
