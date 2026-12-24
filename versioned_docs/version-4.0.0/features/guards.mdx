@@ -137,6 +137,22 @@ export class PostController {
 }
 ```
 
+`@RequirePermissions()` asks the principal's `hasPermission()`. Load the permissions in your AuthProvider's [`getUser()`](#auth-provider) and answer from there, or ask your `IPermissionService` with the user's id and the tenant's: `permissions.hasPermission(userId, "documents:read", tenantId)`.
+
+:::note Deprecated: `SecurityContext` and `PermissionPreloaderMiddleware`
+No built-in guard is filled from `SecurityContext`, and the middleware does nothing. Remove both.
+:::
+
+## What a Refusal Says
+
+A caller who is not signed in gets 401. The guards for a role, a permission, a policy or an owner answer 403. Since 4.6.1 its message is `Access denied`, without the name of the role or permission. The log has the reason:
+
+```text
+RoleGuard refused GET /reports: requires one of: admin
+```
+
+A message of your own guard, such as `GuardResult.deny(AppError.forbidden("This report is closed"))`, is sent as you wrote it. See also [the headers of a 401 and a 403](./authorization.mdx#headers-of-a-401-and-a-403).
+
 ## Attribute-Based Access Control (ABAC)
 
 Use `RequirePolicy()` for complex authorization rules:
@@ -328,6 +344,8 @@ export class ExpensiveGuard implements IGuard {
     }
 }
 ```
+
+If you bind an `IGuardCache` of your own, it is asked with a scope that is new for each request, and nothing calls its `clearScope()`. Let its entries expire.
 
 ## Roles That Include Other Roles
 
@@ -533,8 +551,7 @@ describe("Built-in Guards", () => {
         it("should allow access for users with required permission", async () => {
             const guard = RequirePermission("documents:read");
             
-            // PermissionGuard falls back to principal.hasPermission()
-            // when no SecurityContext is bound
+            // PermissionGuard asks principal.hasPermission()
             const context = {
                 principal: {
                     hasPermission: async (perm: string) => perm === "documents:read"

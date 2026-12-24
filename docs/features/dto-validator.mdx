@@ -109,6 +109,10 @@ export class ImportService {
 
 `registry.validate()` returns a `ValidationResult`: `{ success: true, data }` on success, `{ success: false, errors }` on failure, where `errors` is a `ValidationFieldError[]`.
 
+## The `ValidateDTO` middleware
+
+`ValidateDTO(CreateUserDTO)` from `@expressots/core` still works as route middleware in 4.x. It answers 400 in a shape of its own: `errorCode`, `errorMessage` and `DTO`. Since 4.6.1, with `setErrorHandler({ problemJson: true })`, that is a problem document with `errors`, as for `@validatedBody()`. It keeps `DTO` and `errorMessage` until 5.0, and its `errorCode` is `"EXP3003"` instead of `400`. See [the refusals that follow `problemJson`](../errors/index.mdx#refusals-that-follow-problemjson).
+
 ## What about Zod / Yup?
 
 Same controller, different schema. The Zod and Yup adapters are built in, so pass the Zod schema straight to the decorator:

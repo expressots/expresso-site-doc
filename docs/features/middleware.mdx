@@ -113,6 +113,17 @@ this.Middleware.security("minimal");   // Development-friendly
 this.Middleware.security("relaxed");   // Minimal restrictions
 ```
 
+It uses `helmet`, `cors` and `express-rate-limit`, and so do the presets. Install the ones you use:
+
+```bash
+npm install helmet cors express-rate-limit
+```
+
+- **If one is missing,** the application starts without it. Since 4.6.1 its log names it at every start, in every environment ([`EXP4011`](../errors/codes/exp4011.mdx)).
+- **For what you do not want,** write `headers: false`, `cors: false` or `rateLimit: false`.
+- **The `csrf` option does nothing** and is deprecated ([`EXP4012`](../errors/codes/exp4012.mdx)). Add a CSRF package with `this.Middleware.add()`, or set cookies with `SameSite` and check the `Origin` header of requests that change data.
+- **A request above the limit** gets 429 with `Retry-After`: with [`problemJson: true`](../errors/index.mdx#refusals-that-follow-problemjson) a problem document since 4.6.1, otherwise plain text.
+
 ### compress() - Auto-Detect Compression
 
 ```typescript
@@ -404,7 +415,7 @@ From 4.6.0 no tier allows credentials by itself. To accept cookies from a front 
 
 ### Overriding a preset
 
-`applyPreset()` accepts an override object. Set any category to `false` to disable it, or pass an options object to tune it. Options for `parse` and `logger` are added to the preset's. Any other category you name replaces the preset's: with your own `security`, name the `rateLimit` too, or there is none.
+`applyPreset()` accepts an override object. Set any category to `false` to disable it, or pass an options object to tune it. Options for `parse` and `logger` are added to the preset's. Any other category you name replaces the preset's as a whole, so a `security` object has to repeat what it keeps. Without `rateLimit` there is no limit, and since 4.6.1 the start warns in every environment ([`EXP4010`](../errors/codes/exp4010.mdx)). Write `rateLimit: false` if you want none.
 
 ```typescript
 export class App extends AppExpress {
@@ -726,7 +737,7 @@ The trap:
 @Post("upload")
 single(req: Request, res: Response) {
     upload.single("file")(req, res, (err) => {
-        if (err) return res.status(400).json({ error: err.message });
+        if (err) return res.status(400).json({ error: "The upload could not be processed." });
         res.json({ ok: true });   // <- runs async, AFTER the handler returns
     });
     // handler returns `undefined` here, BEFORE multer finishes
@@ -754,12 +765,15 @@ function runMulter(
 
 @controller("/upload")
 class UploadController {
+    @inject(Logger) private readonly logger!: Logger;
+
     @Post("single")
     async single(req: Request, res: Response) {
         try {
             await runMulter(req, res, upload.single("file"));
         } catch (err) {
-            res.status(400).json({ success: false, error: (err as Error).message });
+            this.logger.error("Upload failed", "upload", err as Error);
+            res.status(400).json({ success: false, error: "The upload could not be processed." });
             return;
         }
 

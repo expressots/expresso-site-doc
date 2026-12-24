@@ -67,7 +67,7 @@ listUsers() {
 }
 ```
 
-If the client's `Accept` header doesn't match any of the declared types, the response **falls back to the `defaultFormat`** (`application/json` by default). Set `strictMode: true` in `addContentNegotiation` to return **406 Not Acceptable** instead. If multiple types match, the highest [quality value](https://developer.mozilla.org/en-US/docs/Glossary/Quality_values) wins.
+If the client's `Accept` header doesn't match any of the declared types, the response **falls back to the `defaultFormat`** (`application/json` by default). Set `strictMode: true` in `addContentNegotiation` to return **406 Not Acceptable** instead: with [`problemJson: true`](../errors/index.mdx#refusals-that-follow-problemjson) a problem document that lists the types in `availableTypes`, since 4.6.1. If multiple types match, the highest [quality value](https://developer.mozilla.org/en-US/docs/Glossary/Quality_values) wins.
 
 ### `@Consumes`
 

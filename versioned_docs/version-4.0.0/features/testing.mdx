@@ -73,6 +73,24 @@ const {
 } = await createTestApp(App);
 ```
 
+### Closing what the application opened
+
+`cleanup()` closes the HTTP server. A database pool, a timer or a queue connection that a provider opened stays open, and Jest then reports that it did not exit. Since 4.6.1, pass `shutdown: true` to stop the application as a signal does:
+
+```typescript
+let testApp: Awaited<ReturnType<typeof createTestApp>>;
+
+beforeAll(async () => {
+    testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
+});
+
+afterAll(() => testApp.cleanup());
+```
+
+`cleanup()` then runs every provider's `shutdown()` and the application's `serverShutdown()`, closes the server and removes its signal handlers. An error in a `shutdown()` is logged with the provider's name. If the start fails, what had started is shut down before `createTestApp()` rejects.
+
+ExpressoTS 5.0 does this by default. It needs `@expressots/adapter-express` 4.6.0 or later.
+
 :::tip v5 preview
 From 4.6.0, `createTestApp()` also takes a v5 application: `createTestApp(app)`, answered in process with no port. `autoCleanup` is off there, so call `cleanup()` in `afterAll`. See [Testing](../v5-preview/testing.mdx) in the v5 preview for what differs.
 :::
@@ -84,28 +102,32 @@ The fluent request API provides a chainable, readable interface for HTTP testing
 ### Basic Requests
 
 ```typescript
-import { request } from "@expressots/core";
+import { createTestApp, request } from "@expressots/core";
+
+const testApp = await createTestApp(App);
 
 // GET request
-await request(app).get("/users").expectStatus(200).execute();
+await request(testApp).get("/users").expectStatus(200).execute();
 
 // POST request
-await request(app)
+await request(testApp)
     .post("/users")
     .send({ name: "John", email: "john@test.com" })
     .expectStatus(201)
     .execute();
 
 // PUT request
-await request(app)
+await request(testApp)
     .put("/users/123")
     .send({ name: "Jane" })
     .expectStatus(200)
     .execute();
 
 // DELETE request
-await request(app).delete("/users/123").expectStatus(204).execute();
+await request(testApp).delete("/users/123").expectStatus(204).execute();
 ```
+
+`request()`, `snapshotRequest()`, `loadTest()` and `stressTest()` take the result of `createTestApp()`, not its `app`.
 
 :::note
 The chained `expect…` matchers only run when you finish the chain with
@@ -115,7 +137,7 @@ The chained `expect…` matchers only run when you finish the chain with
 ### Response Assertions
 
 ```typescript
-await request(app)
+await request(testApp)
     .get("/users/123")
     .expectStatus(200)
     .expectBody<User>({
@@ -139,7 +161,7 @@ Most assertions are chainable, but you often need to drill into the response bod
 ```typescript
 import { request, FluentResponse } from "@expressots/core";
 
-const response: FluentResponse<{ status: string; uptime: number }> = await request(app)
+const response: FluentResponse<{ status: string; uptime: number }> = await request(testApp)
     .get("/api/health")
     .expectStatus(200)
     .execute();
@@ -180,7 +202,7 @@ response.body.foo;      // ❌ Type error: Property 'foo' does not exist
 
 ```typescript
 // Assert response time
-await request(app)
+await request(testApp)
     .get("/users")
     .expectStatus(200)
     .expectTime({ lessThan: 100 }) // Response under 100ms
@@ -190,7 +212,7 @@ await request(app)
 ### Custom Assertions
 
 ```typescript
-await request(app)
+await request(testApp)
     .get("/users/123")
     .expectStatus(200)
     .expect<User>((response) => {
@@ -204,7 +226,7 @@ await request(app)
 ### Predicate Assertions
 
 ```typescript
-await request(app)
+await request(testApp)
     .get("/users")
     .expectStatus(200)
     .expectBody<User[]>((users) => users.length > 0)
@@ -214,7 +236,7 @@ await request(app)
 ### Regex Matching
 
 ```typescript
-await request(app)
+await request(testApp)
     .post("/users")
     .send({ name: "John" })
     .expectStatus(201)
@@ -279,12 +301,12 @@ import { snapshotRequest } from "@expressots/core";
 
 describe("API Snapshots", () => {
     test("GET /users matches snapshot", async () => {
-        await snapshotRequest(app).get("/users").expectSnapshot();
+        await snapshotRequest(testApp).get("/users").expectSnapshot();
         // Creates snapshot on first run, compares on subsequent runs
     });
 
     test("POST /users response structure", async () => {
-        await snapshotRequest(app)
+        await snapshotRequest(testApp)
             .post("/users")
             .send({ name: "Test" })
             .expectSnapshot({
@@ -310,7 +332,7 @@ import { loadTest } from "@expressots/core";
 
 describe("Performance Tests", () => {
     test("handles concurrent requests", async () => {
-        const results = await loadTest(app, {
+        const results = await loadTest(testApp, {
             endpoint: "/users",
             method: "GET",
             concurrent: 100,
@@ -332,7 +354,7 @@ describe("Performance Tests", () => {
 
 ```typescript
 test("response time percentiles", async () => {
-    const results = await loadTest(app, {
+    const results = await loadTest(testApp, {
         endpoint: "/api/data",
         concurrent: 50,
         duration: "30s",
@@ -349,7 +371,7 @@ test("response time percentiles", async () => {
 
 ```typescript
 test("maintains performance under load", async () => {
-    const results = await loadTest(app, {
+    const results = await loadTest(testApp, {
         endpoint: "/api/data",
         concurrent: 100,
         duration: "60s",

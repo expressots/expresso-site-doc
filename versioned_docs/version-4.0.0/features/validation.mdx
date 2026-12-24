@@ -286,7 +286,6 @@ This is what the class-validator example above answers to `{ "name": "Ada", "ema
       "field": "email",
       "message": "email must be an email",
       "code": "isEmail",
-      "received": "not-an-email",
       "expected": "valid email address",
       "example": "user@example.com",
       "hint": "Check for missing @ symbol or domain"
@@ -295,9 +294,8 @@ This is what the class-validator example above answers to `{ "name": "Ada", "ema
       "field": "password",
       "message": "password must be longer than or equal to 8 characters",
       "code": "minLength",
-      "received": "short",
       "expected": "string with minimum length",
-      "hint": "Value \"short\" is too short"
+      "hint": "The value is too short"
     }
   ]
 }
@@ -318,7 +316,6 @@ This is what the class-validator example above answers to `{ "name": "Ada", "ema
       "field": "email",
       "message": "email must be an email",
       "code": "isEmail",
-      "received": "not-an-email",
       "expected": "valid email address",
       "example": "user@example.com",
       "hint": "Check for missing @ symbol or domain"
@@ -327,9 +324,8 @@ This is what the class-validator example above answers to `{ "name": "Ada", "ema
       "field": "password",
       "message": "password must be longer than or equal to 8 characters",
       "code": "minLength",
-      "received": "short",
       "expected": "string with minimum length",
-      "hint": "Value \"short\" is too short"
+      "hint": "The value is too short"
     }
   ]
 }
@@ -339,7 +335,21 @@ This is what the class-validator example above answers to `{ "name": "Ada", "ema
 
 </Tabs>
 
-The messages and codes come from the validation library. `received`, `expected`, `example` and `hint` are there when they are known: an error from Zod 4 has only `field`, `message` and `code`.
+The messages and codes come from the validation library. `expected`, `example` and `hint` are there when they are known: an error from Zod 4 has only `field`, `message` and `code`.
+
+The answer names the field, the rule (`code`) and the message. Since 4.6.1 it does not repeat the value that was sent, which was in `received`. To see the value on the server, use `onValidationError`, whose errors have it:
+
+```typescript
+this.Middleware.addValidation({
+    onValidationError: (errors) => {
+        for (const { field, code, received } of errors) {
+            console.warn(field, code, received);
+        }
+    },
+});
+```
+
+A message you write in a schema is sent as written. If a transform throws a `SyntaxError` or a `TypeError`, the message is `Validation failed unexpectedly`. Throw an `Error` to send your own.
 
 This is the default format, `helpful`. Switch it with the `errorFormat` config option (`"helpful"`, `"simple"`, or `"rfc7807"`):
 

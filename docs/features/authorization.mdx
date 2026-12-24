@@ -168,6 +168,12 @@ export class UserController {
 }
 ```
 
+## Headers of a 401 and a 403
+
+Since 4.6.1, a 401 from the framework has `WWW-Authenticate: Bearer`, and a 401 or 403 has `Cache-Control: no-store`. To name another scheme, set the header on the response before the guard runs, for example in `getUser()`: the framework keeps a header that is already set.
+
+An answer that your own filter or error handler writes gets neither.
+
 ## Common pitfalls
 
 | Symptom                                                | Cause                                                                                  | Fix                                                                                |

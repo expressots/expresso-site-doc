@@ -531,6 +531,9 @@ export class ErrorHandlerInterceptor implements IInterceptor {
         try {
             return await next.handle();
         } catch (error) {
+            // An error you throw on purpose keeps its own status and message
+            if (error instanceof AppError) throw error;
+
             const request = context.getRequest();
             const response = context.getResponse();
 
@@ -542,7 +545,6 @@ export class ErrorHandlerInterceptor implements IInterceptor {
             // Format error response
             response.status(500).json({
                 error: "Internal server error",
-                message: error.message,
                 timestamp: new Date().toISOString()
             });
 
