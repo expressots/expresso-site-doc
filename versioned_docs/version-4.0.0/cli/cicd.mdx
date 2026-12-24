@@ -22,7 +22,9 @@ expressots pipeline ...
 | `init`      | Interactive setup. Asks for platform, strategy, deploy target, etc.        |
 | `generate`  | Non-interactive generation for a specific platform.                        |
 | `list`      | Show every supported platform and strategy.                                |
-| `validate`  | Lint an existing pipeline file against the official template.              |
+| `validate`  | Check the pipeline files that `cicd` and `containerize` write, in `--output-dir` when given. |
+
+`init` and `generate` write the files that are missing and keep those that exist, since 4.6.1. `--force` writes them again, and your changes in them are lost. Before, both replaced them every time.
 
 ## Platforms
 
@@ -40,23 +42,24 @@ expressots pipeline ...
 
 | Strategy          | What it includes                                                                                  |
 | ----------------- | -------------------------------------------------------------------------------------------------- |
-| `basic`           | Install → Lint → Test → Build.                                                                      |
-| `comprehensive`   | (default) Adds matrix Node versions, coverage upload, Docker build, and a publish stage.            |
-| `security-focused`| Adds Trivy image scan, `npm audit --audit-level=high`, secret scanning, SBOM upload.                |
+| `basic`           | Lint, test and build, without a security job.                                                       |
+| `comprehensive`   | (default) Adds a security job with Trivy.                                                           |
+| `security-focused`| As `comprehensive`, and scans the dependencies too: on GitHub with Snyk and the OWASP Dependency Check. |
 
 ## Options
 
 | Option                  | Alias | Default          | Description                                                                |
 | ----------------------- | ----- | ---------------- | -------------------------------------------------------------------------- |
 | `--strategy`            | `-s`  | `comprehensive`  | One of the strategies above.                                                |
-| `--include-security`    |       | `true`           | Add security scan jobs (Trivy, npm audit).                                  |
-| `--include-e2e`         |       | `false`          | Add an E2E test stage.                                                      |
-| `--include-coverage`    |       | `true`           | Upload coverage reports (codecov / coveralls).                              |
+| `--include-security`    |       | `true`           | Add security scans. `--include-security=false` leaves them out.             |
+| `--include-e2e`         |       | `false`          | Add an [end-to-end job](#end-to-end-tests-in-ci).                           |
+| `--include-coverage`    |       | `true`           | Add the [coverage step](#what-a-pipeline-runs).                             |
 | `--docker-registry`     | `-r`  | (none)           | Image registry URL for the publish stage (e.g. `ghcr.io/acme`).             |
 | `--deploy-target`       |       | `none`           | `kubernetes` / `ecs` / `cloudrun` / `railway` / `render` / `fly` / `none`.  |
 | `--branch`              | `-b`  | `main`           | Branch that triggers the pipeline.                                          |
 | `--node-version`        |       | `20`             | Node version used in CI.                                                    |
 | `--output-dir`          | `-o`  | platform default | Override the directory the pipeline file lands in.                          |
+| `--force`               |       | `false`          | New in 4.6.1. Write files that exist again, and lose the changes in them.   |
 
 ## Examples
 
@@ -86,22 +89,51 @@ The exact job list depends on the strategy, but a `comprehensive` GitHub Actions
 
 | Job                  | Steps                                                                                  |
 | -------------------- | -------------------------------------------------------------------------------------- |
-| `install`            | Checkout, Node setup with cache, install dependencies (npm ci / yarn / pnpm).          |
-| `lint`               | `npm run lint`.                                                                         |
-| `test`               | `npm test` with matrix Node versions (e.g. 20, 22).                                     |
-| `coverage`           | (when `--include-coverage`) Upload to Codecov.                                          |
-| `security`           | (when `--include-security`) `npm audit --audit-level=high`, Trivy scan.                 |
-| `e2e`                | (when `--include-e2e`) Spin up the app + run E2E suite.                                 |
+| `lint`               | (with a `lint` script) `npm run lint`.                                                  |
+| `test`               | `npm run test`, on the version of `--node-version`.                                     |
+| `security`           | (when `--include-security`) Trivy scan of the source.                                   |
+| `e2e`                | (when `--include-e2e`, with a `test:e2e` script) Start the application and run `test:e2e`. |
 | `build`              | `npm run build`.                                                                        |
-| `docker`             | (when `--docker-registry`) Build + push image.                                          |
+| `docker`             | Build the image, push it and scan it.                                                   |
 | `deploy`             | (when `--deploy-target`) Apply manifests / call platform API.                           |
 
-## Templates
+When the project has a [coverage step](#what-a-pipeline-runs), the `test` job also uploads the coverage to Codecov. Each job checks out the code and installs the dependencies itself.
 
-`cicd` uses the [`expressots/templates`](https://github.com/expressots/templates) repository on its `main` branch. Customize them with [`expressots templates repo set <url>`](./templates.mdx#custom-template-repositories).
+In the GitHub pipelines, every action that is not GitHub's own (`actions/*`) is named by the commit of a released version. In the GitLab, CircleCI and Bitbucket pipelines, Trivy and kubectl are images at a version and its digest. Official images, such as `node`, stay at a major version.
+
+### What a pipeline runs
+
+`cicd` and [`containerize --include-ci`](./containerize.mdx) read `package.json` when they write a pipeline. After a change of its scripts, run the command again with `--force`.
+
+| Step | Written when the project has | Runs |
+| --- | --- | --- |
+| Lint | a `lint` script | that script |
+| Format (`containerize`, GitHub) | a script such as `format:check`, or Prettier | that script, or `prettier --check` |
+| Coverage | a `coverage`, `test:coverage` or `test:cov` script, or a `test` script that ends in Jest, or in Vitest with a `@vitest/coverage-*` package | that script, or `test` with `--coverage` |
+
+- The command says which of the lint job and the coverage step it left out, and how to get it.
+- Commit the lockfile: the pipeline installs from it. The command says so when there is none, or when `.gitignore` lists it.
+- On GitHub, and on Azure with `cicd`, a critical weakness in the pushed image stops the pipeline before a deployment, when a newer version fixes it. Other weaknesses, and those in the npm of the base image, are listed. The other platforms scan no image.
+- Audits and scans of the dependencies, and uploads of reports, do not stop the pipeline. A comment in the file says so.
+
+### Tests in CI
+
+When the `test` script runs `expressots check`, as in a new v5 project, the tests need the variables that the application requires. The pipelines of `cicd` and of [`containerize --include-ci`](./containerize.mdx) take them from the secrets of the platform, for the step that runs the tests only. Both commands list the names to add.
+
+- **Make values for tests, not those of production:** a test job runs the code of every branch.
+- The job stops before the tests and names a variable that has no value. Jenkins names the credential it does not find.
+- **Pull requests from forks get no secrets** on GitHub, GitLab, CircleCI and Azure, so their test job fails and says why. The same goes for Dependabot on GitHub: add the same names to the Dependabot secrets of the repository.
+
+### End-to-end tests in CI
+
+`--include-e2e` adds a job that starts the application, waits up to a minute for its health route, and runs `test:e2e`. Without that script in `package.json`, no job is written, and the command says so.
+
+- The application starts with the `start` script, or with `node` and the compiled entry point.
+- Required variables come from the secrets of the platform.
+- On GitLab, a project that uses PostgreSQL gets its own database in `DATABASE_URL`. On the other platforms, add a database yourself.
+- With `containerize`, only the GitHub pipeline has this job, and it tests the image it pushed. It does not run for a pull request: one from a fork gets no secrets, and none pushes an image.
 
 ## See also
 
 - [`containerize`](./containerize.mdx): produce the Docker artifacts the pipeline builds.
 - [`migrate`](./migrate.mdx): generate platform-migration scaffolds.
-- [`templates`](./templates.mdx): manage the underlying template cache.

@@ -99,7 +99,7 @@ export class CorrelationId {
 
 `@provideInScope(Class, "name")` makes one instance for the whole application. All requests and all users share it, so do not keep in it what belongs to one user, customer or transaction.
 
-Do not use it in new code. Use `@provideSingleton()`, and pass the tenant's id to its methods: see [the example](./providers.mdx#custom-scopes-with-provideinscope).
+It is deprecated since 4.6.1, and the start names each provider that has a custom scope ([`EXP4013`](../errors/codes/exp4013.mdx)). Use `@provideSingleton()`, and pass the tenant's id to its methods: see [the example](./providers.mdx#custom-scopes-with-provideinscope).
 
 Custom scope names must not conflict with built-in names (`"Singleton"`, `"Request"`, `"Transient"`). Using a built-in name throws an error at startup.
 
@@ -171,6 +171,31 @@ export class NotificationService {
     }
 }
 ```
+
+### Extending a class
+
+The container reads the constructor of every class a provider extends, so each needs a decorator. Add `@injectable()` to your own base class, and `@unmanaged()` to each constructor parameter that `super()` fills:
+
+```typescript
+import { inject, injectable, provide, unmanaged } from "@expressots/core";
+import { DatabaseProvider } from "./database.provider";
+
+@injectable()
+export abstract class Repository {
+    constructor(@unmanaged() protected readonly table: string) {}
+}
+
+@provide(UserRepository)
+export class UserRepository extends Repository {
+    constructor(@inject(DatabaseProvider) private readonly db: DatabaseProvider) {
+        super("users");
+    }
+}
+```
+
+Do not extend a class from a library: hold it in a field, as `private readonly cache = new LRUCache({ max: 100 })`. Otherwise the application stops at startup with [`EXP1002`](../errors/codes/exp1002.mdx).
+
+`@unmanaged()` is meant for the constructor it is written in, but in 4.x a derived class without parameter decorators inherits it. In a derived class with its own constructor, write `@inject()` on each parameter, or `@unmanaged()` on one that is meant to be `undefined`. In 4.x a parameter with neither is `undefined` where the base class has `@unmanaged()`, even if its type is bound, or gets the argument meant for the parameter after it. Since 4.6.1 development names it, and 5.0 will refuse it.
 
 ## Controller scope
 

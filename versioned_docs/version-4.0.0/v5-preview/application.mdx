@@ -144,7 +144,16 @@ export class DatabaseProvider implements Bootstrap, Shutdown {
 - Only what lives once per application has these hooks run, as in v4.
 - `serve(app)` runs every `bootstrap()` before it listens, each provider after the ones it needs. If one fails, `serve()` rejects and no port is opened.
 - On Workers and in tests there is no `serve()`: the handler runs them on its first request. If one fails, every request answers 503 with [EXP4003](../errors/codes/exp4003.mdx) until the application restarts; it does not retry. The answer has the error's message only when `environment` or `NODE_ENV` says `"development"`, since it may quote a connection string. The log has it everywhere.
-- When the server closes, `shutdown()` runs in the reverse order.
+- When the server closes, [`shutdown()`](#appstop) runs in the reverse order.
+
+### app.stop()
+
+`app.stop()` runs the `shutdown()` of what has started, once. Since 4.6.1:
+
+- **Only providers the start got past are stopped**: those whose `bootstrap()` finished, and those without one. A `bootstrap()` that fails closes what it had opened itself.
+- **A `shutdown()` that throws does not keep the others from stopping.** `stop()` then rejects with `shutdown() failed: Database, Cache.`, the first error as its `cause`.
+- **During the start**, it lets the `bootstrap()` that is running end, calls no other, and stops what had started. `start()` rejects.
+- **Before any start**, it calls nothing, and the application does not start any more.
 
 ### What serve() prints
 
@@ -168,10 +177,14 @@ From 4.6.0, `serve()` does this on SIGTERM and SIGINT. It:
 
 1. stops accepting requests,
 2. finishes those in progress and their `waitUntil()` work, for up to 10 seconds, and cuts off what is left,
-3. runs `app.stop()`, which runs every `shutdown()`, then stops a v4 application [behind this one](./beside-v4.mdx#stopping): for up to 10 seconds more, together,
+3. runs [`app.stop()`](#appstop), then stops a v4 application [behind this one](./beside-v4.mdx#stopping): for up to 10 seconds more, together,
 4. ends the process.
 
 So `shutdown()` runs in a container, and you write no signal handler.
+
+Since 4.6.1, `serve()` handles the signals from the moment you call it. When one arrives while `bootstrap()` runs, no port is opened: `serve()` waits for the start, for up to `shutdown.timeout`, then runs `shutdown()` and ends the process. A second signal ends it at once.
+
+When the start takes longer than that, `serve()` calls `app.stop()` and waits the same time again. If a `bootstrap()` still hangs then, the process ends with status 1 and no `shutdown()` has run. Give a `bootstrap()` that can hang a time limit of its own.
 
 ```ts
 await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds, for step 2 and again for step 3
@@ -196,7 +209,7 @@ const response = await app.handler(new Request("http://test/api/users/1"));
 
 ## describe()
 
-`app.describe()` returns the application as JSON-safe data: routes with their guards, interceptors and whether they are public; modules; providers with their scope, including those `@provide()` bound; who needs whom; event handlers; where each was written. It never contains a provider's value, so it can go to Studio, a report or an agent.
+`app.describe()` returns the application as JSON-safe data: routes with their guards, interceptors and whether they are public; modules; providers with their scope, including those `@provide()` bound; who needs whom; event handlers; the `prefix`, the `maxBodySize`, and the authenticator with its `scheme`; where each was written. It never contains a provider's value, so it can go to Studio, a report or an agent.
 
 ### The schemas of the routes
 

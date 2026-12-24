@@ -112,7 +112,6 @@ expressots check
 
 - Nothing listens, Studio does not start, and no provider's `bootstrap()` runs, so the check needs no database in CI.
 - The count of public routes is there to be read: each is open without a caller.
-- **Routes still on v4 are not checked.** After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules, `check` reads the v5 half alone and says so in a second line: `Not covered: the routes and providers of App, which are still on v4.` The exit status does not change. It says this only when the app file exports the v4 application class too.
 - A controller that no module lists is a warning, also when no file imports it: its routes answer 404. The warning names the class, the file and the fix, with the code [EXP4002](../errors/codes/exp4002.mdx). The check still passes, because the project may hold another application. With `--json` it is under [`warnings`](#warnings-in---json). Test files and controllers still on v4 are left out.
 - A failure prints the framework's message, with its code, and exits with status 1:
 
@@ -124,12 +123,27 @@ Check failed: ListUsersUseCase needs UserRepository, but nothing provides it.
   Code: EXP1001
 ```
 
-- `--json` prints one object: `{"ok":true,"modules":3,"controllers":3,"routes":7,"public":1,"providers":11,"durationMs":38}`, with that second line as `notCovered` when routes are still on v4, or `{"ok":false,"error":{…}}` with the `code`, `requestedBy`, `dependencyChain`, `why` and `fix` fields described above.
+- `--json` prints one object: `{"ok":true,"modules":3,"controllers":3,"routes":7,"public":1,"providers":11,"durationMs":38}`, or `{"ok":false,"error":{…}}` with the `code`, `requestedBy`, `dependencyChain`, `why` and `fix` fields described above.
 - The app file must export the application, for example `export const app = createApp(...)`. `--app <file>` names another file. A file that exports none, or two, is refused with a message saying which.
 - Code at the top level of the app file and what it imports runs, as it does for `dev`.
 - It reads the project's `.env`, the one beside `expressots.config.ts`, as the `dev` script does. A variable already set in the shell wins. With the Bun runtime, run from the project folder, Bun also reads `.env.local` and its mode-specific files.
 - An application that calls [`defineEnv()`](../v5-preview/environment.mdx) needs its variables here too: a missing or wrong one fails the check with [EXP4008](../errors/codes/exp4008.mdx). In CI, set a value for each one with no default.
 - The CLI runs its loader with the project's `tsx` (or Bun with `--runtime bun`).
+
+## A project on v4 and v5
+
+After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules, `check` checks both halves in one run, since 4.6.1: v5's from `src/app.ts`, and v4's from `src/main.ts`, which stops at `getRequestListener()`, before a port opens. 4.6.0 checked the v5 half alone.
+
+```text
+✔ Check of the v5 half passed in 396 ms: 2 modules, 2 controllers, 4 routes (0 public), 2 providers.
+✔ Check of the v4 half passed in 549 ms: 1 controller, 1 route, 2 providers.
+```
+
+- The exit status is 1 if either half fails, and the message says which.
+- With `--json`, `ok` is both and the counts are v5's. `v4` has the outcome of v4's half: `ok`, `controllers`, `routes`, `providers` and `warnings`. On a failure, `error.half` is `"v4"`, `"v5"` or `"both"`.
+- While `src/app.ts` does not load, because of the v5 half or of a file that both load, v4's half is not run: `v4.error.name` is `NotChecked`.
+- A `main.ts` that does not call `getRequestListener()` itself is not run either. `check` then says that the v4 half is not covered.
+- If `main.ts` has the call but does not get to it, because it stands under a condition, the v4 half fails and the message says so. Call `getRequestListener()` in every run.
 
 ## Requirements
 

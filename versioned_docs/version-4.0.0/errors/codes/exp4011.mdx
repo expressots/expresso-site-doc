@@ -1,0 +1,35 @@
+---
+title: "EXP4011: Package of a security middleware is not installed"
+description: "ExpressoTS framework code EXP4011: package of a security middleware is not installed. What it means and how to fix it."
+---
+
+# EXP4011: Package of a security middleware is not installed
+
+Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off. New in 4.6.1.
+
+`this.Middleware.security()`, or a preset, asks for `helmet`, `cors` or `express-rate-limit`, and the package was not found from the folder the application was started in. The application starts without it.
+
+```text
+helmet, cors and express-rate-limit are not installed, so responses have no security headers, the CORS settings are not applied and requests are not limited.
+  Why: this.Middleware.security(), or a preset, asks for them, and looks in the folder the application was started in, /srv/app.
+  Fix: run npm install helmet cors express-rate-limit in the application's folder and start it from there, or write headers: false, cors: false, rateLimit: false in security if this is meant.
+  Code: EXP4011
+```
+
+## Fix
+
+Run the `npm install` of the message, and start the application from its own folder:
+
+```bash
+npm install helmet cors express-rate-limit
+```
+
+Or switch off what you do not want:
+
+```typescript
+this.Middleware.security({ headers: "helmet", cors: false, rateLimit: false });
+```
+
+[`expressots check`](../../cli/check.mdx) lists this warning with its code, and does not fail because of it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

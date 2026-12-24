@@ -91,6 +91,8 @@ class UserService {
 - Running synchronous initialization logic
 - Validating constructor injection results
 
+A hook that throws or rejects, with any value, stops the start: `@postConstruct error in class Database: <message>`. What it threw is in `error.cause`.
+
 ### @preDestroy
 
 The `@preDestroy` decorator marks a method to be called immediately before the instance is removed from the DI container.

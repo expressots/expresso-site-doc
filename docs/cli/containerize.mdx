@@ -45,7 +45,7 @@ From 4.6.0, `expressots containerize` creates the files that are missing and lea
 
 - **A kept file may not fit a new one.** The command names the two. Compare the ports, stages and file names in them.
 - **In a project with local packages (`file:`)**, the command adds `docker:setup` to `package.json`, and `docker:build` and `docker:run` when there is a `Dockerfile`. A script that exists with another command stays, unless you add `--force`.
-- **[`expressots dev -c`](./running.mdx#dev-in-docker)** replaces no file either. When `Dockerfile.development` or `docker-compose.development.yml` is missing, it creates what development lacks, and no production file. It runs `docker-setup.js` before the first build of a project with local packages (`file:` or `link:`).
+- **[`expressots dev -c`](./running.mdx#dev-in-docker)** replaces no file either. When `Dockerfile.development` or `docker-compose.development.yml` is missing, it creates what development lacks, and no production file. In a project with local packages (`file:` or `link:`) it runs `docker-setup.js` before the first build and with every `-b`.
 
 Earlier versions write every file again, edited ones too, and so does their `dev -c`. Commit your changes first.
 
@@ -54,8 +54,13 @@ Earlier versions write every file again, edited ones too, and so does their `dev
 | Preset         | What it dials in                                                                      |
 | -------------- | ------------------------------------------------------------------------------------- |
 | `standard`     | (default) Multi-stage build on an Alpine image, non-root user, health check.          |
-| `minimal`, `secure`, `fast-startup`, `multi-arch` | The same Dockerfile as `standard`.                 |
+| `minimal`      | Node without npm, and dependencies without type declarations and source maps.         |
+| `secure`       | No npm, and files the application cannot change. Compose and Kubernetes let it write to `/tmp` alone and take its capabilities. |
+| `fast-startup` | The dependencies are compiled already. It needs Node 22: a project whose `engines.node` allows it, such as `>=20`, gets that image. |
+| `multi-arch`   | ARM64 and x86_64, with the `docker buildx` command it prints. The GitHub pipeline builds both. |
 | `dev`          | For local development: a Debian image and a single stage that runs as root, with no health check. |
+
+`--preset` changes the image of production and staging. Before 4.6.1, `minimal`, `secure`, `fast-startup` and `multi-arch` wrote the same Dockerfile as `standard`.
 
 ### Options
 
@@ -67,8 +72,8 @@ Earlier versions write every file again, edited ones too, and so does their `dev
 | `--include-ci`               | `false`                  | Also write a pipeline that builds the image. [`cicd`](./cicd.mdx) writes fuller ones. |
 | `--ci-platform`              | `github`                 | `github` / `gitlab` / `circleci` / `jenkins` / `bitbucket` / `azure` / `all`. |
 | `--ci-strategy`              | `comprehensive`          | `basic` / `comprehensive` / `security-focused`.                              |
-| `--include-security-scans`   | `true`                   | Add security scans to the generated CI pipeline. On GitHub, `comprehensive` always has them. |
-| `--include-e2e`              | `false`                  | Add an E2E test stage to the generated CI pipeline.                          |
+| `--include-security-scans`   | `true`                   | Add security scans to the generated CI pipeline. `--include-security-scans=false`, or `--ci-strategy basic`, leaves them out. |
+| `--include-e2e`              | `false`                  | Add an [end-to-end job](./cicd.mdx#end-to-end-tests-in-ci) to the GitHub pipeline. It tests the image that was pushed. The other platforms get none. |
 | `--force`                    | `false`                  | New in 4.6.0. Write [files that exist](#files-that-exist-already) again, and lose the changes in them. |
 
 ### Examples
@@ -97,11 +102,45 @@ By default `containerize` reads `package.json`, the lock file and your `src/` fo
 - The Node version, from `engines.node`, and the package manager.
 - Dependencies that need more in the image: native ones, and local `file:` ones.
 - Whether to add a Postgres or a Redis service to the Compose file, from the database and Redis packages in `dependencies`.
-- The env files and required variables of `bootstrap()`. It says which are missing.
+- The env files of `bootstrap()`. It says which are missing.
+- The [variables the application requires](#variables-and-the-database), and its [health route](#health-check).
 
 The port is always **3000**: change it in the generated files if your application listens on another.
 
 Pass `--analyze=false` to skip this and use generic defaults.
+
+### Variables and the database
+
+Since 4.6.1, the Compose file asks for each variable that the application needs, and Compose does not start without it:
+
+```yaml title="docker-compose.yml"
+API_KEY: ${API_KEY:?set API_KEY}
+```
+
+The names come from the schema of [`defineEnv()`](../v5-preview/environment.mdx) (v5) or from `envFileConfig.required` of [`bootstrap()`](../core/bootstrap.mdx) (v4). Set the values in the shell or in `.env`. The command writes no value, and names what it could not read. The development file starts without them.
+
+With a database, the Compose file of production and staging asks for `POSTGRES_PASSWORD` in the same way, and only the application reaches the database and Redis. Use letters and digits only, as the password is a part of `DATABASE_URL`:
+
+```bash
+openssl rand -hex 24
+```
+
+Development starts with no password set, and has the ports of the database and Redis on `127.0.0.1`.
+
+PostgreSQL keeps the password that its volume was first started with. To give it another one:
+
+```bash
+docker compose up -d db
+docker compose exec db psql -U postgres -c "ALTER USER postgres PASSWORD 'the new one'"
+```
+
+### Health check
+
+Since 4.6.1, the health check asks the project's own health route, such as `GET /api/health`, which the command reads from the source with the global prefix. When there is none, when it has guards, or when the prefix is worked out at run time, the check only sees whether the port is open. The command says which one it wrote.
+
+### Tests in the pipeline
+
+With `--include-ci`, the pipeline runs [the scripts that `package.json` has](./cicd.mdx#what-a-pipeline-runs). The test job takes the variables that the tests need from the secrets of the platform: see [Tests in CI](./cicd.mdx#tests-in-ci).
 
 ---
 
@@ -118,19 +157,19 @@ expressots profile <action> [target] [options]
 | `container`| Lint a Dockerfile (default: `./Dockerfile`).                                            |
 | `image`    | Inspect a built image (`profile image my-app:latest`).                                  |
 | `optimize` | Suggest concrete edits (multi-stage split, base image swap, etc.).                      |
-| `report`   | Produce a full report combining the above.                                              |
+| `report`   | The findings and score of `container`, as text, JSON or HTML.                          |
 
 ### Options
 
 | Option                | Default     | Description                                                  |
 | --------------------- | ----------- | ------------------------------------------------------------ |
 | `--dockerfile` `-f`   | `Dockerfile`| Path to the Dockerfile to analyze.                            |
-| `--format`            | `text`      | `text` / `json` / `html`.                                     |
-| `--severity`          | `low`       | `low` / `medium` / `high` / `critical`. Filters the output.   |
-| `--auto-fix`          | `false`     | Apply safe fixes in-place (multi-stage split, ENV ordering).  |
-| `--output` `-o`       | stdout      | Write the report to a file instead.                           |
-| `--include-security`  | `true`      | Run security checks (non-root user, healthcheck, etc.).       |
-| `--include-size`      | `true`      | Compare layer sizes and report bloat hot-spots.               |
+| `--format`            | `text`      | `text` / `json` / `html`, for `report`. `image` takes `json` too. |
+| `--severity`          | `low`       | `low` / `medium` / `high` / `critical`. The lowest severity that `container` and `report` show. |
+| `--auto-fix`          | `false`     | With `optimize`, apply safe fixes in place.                   |
+| `--output` `-o`       | stdout      | Write the output of `--format` to a file instead.             |
+| `--include-security`  | `true`      | Security findings; for an image, the Trivy scan. `--include-security=false` leaves them out, and out of the score. |
+| `--include-size`      | `true`      | Size findings; for an image, its size. `--include-size=false` leaves them out, and out of the score. |
 
 ### What `profile` checks
 
@@ -141,7 +180,9 @@ expressots profile <action> [target] [options]
 - Healthcheck presence.
 - `.dockerignore` coverage.
 - `npm ci` vs `npm install` (CI vs ad-hoc).
-- Known CVEs in the base image via Trivy (when installed).
+- Known CVEs of an image, with `profile image`, when Trivy is installed. If it is not, or fails, the command says that the image was not scanned.
+
+The score of `container` and `report` is of the Dockerfile alone.
 
 ### Examples
 
@@ -160,4 +201,4 @@ expressots profile optimize --auto-fix
 
 - [`cicd`](./cicd.mdx): generate the CI pipeline that builds and publishes these images.
 - [`migrate`](./migrate.mdx): move from Heroku / Docker Compose to Kubernetes / Railway / Render / Fly.
-- [`templates`](./templates.mdx): manage the cached Dockerfile / compose / K8s templates.
+

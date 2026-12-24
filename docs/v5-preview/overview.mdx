@@ -50,6 +50,8 @@ curl localhost:3000/api/users -H "authorization: Bearer $MEMBER_TOKEN"      # 20
 
 `npm run build`, then `npm run prod`, runs it with `NODE_ENV=production`, so without the Studio agent. Started another way, such as `node dist/main.js`, it needs `NODE_ENV=production` in its environment: without it the agent starts and records request bodies. Use `npm run prod` here, not `expressots prod`, which looks for `dist/src/main.js` while this template builds `dist/main.js`.
 
+`npm test` runs `expressots check` first, then the tests. A wiring mistake prints its EXP code and its fix, and no test runs. In CI, set the variables of `src/env.ts`: see [Tests in CI](../cli/cicd.mdx#tests-in-ci). With Bun, use `bun run test`: `bun test` skips the script, and with it the check.
+
 In that project, [`expressots generate`](../cli/generate.mdx#v5-preview-projects) writes v5 code: `expressots g s order-create post` adds a route, its use case and DTO, and lists them in the order module.
 
 ## Workers

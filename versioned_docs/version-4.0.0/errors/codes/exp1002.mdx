@@ -1,13 +1,13 @@
 ---
-title: "EXP1002: Constructor parameter type is unknown"
-description: "ExpressoTS framework code EXP1002: constructor parameter type is unknown. What it means and how to fix it."
+title: "EXP1002: Dependencies of a class cannot be read"
+description: "ExpressoTS framework code EXP1002: dependencies of a class cannot be read. What it means and how to fix it."
 ---
 
-# EXP1002: Constructor parameter type is unknown
+# EXP1002: Dependencies of a class cannot be read
 
-Raised as an error, in every environment.
+Raised as an error, in every environment, and in one case as a [development warning](#as-a-development-warning).
 
-The container cannot tell what to inject into a constructor parameter.
+The container cannot tell what to give to a class. A parameter or property does not say what to inject, a class or its base has no decorator, or a class takes fewer arguments than its base.
 
 ```text
 Missing required @inject or @multiInject annotation in: argument 0 in class UserService.
@@ -16,14 +16,17 @@ Missing required @inject or @multiInject annotation in: argument 0 in class User
   Code: EXP1002
 ```
 
-There are two causes, and the `Why` line says which one applies:
+## Fix
+
+Follow the `Fix` line. It depends on the cause, which the first line and the `Why` line name.
+
+### A parameter or property does not say what to inject
 
 - **The build emits no decorator metadata.** `tsc` records constructor parameter types when `emitDecoratorMetadata` is on. `tsx` and esbuild, which `expressots dev` and most test runners use, do not. The same class then works after `expressots build` and fails in development, or the other way round.
 - **The type has no runtime value.** An interface, a union or `any` is erased by the compiler, so there is nothing to look up.
+- **A property has `@named()` or `@optional()` alone.** It needs `@inject()` as well.
 
-## Fix
-
-Name what to inject on the parameter:
+Name what to inject:
 
 ```typescript
 @provide(UserService)
@@ -33,5 +36,27 @@ export class UserService {
 ```
 
 With `@inject` on every constructor parameter, the class resolves the same way under every toolchain.
+
+### A class or its base has no decorator
+
+The container reads the constructor of every class a provider extends. Add `@injectable()` to your own base class. Do not extend a class from a library: hold it in a field. See [Extending a class](../../core/di.mdx#extending-a-class).
+
+### A class takes fewer arguments than its base
+
+The container expects to fill the constructor of the base class. Add `@unmanaged()` to each parameter of the base that the derived class gives to `super()` itself.
+
+## As a development warning
+
+```text
+Missing required @inject or @multiInject annotation in: argument 0 in class Report. It is undefined, and ExpressoTS 5.0 will refuse it.
+```
+
+Since 4.6.1. The base class has `@unmanaged()` at that place, and the derived class says nothing about its own parameter. The application starts in 4.x, and 5.0 will refuse it. Add `@inject()` to the parameter, or `@unmanaged()` if it is meant to be `undefined`.
+
+Such a parameter can also get the argument of the one after it. The warning then says which, and `@inject()` on the parameter it names corrects it:
+
+```text
+Missing required @inject or @multiInject annotation in: argument 0 in class Report. It receives Clock, which is meant for argument 1, argument 1 is undefined, and ExpressoTS 5.0 will refuse it.
+```
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

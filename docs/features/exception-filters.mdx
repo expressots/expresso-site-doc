@@ -37,6 +37,8 @@ All of them respond through `BaseExceptionFilter.sendErrorResponse`, which sets 
 
 This means **you can ship a v4 app without writing a single filter**: once exception filters are enabled, every `throw new AppError(...)` or `throw new ValidationErrorClass(...)` becomes a structured response automatically.
 
+With `problemJson: true` as well, a request that middleware refuses keeps its status: broken JSON in a body is a 400. Without it, that is a 500.
+
 ## Anatomy of a filter
 
 A custom filter is just a class that extends `BaseExceptionFilter` and is decorated with `@Catch(...ErrorTypes)`:
@@ -134,7 +136,7 @@ The resolution order is:
 
 Only filters whose `@Catch` names the error, or a parent of its class, take part. Within each step the closest type goes first: the error's own class, then its parents, then catch-all filters. So your global `@Catch()` is asked before the framework's filter for `AppError`.
 
-The first filter that sends a response ends the chain. One that sends nothing, or throws, leaves the error to the next.
+Each filter is asked once per error. The first that sends a response ends the chain. One that sends nothing, or throws, leaves the error to the next, and `context.next(error)` does the same. `context.next(otherError)` goes on with that error: the filters that fit it are asked, except those already asked.
 
 In `@UseFilters`, a filter with `@Catch()` and nothing named answers every error, refusals included. So does a class with no `@Catch()`, unless it extends a filter that has one.
 
@@ -147,7 +149,7 @@ Two things are new in 4.6.0:
 
 ## Catching everything
 
-`@Catch()` with no arguments gets every error, a guard's 401 and 403 included. An unknown path and a failed `@validatedBody` are answered without filters.
+`@Catch()` with no arguments gets every error, a guard's 401 and 403 included. A handler can throw any value, and the filter receives it as it was thrown: check `error instanceof Error` before you read `message`. If no filter answers, the framework sends its 500. An unknown path and a failed `@validatedBody` are answered without filters.
 
 :::caution If you copied `FallbackFilter` from this page
 Its earlier version sent 500 for every error. From 4.6.0 it answers before the framework, so it turns a guard's 401 and 403, and every other `AppError`, into 500. Add the first line of `catch()` [below](#answer-unexpected-errors-yourself) to it before you update. In `@UseFilters` it does this in earlier versions too.
@@ -166,9 +168,10 @@ import { BaseExceptionFilter, Catch, ExceptionContext } from "@expressots/core";
 
 @Catch() // no arguments: every error, a guard's 401 and 403 included
 export class ErrorTrackerFilter extends BaseExceptionFilter {
-    catch(exception: Error, context: ExceptionContext): void {
+    catch(exception: unknown, context: ExceptionContext): void {
         // Sends no response, so the framework answers.
-        this.logger?.error(`${context.method} ${context.request.path}: ${exception.message}`, "tracker");
+        const message = exception instanceof Error ? exception.message : String(exception);
+        this.logger?.error(`${context.method} ${context.request.path}: ${message}`, "tracker");
     }
 }
 ```
@@ -192,12 +195,13 @@ import {
 @provide(FallbackFilter)
 @Catch() // <- no arguments
 export class FallbackFilter extends BaseExceptionFilter {
-    catch(exception: Error, context: ExceptionContext): void {
+    catch(exception: unknown, context: ExceptionContext): void {
         // Errors you throw on purpose, a guard's 401 and 403 among them, keep
         // their status: the framework answers them.
         if (exception instanceof AppError) return;
 
-        this.logError(exception, context);
+        const error = exception instanceof Error ? exception : new Error(String(exception));
+        this.logError(error, context);
 
         this.sendErrorResponse(context, StatusCode.InternalServerError, {
             type: "https://api.example.com/errors/internal",
@@ -205,7 +209,7 @@ export class FallbackFilter extends BaseExceptionFilter {
             status: StatusCode.InternalServerError,
             detail: process.env.NODE_ENV === "production"
                 ? "Something went wrong"
-                : exception.message,
+                : error.message,
             instance: context.request.path,
         });
     }

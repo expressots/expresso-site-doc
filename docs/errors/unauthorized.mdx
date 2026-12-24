@@ -27,6 +27,8 @@ The request carries no credentials, or credentials that are not valid.
 }
 ```
 
+Since 4.6.1 it is sent with the headers `WWW-Authenticate: Bearer` and `Cache-Control: no-store`. To name another scheme, see [Authorization](../features/authorization.mdx#headers-of-a-401-and-a-403).
+
 ## What to do
 
 Send valid credentials. For a caller that is identified but not allowed, the type is [`forbidden`](./forbidden.mdx).

@@ -1,0 +1,27 @@
+---
+title: "EXP4012: The csrf option does nothing"
+description: "ExpressoTS framework code EXP4012: the csrf option does nothing. What it means and how to fix it."
+---
+
+# EXP4012: The csrf option does nothing
+
+Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off. New in 4.6.1.
+
+The `security` settings have a `csrf` option. ExpressoTS has no CSRF protection of its own, and nothing reads the option, which is deprecated.
+
+```text
+The csrf option of security() does nothing: requests are not checked for CSRF.
+  Why: ExpressoTS has no CSRF protection of its own, and nothing reads the option.
+  Code: EXP4012
+```
+
+## Fix
+
+An API that signs its callers in with a header, such as `Authorization: Bearer`, needs no such check: remove `csrf`. If you sign them in with cookies, do one of these, then remove `csrf`:
+
+- Add a CSRF package with `this.Middleware.add()`.
+- Set the cookies with `SameSite`, and check the `Origin` header of requests that change data.
+
+[`expressots check`](../../cli/check.mdx) lists this warning with its code, and does not fail because of it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

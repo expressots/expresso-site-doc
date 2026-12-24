@@ -103,9 +103,26 @@ From 4.6.0, two features no longer get the same class name, in v4 and v5 project
 - If the project has the name already, the feature goes in front: `expressots g s invoice-create` then writes `InvoiceCreateController`, and says so.
 - Existing classes and file names stay as they are.
 - The feature comes from the folders in the path. It also goes in front when the short name is one the file imports: `expressots g mo order/create` with `opinionated: false` writes `OrderCreateModule`, since `CreateModule` is ExpressoTS's own function.
-- With `opinionated: false`, a controller's route is its short name: `/create`. When another controller has that route, the folder goes in front: `bill/create` gets `/bill/create`.
 
 Also from 4.6.0: when the name is taken and there is no folder to put in front, as in `expressots g c health` in a project where another file has a `HealthController`, nothing is written. The message names the file that has the class, and a command that works: `expressots g controller app/health`. Events and configs keep the name you gave, or are refused.
+
+## Routes of generated controllers
+
+In the opinionated layout, a resource gets the route of its folder:
+
+| Command | Route |
+| --- | --- |
+| `expressots g s user/create post` | `POST /user` |
+| `expressots g s user/list get` | `GET /user` |
+| `expressots g s user-create post`, in the folder `user/create` | `POST /user/create` |
+
+With `opinionated: false`, a resource gets its own name: `POST /create`.
+
+Since 4.6.1, the command looks at the method too. A route is taken when another controller answers the same method on the same path; `@All` takes every method, and the name of a parameter does not matter. The new controller then gets the folders and its own name, and the command says so: after `user/list get`, `g s user/find get` is `GET /user/find`. If that is taken as well, the command warns you to change one of them.
+
+A controller that the CLI cannot read, with a computed path or a decorator it does not know, takes its whole prefix. So does one that has no route yet.
+
+In a [v5 project](#v5-preview-projects) the route always has the folders and the name: `/user/create`. If the project already answers it with the same method, the command writes nothing and prints one that works, because the application would not start with both ([EXP1009](../errors/codes/exp1009.mdx)).
 
 ## Opinionated vs non-opinionated
 
@@ -114,7 +131,9 @@ The CLI behaviour depends on `expressots.config.ts → opinionated`:
 | `opinionated` | Behaviour                                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `true`        | Every schematic goes under its **`scaffoldSchematics` folder** (e.g. controllers under `useCases/`). Generating a `service` also patches the matching `*.module.ts` and the `AppContainer.modules` list. Custom folder names are auto-added to `tsconfig.json` `paths` and `tsconfig.build.json`. |
-| `false`       | Everything goes flat under `sourceRoot`. The `scaffoldSchematics` map is only used to override the file's middle segment (the part between the kebab name and `.ts`). From 4.6.0, a name the map gives to two schematics is used by neither: with the starter's map, files end in `.controller.ts`, `.usecase.ts`, `.dto.ts`, `.module.ts`, `.event.ts` and `.handler.ts`. No module wiring. |
+| `false`       | Everything goes flat under `sourceRoot`. The `scaffoldSchematics` map is only used to override the file's middle segment (the part between the kebab name and `.ts`). From 4.6.0, a name the map gives to two schematics is used by neither: with the starter's map, files end in `.controller.ts`, `.usecase.ts`, `.dto.ts`, `.module.ts`, `.event.ts` and `.handler.ts`. With `provider: "providers"`, `expressots g p provider-x` writes `provider-x.providers.ts`. No module wiring. |
+
+With `opinionated: false`, `expressots g service user/create post` and `expressots g controller user/create post` write a controller with the route of the method: `@Post("/")` and an `execute()` that returns `"Ok"`. The use case and the DTO are separate files; inject the use case where you need it. Without a method, the controller is an empty class.
 
 ### Default opinionated folders
 
@@ -156,7 +175,7 @@ In a project created with [`expressots new --preview`](./new.mdx#v5-preview), `e
 | `interceptor` | `i` | A class implementing `Interceptor` with `intercept(context, next)`, in `interceptors/` |
 | `event` | `ev` | An event class, in `events/` |
 | `handler` | `h` | An `@onEvent(Event, { priority })` class implementing `EventHandler`, in `events/`; it imports the event from wherever `x.event.ts` is |
-| `guard` | `gu` | A `Guard` object, `{ name, check(context) }`, that refuses a request with no caller; in `guards/` |
+| `guard` | `gu` | A `Guard` object, `{ name, check(context) }`, that refuses every request until you write its check; in `guards/` |
 | `middleware` | `mi` | Refused: v5 takes micro middleware functions in `createApp(..., { middleware })`, and an interceptor does per-route work |
 | `config` | `cfg` | Refused: add the variable to the [`defineEnv()`](../v5-preview/environment.mdx) schema in `src/env.ts`, and read it with `inject(ENV)` |
 
@@ -202,7 +221,7 @@ export class CreateController {
 ```
 
 - `put` and `patch` write `/:id` with a params schema and a body; `delete` writes `/:id` and answers 204.
-- The route ends with the resource's name, so `billing/invoice` and `billing/payment` get `/billing/invoice` and `/billing/payment`. (v4 uses the folder, `/billing`, for both.)
+- The route ends with the resource's name, so `billing/invoice` and `billing/payment` get `/billing/invoice` and `/billing/payment`. (v4 uses the folder, `/billing`, for both when their methods differ.)
 - A feature folder that already has one module keeps it: the new controller is added to it.
 - A generated route sits behind the application's guards. In the preview template that is `requireAuth()`, so it answers 401 until a caller signs in; add `{ public: true }` to its options to open it.
 - The CLI edits `app.ts` and a module file only when it can read them. When it cannot, or when `createApp` already lists another module of the same name, it writes the files, leaves the existing file alone, and prints the lines to add.
@@ -252,17 +271,28 @@ src/interceptors/
 ```
 
 ```ts title="logging.interceptor.ts"
-import { Interceptor, IInterceptor, ExecutionContext, CallHandler } from "@expressots/core";
+import { IInterceptor, ExecutionContext, CallHandler, Interceptor, provide } from "@expressots/core";
 
 @Interceptor({ priority: 5 })
+@provide(LoggingInterceptor)
 export class LoggingInterceptor implements IInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): unknown {
+  async intercept(context: ExecutionContext, next: CallHandler) {
+    const { method, path } = context.getRequest();
+    const response = context.getResponse();
+    const startTime = Date.now();
+
+    // Runs when the answer is sent
+    response.once("finish", () => {
+      const duration = Date.now() - startTime;
+      console.log(`[Logging] ${method} ${path} ${response.statusCode} - ${duration}ms`);
+    });
+
     return next.handle();
   }
 }
 ```
 
-See [Interceptors](../features/interceptors.mdx) for composition (`whenInterceptor`, `pipeInterceptors`, etc.).
+It logs the time until the answer is sent, on a route with guards and on one without. A non-opinionated project gets the same without the status. [What an interceptor can do](../features/interceptors.mdx#what-an-interceptor-can-do) says what else to use it for, and [Applying interceptors](../features/interceptors.mdx#applying-interceptors) how to combine them.
 
 ### Event class + handler
 
@@ -308,6 +338,16 @@ expressots g gu Admin
 src/guards/
 └── admin.guard.ts
 ```
+
+`AdminGuard` refuses every request until you write its check. Return `true` from `canActivate(context)` for who may pass:
+
+```ts
+return context.principal.isInRole("admin");
+```
+
+Attach it with `@UseGuards(AdminGuard)` on a controller or a route. The application has to call `setupAuthorizationForExpress()` in `configureServices()`: without it, the start stops with [EXP4004](../errors/codes/exp4004.mdx).
+
+In a v5 project the file exports `adminGuard`, to list in a route's `guards`.
 
 See [Guards](../features/guards.mdx) and [Authorization](../features/authorization.mdx).
 

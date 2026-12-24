@@ -67,7 +67,7 @@ listUsers() {
 }
 ```
 
-If the client's `Accept` header doesn't match any of the declared types, the response **falls back to the `defaultFormat`** (`application/json` by default). Set `strictMode: true` in `addContentNegotiation` to return **406 Not Acceptable** instead. If multiple types match, the highest [quality value](https://developer.mozilla.org/en-US/docs/Glossary/Quality_values) wins.
+If the client's `Accept` header doesn't match any of the declared types, the response **falls back to the `defaultFormat`** (`application/json` by default). Set `strictMode: true` in `addContentNegotiation` to return **406 Not Acceptable** instead: with [`problemJson: true`](../errors/index.mdx#refusals-that-follow-problemjson) a problem document that lists the types in `availableTypes`, since 4.6.1. If multiple types match, the highest [quality value](https://developer.mozilla.org/en-US/docs/Glossary/Quality_values) wins.
 
 ### `@Consumes`
 
@@ -261,7 +261,7 @@ Once registered, the formatter participates in `Accept` negotiation exactly like
 
 | Other system                | Interaction                                                                                  |
 | --------------------------- | -------------------------------------------------------------------------------------------- |
-| [Interceptors](./interceptors.mdx) | Negotiation runs **after** the handler returns, so interceptors see the raw return value. |
+| [Interceptors](./interceptors.mdx) | Negotiation is part of sending the answer, inside `next.handle()`. Interceptors see neither the handler's value nor the formatted one. |
 | [Validation](./dto-validator.mdx)  | Validation runs on the **request body**, before the response is formatted.              |
 | [Render engines](./render.mdx)     | HTML responses route to the render engine, not the formatter registry.                 |
 | [Studio](../studio/overview.mdx)   | The Studio Request Timeline records the negotiated response Content-Type.              |

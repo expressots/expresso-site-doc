@@ -29,7 +29,7 @@ this.Middleware.applyPreset("api", {
 });
 ```
 
-Your `security` [takes the place of the preset's](../../features/middleware.mdx#overriding-a-preset), so name the rate limit too.
+Your `security` [takes the place of the preset's](../../features/middleware.mdx#overriding-a-preset), so name the rate limit too, or the start warns with [`EXP4010`](./exp4010.mdx).
 
 If no other site sends cookies to your API, remove `credentials: true` instead. Without an `origin`, `credentials: true` has no effect.
 

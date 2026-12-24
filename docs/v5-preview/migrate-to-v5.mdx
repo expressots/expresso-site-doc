@@ -178,6 +178,8 @@ Also blocked where:
 
 Changed where v4's `getUser()` throws or answers itself. v4 calls it on every route, so it refused that caller on open ones too. v5 does not ask the `Authenticator` on a route with `public: true`. If the caller must stay out there too, [refuse them in the route's own `middleware`](#what-else-it-refused), or in that of `createApp()` for every route at once.
 
+Changed, as a reminder of whom `authenticate()` leaves out, until the guarded routes are written.
+
 Changed once the application moves: v4's class is no longer used. Delete it, keep the types others import, and run `upgrade --write` once more to clean up `package.json` and `tsconfig.json`.
 
 ### body-parsing
@@ -226,9 +228,11 @@ Blocked. A guard reads Express's request, refuses with an error of its own, or r
 
 ### express-interceptor
 
-Blocked. An interceptor uses Express's context, or returns something other than what `next.handle()` gives. Return it unchanged and shape the answer in the handler.
+Blocked. An interceptor uses Express's context, or does something with `next.handle()` that would give another answer in v5, which sends what an interceptor returns or throws. v4 sends the handler's value. Call `next.handle()` once, return what it gives, and shape the answer in the handler. [Interceptors](../cli/upgrade.mdx#interceptors) lists what is blocked, and what `upgrade` cannot see.
 
-Changed where it catches errors: v5 gives it the handler's, so throw them again.
+Blocked too where the order of a route's interceptors depends on a call `upgrade` cannot follow: the finding gives both orders and the fix.
+
+Changed where it catches the handler's errors and throws them again: check that its code may run for each of them.
 
 ### express-middleware
 
@@ -319,7 +323,7 @@ Run `upgrade --write` again as modules become ready.
 
 ### no-v5-form
 
-Blocked. The fix depends on the name. For `@Version`, put `/v1` in the path. For `@RequireOwnership`, check the owner in the service. Keep a controller with `@FileUpload` or `@Render` on v4, in a module of its own, so that the others can move.
+Blocked. The fix depends on the name. For `@Version`, put `/v1` in the path. For `@RequireOwnership`, check the owner in the service. For a guard that asks `isAuthenticated()`, see [what `upgrade` needs](../cli/upgrade.mdx#the-diff). Keep a controller with `@FileUpload` or `@Render` on v4, in a module of its own, so that the others can move.
 
 To move an upload, write the route for v5 by hand, in a `createModule([...])` that `createApp()` lists. Read the file from `body`, not from `request.formData()`:
 

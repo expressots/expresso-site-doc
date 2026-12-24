@@ -245,7 +245,7 @@ Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4'
 
 ## Studio
 
-`serve()` starts the Studio agent in development, and the v4 application starts none, so `setStudio()` has no effect in it. The agent records the requests v5's routes answer, not those handed to the fallback.
+`serve()` starts the Studio agent in development, and the v4 application starts none, so `setStudio()` has no effect in it. The agent's map shows v5's routes alone. Since 4.6.1 it also records what the v4 application answers, when that is given as `fallback: await v4.getRequestListener()`. Any other listener needs the agent's middleware.
 
 `serve(app, { studio: false })` or `EXPRESSOTS_STUDIO=false` turns it off.
 
@@ -263,11 +263,17 @@ Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4'
 - **`shutdown.timeout` covers steps 2 and 3 together.** If v5 uses all of it, v4 is not stopped, and the log says so.
 - **The exit status** is 1 if either application failed to stop. A v4 provider whose `shutdown()` fails is only logged, as with `bootstrap()`.
 
+## Checking both
+
+Since 4.6.1, [`expressots check`](../cli/check.mdx#v5-preview-applications) and [`expressots inspect`](../cli/inspect.mdx) cover both halves, with `preview: "v5"` in `expressots.config.ts`.
+
+- **`check` runs `main.ts`.** In that run `serve()` starts nothing and opens no port. The v4 application is checked where `main.ts` calls `getRequestListener()`. One that is started under a condition is checked only when the condition holds.
+- **`inspect` lists v4's routes after v5's**, in the JSON under `v4.routes`. v5 is asked first: `answeredBy` names the v5 route that takes the requests of a v4 route.
+
 ## Limits
 
 - **No server in v4.** `postServerInitialization()` runs before the server exists, so `getHttpServer()` throws there. Use the server `serve()` returns.
-- **`expressots check`, `inspect` and `openapi`** read one application: v5's when `expressots.config.ts` has `preview: "v5"`, v4's without it. When `src/app.ts` exports `App` too, as `upgrade` writes it, they say that v4's routes are not covered. With v4 in a file of its own, they do not.
-- **An OpenAPI document** written now misses the routes still on v4. `openapi` says that on stderr in the same case, and its exit status does not change.
+- **An OpenAPI document** written now misses the routes still on v4. When `src/app.ts` exports `App` too, as `upgrade` writes it, `openapi` says so on stderr. Its exit status does not change.
 - **WebSockets** do not pass through `fallback`. Attach them to the server `serve()` returns.
 - **Your own server:** `toNodeHandler(app, { fallback })` gives the same listener for `https.createServer()`. It starts and stops nothing: call `await app.start()` before you listen, and `app.stop()` and `v4.stop()` when you stop.
 - **Cost:** a v5 route costs the same with a fallback as without. Handing a request over adds about 8 µs of CPU to Express's own cost, about 96 µs.

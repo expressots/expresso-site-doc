@@ -8,6 +8,10 @@ description: Manage the cached CI/CD / Docker / Kubernetes / migration templates
 
 ExpressoTS CLI uses a dynamic template system that allows the community to contribute and customize templates for CI/CD pipelines, Docker configurations, Kubernetes manifests, and migration guides.
 
+:::caution Not used by `cicd`, `containerize` and `migrate`
+Since 4.6.1, these commands write what the CLI has built in, and do not ask GitHub. What a version writes depends on that version alone. A custom repository and the cache below do not change it.
+:::
+
 ## Overview
 
 The template system features:

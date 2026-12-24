@@ -24,9 +24,11 @@ expressots containerize docker development
 ```
 
 This generates `Dockerfile.development` and
-`docker-compose.development.yml`, with the production files next to
-them. The container-dev command uses the development ones by default,
-and writes none itself.
+`docker-compose.development.yml`. The container-dev command uses them
+by default, and writes no file itself.
+
+If your project has local packages (`file:` or `link:`), read
+[Dev in Docker](../cli/running.mdx#dev-in-docker) too.
 
 You also need Docker Engine + the Compose plugin (or the legacy
 `docker-compose` binary: both are detected automatically).

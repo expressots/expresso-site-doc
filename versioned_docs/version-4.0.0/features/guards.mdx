@@ -20,7 +20,7 @@ Guard system for authentication and authorization.
 | RBAC | `@RequireRoles()` decorator |
 | Permissions | `@RequirePermissions()` decorator |
 | ABAC | `RequirePolicy()` for complex rules |
-| Ownership | `@RequireOwnership()` for user resources |
+| Ownership | `@RequireOwnership()`, answered by your principal's `isResourceOwner()` |
 | Composition | `combineGuards()`, `sequenceGuards()` |
 | Conditional | `whenGuard()` for conditional execution |
 | Caching | Request-scoped result caching |
@@ -109,16 +109,19 @@ export class DocumentController {
 
 ### Resource Ownership
 
-Ensure users can only access their own resources:
+Let a request through only when the resource belongs to the caller:
 
 ```typescript
-import { RequireOwnership } from "@expressots/core";
+import { RequireAuthentication, RequireOwnership } from "@expressots/core";
 import { controller, Get, Put, Delete, body, param } from "@expressots/adapter-express";
 
 @controller("/api/posts")
+@RequireAuthentication() // 401 for a caller who is not signed in
 export class PostController {
+    constructor(private readonly postService: PostService) {}
+
     @Get("/:id")
-    @RequireOwnership("id") // Checks if user.id matches post.authorId
+    @RequireOwnership("id") // Asks principal.isResourceOwner() with the value of ":id"
     getPost(@param("id") id: string) {
         return this.postService.findById(id);
     }
@@ -137,46 +140,76 @@ export class PostController {
 }
 ```
 
+Your application answers the question, in the principal's `isResourceOwner()`. The guard gives it the id from the route and nothing else: not what kind of resource it is, and not the resource. The [Auth Provider](#auth-provider) below loads the post and compares its author with the caller.
+
+When `isResourceOwner()` says yes, the handler runs. When it says no, the answer is 403. A lookup that throws, for example because the database is down, is answered with 403 too, and the error is logged. A route without the named parameter is answered with 400.
+
+:::note Several kinds of resource
+A principal has one `isResourceOwner()` for all resources. When posts and invoices can have the same id, it cannot tell which of them is meant. Use `@RequireAuthentication()` on those routes, and check the owner in the service, after it has loaded the resource.
+:::
+
+`@RequirePermissions()` asks the principal's `hasPermission()`. Load the permissions in your AuthProvider's [`getUser()`](#auth-provider) and answer from there, or ask your `IPermissionService` with the user's id and the tenant's: `permissions.hasPermission(userId, "documents:read", tenantId)`.
+
+:::note Deprecated: `SecurityContext` and `PermissionPreloaderMiddleware`
+No built-in guard is filled from `SecurityContext`, and the middleware does nothing. Remove both.
+:::
+
+## What a Refusal Says
+
+`@RequireAuthentication()` answers 401 to a caller who is not signed in. The guards for a role, a permission, a policy or an owner answer 403, to that caller too: put `@RequireAuthentication()` on the controller or the route as well, and it runs first. Since 4.6.1 the message of the 403 is `Access denied`, without the name of the role or permission. The log has the reason:
+
+```text
+RoleGuard refused GET /reports: requires one of: admin
+```
+
+A message of your own guard, such as `GuardResult.deny(AppError.forbidden("This report is closed"))`, is sent as you wrote it. See also [the headers of a 401 and a 403](./authorization.mdx#headers-of-a-401-and-a-403).
+
 ## Attribute-Based Access Control (ABAC)
 
-Use `RequirePolicy()` for complex authorization rules:
+Use `RequirePolicy()` for a rule that a role or a permission alone cannot express. The policy gets the attributes of the request and answers `true` or `false`:
 
 ```typescript
 import { UseGuards, RequireAuth, RequirePolicy } from "@expressots/core";
 import { controller, Get, param } from "@expressots/adapter-express";
 
-@controller("/api/resources")
-export class ResourceController {
+@controller("/api/reports")
+export class ReportController {
+    constructor(private readonly reportService: ReportService) {}
+
     @Get("/:id")
     @UseGuards(
         RequireAuth(),
-        RequirePolicy((attrs) => {
-            // Complex authorization logic
-            const { user, resource } = attrs;
-            
-            // Admin can access everything
+        RequirePolicy(({ user, environment }) => {
+            // Admins read reports at any time
             if (user.roles.includes("admin")) {
                 return true;
             }
-            
-            // User can access their own resources
-            if (resource.owner === user.id) {
-                return true;
-            }
-            
-            // Users can access public resources
-            if (resource.isPublic) {
-                return true;
-            }
-            
-            return false;
+
+            // The finance department reads them from 8:00 to 18:00 UTC
+            const hour = environment.time.getUTCHours();
+            return user.department === "finance" && hour >= 8 && hour < 18;
         })
     )
-    getResource(@param("id") id: string) {
-        return this.resourceService.findById(id);
+    getReport(@param("id") id: string) {
+        return this.reportService.findById(id);
     }
 }
 ```
+
+| Attribute | What it holds |
+|-----------|---------------|
+| `user.id` | `details.id` of the principal, or `"anonymous"` without one |
+| `user.roles` | Those of `admin`, `moderator` and `user` for which `isInRole()` says yes. No other role is asked for |
+| `user.department` | `details.department` of the principal |
+| `resource.id` | The route parameter `id`, else the query parameter `id`, else an empty string |
+| `resource.type` | The name of the controller class, here `"ReportController"` |
+| `environment.time` | The time of the check, a `Date` |
+| `environment.ip` | `request.ip` of Express, or `"unknown"` |
+| `environment.tenant` | [The tenant that the request names](./authorization.mdx#your-own-tenant-and-session) |
+
+The [Auth Provider](#auth-provider) below has the claims of the token as `details`. For this policy, put `department` into the token, and `id` for one that reads `user.id`.
+
+`resource.owner` is not filled: whether the caller owns a resource is a question for [Resource Ownership](#resource-ownership).
 
 ## Guard Composition
 
@@ -293,33 +326,16 @@ export class RateLimitGuard implements IGuard {
 
 ## Guard Caching
 
-Cache guard results for performance:
+A guard becomes cacheable with `cacheable: true` in its `@Guard()`, which counts where you pass the class, as in `@UseGuards(ExpensiveGuard)`:
 
 ```typescript
-import { provide, inject, IGuard, IGuardCache, GuardContext, GuardResult } from "@expressots/core";
+import { Guard, provide, IGuard, GuardContext } from "@expressots/core";
 
 @provide(ExpensiveGuard)
+@Guard({ cacheable: true })
 export class ExpensiveGuard implements IGuard {
-    constructor(@inject("IGuardCache") private cache: IGuardCache) {}
-
-    async canActivate(context: GuardContext): Promise<GuardResult> {
-        const scope = context.getRequestId();
-        const cacheKey = `guard:${context.request.path}`;
-        
-        // Check cache first
-        const cached = this.cache.get(scope, cacheKey);
-        if (cached !== null) {
-            return cached;
-        }
-        
-        // Expensive check
-        const allowed = await this.expensivePermissionCheck(context);
-        const result = allowed ? GuardResult.allow() : GuardResult.deny();
-        
-        // Cache for this request
-        this.cache.set(scope, cacheKey, result);
-        
-        return result;
+    async canActivate(context: GuardContext): Promise<boolean> {
+        return this.expensivePermissionCheck(context);
     }
 
     private async expensivePermissionCheck(context: GuardContext): Promise<boolean> {
@@ -328,6 +344,10 @@ export class ExpensiveGuard implements IGuard {
     }
 }
 ```
+
+When the guard lets a request in, its answer is kept for that request: with the guard on a controller and on its route, the check runs once. The next request is checked again. For a guard you make with `new`, set [`cacheable` as a property](./authorization.mdx#deprecated-options).
+
+To keep the results of cacheable guards yourself, bind your own `IGuardCache` before `setupAuthorizationForExpress()`. The `scope` it receives is an opaque string that belongs to one request. When the response of that request closes, the framework calls `clearScope(scope)` once: delete everything you stored under that scope there.
 
 ## Roles That Include Other Roles
 
@@ -358,6 +378,7 @@ import { inject, provide } from "@expressots/core";
 import { AuthProvider, Principal } from "@expressots/adapter-express";
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { PostRepository } from "../posts/post.repository"; // yours
 import { JWT_SECRET } from "./jwt-secret";
 
 interface JwtClaims {
@@ -369,6 +390,7 @@ interface JwtClaims {
 @provide(MyAuthProvider)
 export class MyAuthProvider implements AuthProvider {
     @inject(JWT_SECRET) private readonly secret!: string;
+    @inject(PostRepository) private readonly posts!: PostRepository;
 
     async getUser(
         req: Request,
@@ -398,15 +420,21 @@ export class MyAuthProvider implements AuthProvider {
             // Asked by RequirePermissions(), which refuses the caller without it
             hasPermission: async (permission: string) =>
                 claims?.permissions.includes(permission) ?? false,
+            // Asked by RequireOwnership(), with the id of a post
             isResourceOwner: async (resourceId: unknown) => {
-                // Look up ownership in your data layer
-                return claims?.sub === String(resourceId);
+                if (!claims) return false;
+                const post = await this.posts.findById(String(resourceId));
+                // A post that does not exist belongs to nobody
+                if (!post) return false;
+                return post.authorId === claims.sub;
             },
         };
         return principal;
     }
 }
 ```
+
+An id that no post has is answered with 403, like the post of another user. Where the resource is the user's own account, as in `/users/:id`, no lookup is needed: compare the id with `claims.sub`.
 
 ## Setup
 
@@ -533,8 +561,7 @@ describe("Built-in Guards", () => {
         it("should allow access for users with required permission", async () => {
             const guard = RequirePermission("documents:read");
             
-            // PermissionGuard falls back to principal.hasPermission()
-            // when no SecurityContext is bound
+            // PermissionGuard asks principal.hasPermission()
             const context = {
                 principal: {
                     hasPermission: async (perm: string) => perm === "documents:read"
@@ -820,7 +847,7 @@ export class ContentController {
             (ctx) => ctx.principal.isInRole("admin"),
             RequirePermission("content:update")
         ),
-        // Non-admins must own the content
+        // For the others, the principal's isResourceOwner() has to say yes
         whenGuard(
             async (ctx) => !(await ctx.principal.isInRole("admin")),
             RequireResourceOwner("id")
@@ -835,7 +862,7 @@ export class ContentController {
         combineGuards(
             RequireAuth(),
             RequirePermission("content:delete"),
-            // Non-admins must also own the content
+            // For the others, isResourceOwner() has to say yes too
             whenGuard(
                 async (ctx) => !(await ctx.principal.isInRole("admin")),
                 RequireResourceOwner("id")
@@ -944,7 +971,7 @@ getReports() {
 1. **Use Built-in Guards**: Start with built-in guards before creating custom ones
 2. **Combine Guards**: Use `combineGuards()` for multiple requirements
 3. **Use Conditions**: Use `whenGuard()` for conditional authorization
-4. **Cache Results**: Use `IGuardCache` for expensive checks
+4. **Cache Results**: Use [`@Guard({ cacheable: true })`](#guard-caching) for expensive checks
 5. **Implement AuthProvider**: Integrate with your auth system properly
 6. **Test Thoroughly**: Test all authorization paths and edge cases
 7. **Monitor Access**: Log and monitor authorization failures

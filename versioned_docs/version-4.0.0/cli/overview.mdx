@@ -67,7 +67,7 @@ The CLI is grouped by what stage of the app's life it serves.
 | `cicd`         | `ci`, `pipeline`     | Generate CI/CD pipelines for GitHub Actions, GitLab CI, CircleCI, Jenkins, Bitbucket, Azure | [cicd](./cicd.mdx) |
 | `migrate`      | `mig`, `migration`   | Generate migration configurations between platforms (Heroku → Railway, Compose → K8s, etc.) | [migrate](./migrate.mdx) |
 | `costs`        | `cost`, `pricing`    | Estimate and compare cloud deployment costs                                   | [costs](./costs.mdx) |
-| `templates`    | `tpl`                | Manage the CI/CD / Docker / K8s template cache                                | [templates](./templates.mdx) |
+| `templates`    | `tpl`                | Manage the template cache. `cicd`, `containerize` and `migrate` do not use it | [templates](./templates.mdx) |
 
 ### Diagnostics
 
@@ -168,7 +168,7 @@ expressots g s users/list get
 expressots g s users/update put
 expressots g s users/delete delete
 
-# 4. Add an interceptor for response logging.
+# 4. Add an interceptor for request logging.
 expressots g i Logging --priority 5
 
 # 5. Add a domain event + handler.

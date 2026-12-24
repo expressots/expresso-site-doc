@@ -91,6 +91,7 @@ More counts than what is named so: middleware of a package `upgrade` does not kn
 
 - **`0` is not a security check.** With an `Authenticator`, routes move that lost middleware by `--without`, and what else it refused, such as a blocked network, is gone: read [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped).
 - **With modules named,** only what blocks them or the whole application counts. `0` then does not mean that every module is on v5.
+- **A source that does not parse** is named with its file and line, and so are `expressots.config.ts`, `package.json` and `tsconfig.json`. If `upgrade` finds no module, it says which `configContainer()` is empty and where it looked.
 - **An option that does not exist** also exits with `1`, with a message and no report.
 
 ## The diff
@@ -137,13 +138,36 @@ What the code becomes:
 - **A PUT, PATCH or DELETE route without `@Http()`** gets `status: 204` if it may return a value, because v4 dropped that value. The report lists these routes. See [PUT, PATCH and DELETE](../v5-preview/migrate-to-v5.mdx#put-patch-and-delete).
 - **A route marked `@Http(204)`** gets `status: 204` too, and its answer stays empty, whatever the handler returns.
 - **Path parameters and query values** get a schema where the project has zod 3.24 or later: `id: number` becomes `z.coerce.number()`, so `/abc` answers 400.
-- **A guard class** moves if it reads only the caller and the path. One that reads the caller refuses an anonymous one first, with 401. An interceptor class moves if it returns what `next.handle()` gives.
+- **A guard class** moves if it reads only the caller and the path. One that reads the caller refuses an anonymous one first, with 401. For an interceptor class, see [Interceptors](#interceptors).
+- **Callers.** v4 refused whom `principal.isAuthenticated()` refused. v5 signs in every caller `authenticate()` returns, so return `undefined` for every caller `isAuthenticated()` answered no for. [`auth-provider`](../v5-preview/migrate-to-v5.mdx#auth-provider) reminds you of this until the guarded routes are written.
+- **In a guard, `await context.principal.isAuthenticated()`** becomes `context.principal !== undefined`. If your v4 method asks more, for example whether the account is locked, the guard is blocked. Ask that in `getUser()` and return the anonymous principal for such a caller, and run `upgrade` again. A question you move into `getUser()` belongs in `authenticate()` too, as does the look at the id: `upgrade` cannot check that.
 - **An application with an authenticator** denies by default, with `guards: [requireAuth()]`, and each route v4 left open says `public: true`. A route closed only by middleware that [counts as authentication](../v5-preview/migrate-to-v5.mdx#what-counts-as-authentication) does not: it needs a caller.
 - **`package.json`** gets `@expressots/micro` and loses the Express packages nothing imports any more. **`tsconfig.json`** loses its legacy decorator settings if nothing needs them. **`expressots.config.ts`** gets `preview: "v5"`. Comments and order stay.
 
 The whole project, tests included, is type-checked in memory with these changes. A module is `ready` only when they bring no new error; otherwise it is blocked with `type-error`. That finding may follow once the others of a module are cleared: only then is the module rewritten and compiled.
 
 Some answers change in every project, and no finding names them: see [What changes without a finding](../v5-preview/migrate-to-v5.mdx#what-changes-without-a-finding).
+
+### Interceptors
+
+An interceptor class moves if it calls `next.handle()` once and returns what it gives. v5 gives an interceptor the handler's errors, which v4 never did. A `catch` around `next.handle()` must therefore throw the same error again on every path:
+
+```ts
+try {
+  return await next.handle();
+} catch (error) {
+  this.failures++;
+  throw error;
+}
+```
+
+`upgrade` reports such a `catch` as `changed`, because its code now runs for the handler's errors too. It blocks one that returns, throws another error or calls `next.handle()` again. It also blocks a second `next.handle()`, a `throw` after it, a `finally` block left with `return` or `throw`, and a change to the value. Give an error of your own code a `try` of its own, without `next.handle()` in it.
+
+`upgrade` cannot see a call after `next.handle()` that fails by itself, such as an awaited save, or a helper that changes the value. v4 drops that error, and has sent the answer before the change. v5 sends both.
+
+v4 runs interceptors before the guards, v5 after them. `upgrade` does not name this: on a route with a guard, a caller the guard refuses no longer reaches the interceptor.
+
+**Order.** v4 always counts a `priority` field of the class. It counts `@Interceptor({ priority })` only where the project calls `setupInterceptorsForExpress()`. If the code does not say whether that call runs, and the order depends on it, `express-interceptor` blocks and gives both orders. Call it without a condition, or write the priority as a field.
 
 ## Write the change
 
@@ -190,7 +214,7 @@ Each rule links to its fix.
 | ---- | ----- | ------------- |
 | [`agents-file`](../v5-preview/migrate-to-v5.mdx#agents-file) | changed | `AGENTS.md` teaches v4 |
 | [`app-hook`](../v5-preview/migrate-to-v5.mdx#app-hook) | blocked | A hook of the application class, such as `postServerInitialization()`, has code of its own |
-| [`auth-provider`](../v5-preview/migrate-to-v5.mdx#auth-provider) | blocked, changed | Guards, or routes that only middleware kept closed, need a v5 `Authenticator`, and the project has none, or two, or one that needs a class still on v4. The v4 `AuthProvider` is never rewritten: write the new class next to it. The finding quotes an `isAuthenticated()` or `isInRole()` that asks more than v5 does. `changed` where `getUser()` refuses callers on open routes, and once nothing uses v4's class |
+| [`auth-provider`](../v5-preview/migrate-to-v5.mdx#auth-provider) | blocked, changed | Guards, or routes that only middleware kept closed, need a v5 `Authenticator`, and the project has none, or two, or one that needs a class still on v4. The v4 `AuthProvider` is never rewritten: write the new class next to it. The finding quotes an `isAuthenticated()` or `isInRole()` that asks more than v5 does. `changed` where `getUser()` refuses callers on open routes, [until the guarded routes are written](#the-diff), and once nothing uses v4's class |
 | [`body-parsing`](../v5-preview/migrate-to-v5.mdx#body-parsing) | changed | v4 is not told to read JSON or form bodies, and a route takes one. v5 reads both where a route has a body schema |
 | [`class-schema`](../v5-preview/migrate-to-v5.mdx#class-schema) | blocked | A schema is a class-validator class, or not a Standard Schema. Use zod 3.24 or later, valibot, or yup 1.7 or later |
 | [`controller-state`](../v5-preview/migrate-to-v5.mdx#controller-state) | changed | A controller keeps data in a field. It stays one per request, with `{ scope: "request" }` |
@@ -199,14 +223,14 @@ Each rule links to its fix.
 | [`error-shape`](../v5-preview/migrate-to-v5.mdx#error-shape) | changed | Always reported. Errors become problem documents; with `problemJson: true` they lose the members `code` and `error` |
 | [`event-options`](../v5-preview/migrate-to-v5.mdx#event-options) | blocked | Events use what v5 does not have: `@When()`, `@OnEvents()`, an option other than `priority`, a method other than `emit()` |
 | [`express-guard`](../v5-preview/migrate-to-v5.mdx#express-guard) | blocked | A guard reads Express's request, refuses with an error of its own, or returns `any`. v5 lets a request through only on `true`, v4 also on `1` or a `GuardResult` that allows. Return `details.isStaff === true` |
-| [`express-interceptor`](../v5-preview/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or does more with `next` than call `handle()`. `changed` when it catches errors |
+| [`express-interceptor`](../v5-preview/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or would [answer differently in v5](#interceptors), or its order is not clear. `changed` when it catches errors and throws them again |
 | [`express-middleware`](../v5-preview/migrate-to-v5.mdx#express-middleware) | blocked, changed | Express middleware on a route or the application, which v5 does not run. **If it counts as authentication, as that of a package `upgrade` does not know does, v5 needs an `Authenticator` in its place.** `changed` for helmet and CORS turned on by a preset or `security()`, which `upgrade` replaces |
 | [`express-response`](../v5-preview/migrate-to-v5.mdx#express-response) | blocked | A handler takes `@request()`, `@response()`, `@next()`, or a parameter with no decorator. The fix writes out the `Response` that keeps its headers, cookies or redirect |
 | [`guard-status`](../v5-preview/migrate-to-v5.mdx#guard-status) | changed | An anonymous caller got 403 and will get 401, or a guard throws |
 | [`legacy-decorators`](../v5-preview/migrate-to-v5.mdx#legacy-decorators) | changed | Decorators of v4 or of another library keep `experimentalDecorators` in `tsconfig.json` |
 | [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped) | changed | What goes: compression, request logging, the start banner, and what `--without` accepted. Names what v5 has to add instead, the routes that lose a middleware you added, **those that are open**, and those that stay on v4 for want of an `Authenticator` |
 | [`mixed-state`](../v5-preview/migrate-to-v5.mdx#mixed-state) | changed | Some modules stay on v4, behind the v5 application. Says what differs until they move |
-| [`no-v5-form`](../v5-preview/migrate-to-v5.mdx#no-v5-form) | blocked | A v4 name with no v5 form, such as `@FileUpload()`, `@Version()` or `@RequirePermissions()`, or a path with a pattern |
+| [`no-v5-form`](../v5-preview/migrate-to-v5.mdx#no-v5-form) | blocked | A v4 name with no v5 form, such as `@FileUpload()`, `@Version()` or `@RequirePermissions()`, a path with a pattern, or a guard that asks an `isAuthenticated()` of your own that [asks more](#the-diff) |
 | [`param-type`](../v5-preview/migrate-to-v5.mdx#param-type) | blocked, changed | A parameter's type says more than the text it holds, such as `@query("page") page: number`. `changed` where a number or boolean path parameter will be converted, or answered with 400 |
 | [`request-scope`](../v5-preview/migrate-to-v5.mdx#request-scope) | blocked, changed | A class that keeps data in its fields, or injects one that does. `changed` when it can stay one per request |
 | [`shadowed-route`](../v5-preview/migrate-to-v5.mdx#shadowed-route) | blocked | Two routes match one request, and v5 would not give it to the one that answers in v4. List that one first, or move both if one stays on v4 |

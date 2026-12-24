@@ -78,7 +78,7 @@ export class AppPrincipal implements Principal<UserDetails> {
     return this.details.permissions.includes(permission);
   }
 
-  // Asked by RequireOwnership()
+  // Asked by RequireOwnership(). Here, the resource is the user's own account
   async isResourceOwner(resourceId: unknown): Promise<boolean> {
     return this.details.id !== undefined && resourceId === this.details.id;
   }
@@ -94,6 +94,8 @@ export class MyAuthProvider implements AuthProvider {
   }
 }
 ```
+
+`isResourceOwner()` gets the id from the route, and this one fits routes such as `/api/users/:id`, where that is the id of a user. For a resource that has an owner, such as a post, load it there and compare its owner with the user: see [Resource Ownership](./guards.mdx#resource-ownership).
 
 Pass this class as the **fourth argument** of `setupAuthorizationForExpress`; the helper binds it to `TYPE.AuthProvider` for you.
 
@@ -164,9 +166,16 @@ export class UserController {
   @Get("/profile") @RequireAuthentication() getProfile() { ... }
   @Get("/admin")  @RequireRoles("admin") admin() { ... }
   @Get("/edit")   @RequirePermissions("user.edit") edit() { ... }
-  @Get("/owned/:id") @RequireOwnership("id") mine() { ... }
+  // ":id" is the id of a user: everyone reads their own account
+  @Get("/:id")    @RequireOwnership("id") account() { ... }
 }
 ```
+
+## Headers of a 401 and a 403
+
+Since 4.6.1, a 401 from the framework has `WWW-Authenticate: Bearer`, and a 401 or 403 has `Cache-Control: no-store`. To name another scheme, set the header on the response before the guard runs, for example in `getUser()`: the framework keeps a header that is already set.
+
+An answer that your own filter or error handler writes gets neither.
 
 ## Common pitfalls
 
@@ -179,4 +188,4 @@ export class UserController {
 ## See also
 
 - [Guards & Authorization](./guards) - per-route decorators (`@RequireRoles`, `@RequirePermissions`, `@RequireOwnership`, `RequirePolicy`).
-- [Interceptors](./interceptors) - cross-cutting logging or audit trails around guard execution.
+- [Interceptors](./interceptors) - log requests and their answers, refused ones as well. They run before the guards.

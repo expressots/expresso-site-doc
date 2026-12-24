@@ -44,7 +44,7 @@ describe("UserController", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App);
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
@@ -73,6 +73,39 @@ const {
 } = await createTestApp(App);
 ```
 
+### Options
+
+- `mockProviders`: replaces providers before the application starts. The real provider is not made and its `bootstrap()` does not run. This is how to keep a database out of a test.
+- `env`: environment variables for the test. `NODE_ENV` is always `test`.
+- `port`: 0 by default, which takes a free port.
+- `autoCleanup`: set it to `false` when you call `createTestApp()` inside `beforeAll()`, and call `cleanup()` in `afterAll()`.
+- `shutdown`: with `true`, `cleanup()` also stops what the providers opened, as the next section shows.
+
+**Deprecated: `skipModules` and `enableLogging`**
+
+They have no effect, and setting one logs a warning ([EXP4015](../errors/codes/exp4015.mdx)).
+
+- Instead of `skipModules`, replace what the module's providers open with `mockProviders`.
+- Instead of `enableLogging`, call `this.Middleware.logger({ disableInTest: false })` in `configureServices()`. In v5, put `requestLog()` from `@expressots/micro/middleware` in the `middleware` of `createApp()`.
+
+### Closing what the application opened
+
+Without `shutdown`, `cleanup()` only closes the HTTP server. A database pool, a timer or a queue connection that a provider opened stays open, and Jest then reports that it did not exit. Since 4.6.1, pass `shutdown: true` to stop the application as a signal does:
+
+```typescript
+let testApp: Awaited<ReturnType<typeof createTestApp>>;
+
+beforeAll(async () => {
+    testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
+});
+
+afterAll(() => testApp.cleanup());
+```
+
+`cleanup()` then runs every provider's `shutdown()` and the application's `serverShutdown()`, closes the server and removes its signal handlers. An error in a `shutdown()` is logged with the provider's name. If the start fails, what had started is shut down before `createTestApp()` rejects.
+
+An application without `stop()` is refused with [EXP4015](../errors/codes/exp4015.mdx): update `@expressots/adapter-express` to the version of `@expressots/core`. ExpressoTS 5.0 shuts down by default.
+
 :::tip v5 preview
 From 4.6.0, `createTestApp()` also takes a v5 application: `createTestApp(app)`, answered in process with no port. `autoCleanup` is off there, so call `cleanup()` in `afterAll`. See [Testing](../v5-preview/testing.mdx) in the v5 preview for what differs.
 :::
@@ -84,28 +117,32 @@ The fluent request API provides a chainable, readable interface for HTTP testing
 ### Basic Requests
 
 ```typescript
-import { request } from "@expressots/core";
+import { createTestApp, request } from "@expressots/core";
+
+const testApp = await createTestApp(App);
 
 // GET request
-await request(app).get("/users").expectStatus(200).execute();
+await request(testApp).get("/users").expectStatus(200).execute();
 
 // POST request
-await request(app)
+await request(testApp)
     .post("/users")
     .send({ name: "John", email: "john@test.com" })
     .expectStatus(201)
     .execute();
 
 // PUT request
-await request(app)
+await request(testApp)
     .put("/users/123")
     .send({ name: "Jane" })
     .expectStatus(200)
     .execute();
 
 // DELETE request
-await request(app).delete("/users/123").expectStatus(204).execute();
+await request(testApp).delete("/users/123").expectStatus(204).execute();
 ```
+
+`request()`, `snapshotRequest()`, `loadTest()` and `stressTest()` take the result of `createTestApp()`, not its `app`.
 
 :::note
 The chained `expect…` matchers only run when you finish the chain with
@@ -115,7 +152,7 @@ The chained `expect…` matchers only run when you finish the chain with
 ### Response Assertions
 
 ```typescript
-await request(app)
+await request(testApp)
     .get("/users/123")
     .expectStatus(200)
     .expectBody<User>({
@@ -139,7 +176,7 @@ Most assertions are chainable, but you often need to drill into the response bod
 ```typescript
 import { request, FluentResponse } from "@expressots/core";
 
-const response: FluentResponse<{ status: string; uptime: number }> = await request(app)
+const response: FluentResponse<{ status: string; uptime: number }> = await request(testApp)
     .get("/api/health")
     .expectStatus(200)
     .execute();
@@ -180,7 +217,7 @@ response.body.foo;      // ❌ Type error: Property 'foo' does not exist
 
 ```typescript
 // Assert response time
-await request(app)
+await request(testApp)
     .get("/users")
     .expectStatus(200)
     .expectTime({ lessThan: 100 }) // Response under 100ms
@@ -190,7 +227,7 @@ await request(app)
 ### Custom Assertions
 
 ```typescript
-await request(app)
+await request(testApp)
     .get("/users/123")
     .expectStatus(200)
     .expect<User>((response) => {
@@ -204,7 +241,7 @@ await request(app)
 ### Predicate Assertions
 
 ```typescript
-await request(app)
+await request(testApp)
     .get("/users")
     .expectStatus(200)
     .expectBody<User[]>((users) => users.length > 0)
@@ -214,7 +251,7 @@ await request(app)
 ### Regex Matching
 
 ```typescript
-await request(app)
+await request(testApp)
     .post("/users")
     .send({ name: "John" })
     .expectStatus(201)
@@ -279,12 +316,12 @@ import { snapshotRequest } from "@expressots/core";
 
 describe("API Snapshots", () => {
     test("GET /users matches snapshot", async () => {
-        await snapshotRequest(app).get("/users").expectSnapshot();
+        await snapshotRequest(testApp).get("/users").expectSnapshot();
         // Creates snapshot on first run, compares on subsequent runs
     });
 
     test("POST /users response structure", async () => {
-        await snapshotRequest(app)
+        await snapshotRequest(testApp)
             .post("/users")
             .send({ name: "Test" })
             .expectSnapshot({
@@ -310,7 +347,7 @@ import { loadTest } from "@expressots/core";
 
 describe("Performance Tests", () => {
     test("handles concurrent requests", async () => {
-        const results = await loadTest(app, {
+        const results = await loadTest(testApp, {
             endpoint: "/users",
             method: "GET",
             concurrent: 100,
@@ -328,11 +365,17 @@ describe("Performance Tests", () => {
 });
 ```
 
+Every worker whose ramp-up delay ends within `duration` sends at least one request, and the first worker always sends one, so a result always stands for real requests. `concurrent` must be 1 or more; `loadTest()` rejects anything lower.
+
+Response times are those of successful requests. When no request succeeded they are 0, and `maxP95`, `maxP99` and `maxAverage` fail with `actual: "no successful request"`.
+
+`stressTest()` returns the first load that failed as `breakingPoint`, or `Infinity` when every step passed.
+
 ### Percentile Metrics
 
 ```typescript
 test("response time percentiles", async () => {
-    const results = await loadTest(app, {
+    const results = await loadTest(testApp, {
         endpoint: "/api/data",
         concurrent: 50,
         duration: "30s",
@@ -349,7 +392,7 @@ test("response time percentiles", async () => {
 
 ```typescript
 test("maintains performance under load", async () => {
-    const results = await loadTest(app, {
+    const results = await loadTest(testApp, {
         endpoint: "/api/data",
         concurrent: 100,
         duration: "60s",
@@ -359,6 +402,9 @@ test("maintains performance under load", async () => {
             maxP95: 200,         // Max 200ms p95
         },
     });
+
+    // loadTest() does not throw when one fails
+    expect(results.assertionsPassed).toBe(true);
 });
 ```
 
@@ -474,7 +520,7 @@ describe("API Tests", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App);
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
@@ -500,11 +546,10 @@ describe("API Tests", () => {
 
 ### Testing with Guards and Interceptors
 
-Test applications with full guard and interceptor stacks:
+This test uses the `AdminController` of [Guards](./guards.mdx) with `@UseInterceptors(TimingInterceptor)`, the interceptor of [Response headers](./interceptors.mdx#response-headers):
 
 ```typescript
 import { bootstrap } from "@expressots/core";
-import { setupInterceptorsForExpress, setupAuthorizationForExpress } from "@expressots/adapter-express";
 import { App } from "./app";
 
 describe("Full Stack Testing", () => {
@@ -525,38 +570,33 @@ describe("Full Stack Testing", () => {
         await new Promise<void>((resolve) => httpServer.close(() => resolve()));
     });
 
-    it("should execute interceptors and guards in correct order", async () => {
+    it("should answer a caller with the admin role", async () => {
         const response = await fetch(
             `http://localhost:${port}/api/admin/dashboard`,
             {
-                headers: { 
-                    Authorization: `Bearer ${authToken}`,
-                    "X-Request-ID": "test-123"
-                }
+                headers: { Authorization: `Bearer ${authToken}` }
             }
         );
 
         expect(response.status).toBe(200);
-        
-        // Verify interceptor added timing header
-        expect(response.headers.get("X-Response-Time")).toBeDefined();
-        
-        // Verify response was transformed by interceptor
-        const data = await response.json();
-        expect(data).toHaveProperty("success", true);
-        expect(data).toHaveProperty("data");
-        expect(data).toHaveProperty("timestamp");
+
+        // Set by the TimingInterceptor when the answer is sent
+        expect(response.headers.get("X-Response-Time")).toMatch(/^\d+ms$/);
+
+        // What the handler returned, unchanged by the interceptor
+        expect(await response.json()).toHaveProperty("message");
     });
 
-    it("should block unauthorized requests before hitting handler", async () => {
+    it("should refuse a caller without the admin role", async () => {
         const response = await fetch(
             `http://localhost:${port}/api/admin/dashboard`
         );
 
-        expect(response.status).toBe(401);
-        
-        // Interceptors should still run
-        expect(response.headers.get("X-Response-Time")).toBeDefined();
+        // 403 from @RequireRoles("admin"). It is 401 with @RequireAuthentication() as well
+        expect(response.status).toBe(403);
+
+        // Interceptors run before the guards, so a refused request has the header too
+        expect(response.headers.get("X-Response-Time")).toMatch(/^\d+ms$/);
     });
 });
 ```
@@ -914,7 +954,7 @@ describe("User API", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App);
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {

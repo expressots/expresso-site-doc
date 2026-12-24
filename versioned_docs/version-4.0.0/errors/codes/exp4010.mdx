@@ -1,0 +1,36 @@
+---
+title: "EXP4010: Preset overrides drop security settings"
+description: "ExpressoTS framework code EXP4010: preset overrides drop security settings. What it means and how to fix it."
+---
+
+# EXP4010: Preset overrides drop security settings
+
+Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off. New in 4.6.1.
+
+The `security` you pass to `applyPreset()` takes the place of the preset's as a whole. A setting that the preset has, and yours does not name, is gone.
+
+```text
+The overrides of the "api" preset drop its rate limit.
+  Why: security in the overrides replaces the preset's as a whole, so requests are not limited.
+  Fix: add to that security rateLimit: { windowMs: 60_000, max: 100 } to keep it, or rateLimit: false if this is meant.
+  Code: EXP4010
+```
+
+## Fix
+
+Repeat what you want to keep:
+
+```typescript
+this.Middleware.applyPreset("api", {
+    security: {
+        cors: { origin: ["https://app.example.com"], credentials: true },
+        rateLimit: { windowMs: 60_000, max: 100 },
+    },
+});
+```
+
+Write `rateLimit: false` if you want no limit. The warning names CORS settings, options of helmet and middleware of the preset in the same way, each with what to write to keep it or to leave it out.
+
+See [Overriding a preset](../../features/middleware.mdx#overriding-a-preset). [`expressots check`](../../cli/check.mdx) lists this warning with its code, and does not fail because of it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

@@ -119,8 +119,8 @@ export class PostgresProvider implements IBootstrap, IShutdown {
         this.logger.info("Postgres pool closed", "PostgresProvider");
     }
 
-    query<T>(sql: string, params?: Array<unknown>): Promise<Array<T>> {
-        return this.pool.query<T extends object ? T : never>(sql, params).then((r) => r.rows);
+    query<T extends object>(sql: string, params?: Array<unknown>): Promise<Array<T>> {
+        return this.pool.query<T>(sql, params).then((result) => result.rows);
     }
 
     async transaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
@@ -147,6 +147,17 @@ this.Provider.register(PostgresProvider, Scope.Singleton);
 ```
 
 That's the whole integration. No special hooks, no decorators to memorize, no graceful-shutdown plumbing to write yourself.
+
+## Run the examples
+
+Two of the [example projects](./example-projects.mdx) use PostgreSQL in Docker. Each has its own container and port, so they can run side by side:
+
+| Example | Container | Image | Host port | Database | Password set in `.env` |
+| --- | --- | --- | --- | --- | --- |
+| [05-database-postgres](https://github.com/expressots/examples/tree/main/05-database-postgres) | `expressots-05-postgres` | `postgres:16` | 5433 | `expressots` | `DB_PASSWORD` |
+| [06-database-prisma](https://github.com/expressots/examples/tree/main/06-database-prisma) | `expressots-06-prisma` | `postgres:16` | 5434 | `expressots` | `DATABASE_URL` |
+
+The README of each has the command that sets a random password and starts the container with it. Example 05 creates its table when it starts. Example 06 needs `npx prisma migrate dev --name init` first.
 
 ## Other drivers
 
@@ -191,18 +202,20 @@ import { IBootstrap, IShutdown, provideSingleton } from "@expressots/core";
 import { PrismaClient } from "@prisma/client";
 
 @provideSingleton(PrismaProvider)
-export class PrismaProvider extends PrismaClient implements IBootstrap, IShutdown {
+export class PrismaProvider implements IBootstrap, IShutdown {
+    readonly client = new PrismaClient();
+
     bootstrap() {
-        return this.$connect();
+        return this.client.$connect();
     }
 
     shutdown() {
-        return this.$disconnect();
+        return this.client.$disconnect();
     }
 }
 ```
 
-Inject `PrismaProvider` and call any model directly: `this.prisma.user.findMany(...)`.
+Inject `PrismaProvider` and call any model through its client: `this.prisma.client.user.findMany(...)`. The container cannot create a provider that extends `PrismaClient`.
 
 </TabItem>
 <TabItem value="typeorm" label="TypeORM">

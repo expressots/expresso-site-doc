@@ -213,7 +213,7 @@ await bootstrap(App, {
 | **required** | `string[]` | Variables that MUST have a value, in every environment | Critical configs (DB, API keys) |
 | **autoCreateTemplate** | `boolean` | Create the `.env.{environment}` file if missing | Team onboarding, dev setup |
 | **validateValues** | `boolean` | Without `required`: refuse empty variables in the file | Production deployments |
-| **validateFile** | `boolean` | `false`: start without the `.env.{environment}` file | [Optional file, without `required`](#validatefile---optional-file) |
+| **validateFile** | `boolean` | `false`: start without the `.env.{environment}` file | [Optional file](#validatefile---optional-file) |
 | **skipFileLoading** | `boolean` | Skip .env files, use `process.env` only | Docker/K8s, CI/CD |
 | **ciMode** | `boolean` | Force CI/CD mode | Testing CI behavior locally |
 
@@ -294,9 +294,11 @@ validateFile: false;
 
 -   ❌ By default → App **refuses to start**, in every environment
 -   ⚠️ With `validateFile: false` → **Warns** and starts
--   ❌ With `validateFile: false` and `required`, or `validateValues: true` (the default in production) → App **refuses to start**
+-   ❌ With `validateFile: false`, and a `required` variable that has no value in `process.env` either → App **refuses to start**
 
-For required variables that come from `process.env` and no file, use `skipFileLoading: true`.
+So a `required` variable may come from `process.env` alone. Version 4.6.0 refused to start then without the file.
+
+Do not combine it with `autoCreateTemplate`: that writes the file all the same, with empty values, and the application does not start. To read no file at all, use `skipFileLoading: true`.
 
 #### `skipFileLoading` - Container Mode
 
@@ -496,9 +498,7 @@ bootstrap(App, {
         required: ["DATABASE_URL"],
     },
 });
-// ❌ Environment validation failed
-// Missing values in .env.development:
-//    • DATABASE_URL (required but empty)
+// ❌ Environment validation failed. Missing values in .env.development: DATABASE_URL
 ```
 
 **Invalid environment file:**
@@ -513,6 +513,18 @@ bootstrap(App, {
 // ❌ Missing required environment file: .env.missing
 // Shows what to put in the file
 ```
+
+### When the environment stops the start
+
+`bootstrap()` rejects with a `FrameworkError` with the code [`EXP4008`](../errors/codes/exp4008.mdx) when the `.env.{environment}` file is missing, or when a variable in `required` has no value. The message names the variables and where they are missing, never a value.
+
+| `error.name` | When |
+| --- | --- |
+| `EnvFileNotFoundError` | The file for this environment is missing |
+| `CIEnvValidationError` | A required variable has no value in CI, or with `ciMode` or `skipFileLoading` |
+| `EnvValidationError` | A variable has no value in the file, or in `process.env` with `validateFile: false` |
+
+[`expressots check --json`](../cli/check.mdx#json-output) reports the same code, `why` and `fix`. Compare `error.code`, not the message.
 
 ---
 
@@ -696,7 +708,7 @@ bootstrap(App, {
         required: ["DATABASE_URL"],
     },
 });
-// ❌ Crashes immediately: "DATABASE_URL (required but empty)"
+// ❌ Stops at once: "Missing values in .env.development: DATABASE_URL"
 // Clear error, easy to fix
 ```
 
@@ -1264,7 +1276,7 @@ Each environment loads its corresponding `.env` file by convention:
 | **test** | `.env.test` | ❌ **Refuses to start** |
 | **CI/CD** | None | Reads `process.env` only |
 
-`autoCreateTemplate: true` creates the file instead, and [`validateFile: false`](#validatefile---optional-file) makes it optional when `required` is not set.
+`autoCreateTemplate: true` creates the file instead, and [`validateFile: false`](#validatefile---optional-file) makes it optional.
 
 #### Loading Priority
 
@@ -1463,14 +1475,12 @@ Each phase has built-in error handling:
 
 **Phase 2 (Environment Loading) Fails:**
 
-```typescript
-❌ Environment validation failed
-
-Missing values in .env.development:
-   • DATABASE_URL (required but empty)
-
-💡 Add values to .env.development:
-   DATABASE_URL=your-value-here
+```text
+Environment validation failed. Missing values in .env.development: DATABASE_URL
+  Requested by: bootstrap() (envFileConfig.required)
+  Why: An empty value counts as missing, and a line in .env.development replaces a value set outside it.
+  Fix: add values to .env.development: DATABASE_URL=<value>.
+  Code: EXP4008
 ```
 
 **Phase 8 (Server Startup) Fails:**
@@ -1527,9 +1537,9 @@ Force-disable file loading explicitly with
 
 ### Templates and customisation
 
-The CLI ships with a remote template cache for CI/CD pipelines, Dockerfiles,
-Kubernetes manifests, and migration scripts. See **[`expressots templates`](../cli/templates.mdx)**
-for the cache layout, **[Pricing data management](../cli/pricing.mdx)** for
+The CLI writes CI/CD pipelines, Dockerfiles, Kubernetes manifests and migration
+scripts from what it has built in. See **[`expressots containerize`](../cli/containerize.mdx)**
+and **[`expressots cicd`](../cli/cicd.mdx)** for the files, **[Pricing data management](../cli/pricing.mdx)** for
 the cloud cost dataset, and **[Contributing to templates](../cli/contributing.mdx)**
 for the contribution flow.
 
@@ -1603,12 +1613,11 @@ console.log(`Server running on port ${port}`);
 
 **Error:**
 
+```text
+Environment validation failed. Missing values in .env.development: DATABASE_URL
 ```
-❌ Environment validation failed
 
-Missing values in .env.development:
-   • DATABASE_URL (required but empty)
-```
+The lines below it say why and what to set. See [When the environment stops the start](#when-the-environment-stops-the-start).
 
 **Solutions:**
 
@@ -1677,12 +1686,8 @@ See [Deployment scenarios](#deployment-scenarios) for details.
 
 **Error:**
 
-```
-❌ CI/CD Environment Validation Failed
-
-Missing required environment variables in production:
-   • DATABASE_URL
-   • JWT_SECRET
+```text
+CI/CD Environment Validation Failed. Missing values in process.env: DATABASE_URL, JWT_SECRET
 ```
 
 **Why this happens:**

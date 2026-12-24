@@ -307,7 +307,7 @@ Use `@provideSingleton()` for providers implementing `IBootstrap` or `IShutdown`
 
 `@provideInScope(Provider, "name")` makes one instance for the whole application, until [`globalScopeRegistry.clearScope("name")`](./di.mdx#scope-registry) is called. All requests and all users share it, so do not keep in it what belongs to one user, customer or transaction.
 
-Do not use it in new code. Use `@provideSingleton()`, and pass the tenant's id to its methods:
+It is deprecated since 4.6.1, and the start names each provider that has a custom scope ([`EXP4013`](../errors/codes/exp4013.mdx)). Use `@provideSingleton()`, and pass the tenant's id to its methods:
 
 ```typescript title="One service for all tenants"
 import { inject, provideSingleton, RequireAuthentication, type Principal } from "@expressots/core";
@@ -517,6 +517,7 @@ const health = await this.Provider.checkHealth();
 console.log(health.overall);    // "healthy" | "degraded" | "unhealthy"
 console.log(health.providers);  // [{ name, result: HealthCheckResult }]
 console.log(health.checkedAt);  // timestamp
+// A check that throws: "unhealthy" with a fixed message. The error is in the log.
 
 // Aggregated metrics (collects from all IMetrics providers)
 const metrics = this.Provider.collectMetrics();

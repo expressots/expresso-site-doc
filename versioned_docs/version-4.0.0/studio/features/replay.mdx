@@ -19,6 +19,10 @@ The dedicated **Replay** view focuses on re-executing past requests.
 </div>
 
 - Pick any recorded exchange and replay it against the current code.
+- Since 4.6.1, a replay sends the request as it was recorded, a form as a form and text as text, to the port the application listens on. "Copy as cURL" and "Copy as fetch()" write the body the same way.
+- It does not follow a redirect, and gives up after 30 seconds.
+- A `multipart/form-data` request is refused with the reason, because its files are not recorded.
+- A replay leaves out the headers and query parameters that were [redacted](../installation.mdx#what-is-redacted).
 - Review side-by-side diffs (status, headers, body) when the replay diverges, for example after you change validation or auth.
 - Tune diff filters from the Settings drawer (ignore headers you expect to change, such as `Date` or `ETag`).
 

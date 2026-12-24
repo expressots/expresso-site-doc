@@ -63,11 +63,13 @@ import {
     IHealthCheck,
     HealthCheckResult,
 } from "@expressots/core";
+import { Redis } from "ioredis";
 
 @provideSingleton(CacheProvider)
 export class CacheProvider implements IProvider, IHealthCheck {
     readonly name = "cache";
     readonly version = "1.0.0";
+    private readonly redis = new Redis(process.env.REDIS_URL!);
 
     async healthCheck(): Promise<HealthCheckResult> {
         const started = Date.now();
@@ -82,7 +84,7 @@ export class CacheProvider implements IProvider, IHealthCheck {
             return {
                 status: "unhealthy",
                 latency: Date.now() - started,
-                message: (error as Error).message,
+                message: "Redis cannot be reached",
             };
         }
     }
@@ -108,6 +110,8 @@ Three statuses keep the contract simple:
 - `unhealthy`: broken or unreachable
 
 The framework auto-discovers every provider that implements `IHealthCheck`. There is no central register-call.
+
+The dashboard sends the `message` you return, so leave addresses and driver errors to the log. A check that throws makes its provider `unhealthy` with a fixed `message` since 4.6.1, and the log has the provider and the error.
 
 ## C) The aggregated dashboard
 

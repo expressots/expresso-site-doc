@@ -15,6 +15,44 @@ See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 **v4.0.0 is officially released.** Install with `npm install @expressots/core` or scaffold a new project with `npx @expressots/cli new my-app`.
 :::
 
+## 4.6.1
+
+Corrections to 4.6.0, and commands that fit a project better. Read [Upgrading from 4.6.0 to 4.6.1](./upgrade_guide.mdx#upgrading-from-460-to-461) first: it lists what can change for your application, its clients, its tests and its pipelines, and what to do. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.1).
+
+New:
+
+- **[`expressots check`](../cli/check.mdx#a-project-on-v4-and-v5) checks both halves of a project on v4 and v5**, and [`inspect`](../cli/inspect.mdx) lists the routes of both.
+- **[`expressots upgrade`](../cli/upgrade.mdx#the-diff) rewrites `isAuthenticated()` in a guard**, and names the [interceptors](../cli/upgrade.mdx#interceptors) that would answer differently in v5.
+- **[`containerize`](../cli/containerize.mdx#variables-and-the-database) and [`migrate`](../cli/migrate.mdx#what-migrate-writes)** read more from your project: `containerize` the health route and the required variables, `migrate` the start command.
+- **The pipelines of [`cicd`](../cli/cicd.mdx#what-a-pipeline-runs)** run the scripts your project has. `cicd` and `migrate` keep files that exist, as `containerize` does.
+- **`createTestApp()` closes what the application opened**, with [`shutdown: true`](../features/testing.mdx#closing-what-the-application-opened).
+- **More errors say who asked, why and how to fix it**: [`EXP1002`](../errors/codes/exp1002.mdx), [`EXP1013`](../errors/codes/exp1013.mdx) and [`EXP4015`](../errors/codes/exp4015.mdx).
+- **The OpenAPI document of a v5 preview project** says [how callers sign in](../features/openapi.mdx#v5-preview-projects).
+
+Corrected:
+
+- **A response that fails halfway is ended**, and an [exception filter](../features/exception-filters.mdx) is asked once for each error, whatever was thrown. With filters on, an answer that goes on after an error is ended once nothing has been sent for a minute.
+- **A middleware in `when()` or `unless()` that rejects** is answered as an error.
+- **More errors are answered with `@expressots/micro` and in the v5 preview**: a fetch function given to `serve()` or `toNodeHandler()` that throws, an error while a schema checks `query`, `params` or `headers`, and a body that cannot be read while your code awaits something else.
+- **[`serve()`](../v5-preview/application.mdx#stopping) handles a signal during the start**, and opens no port in a run of `expressots check`.
+- **A promise of any library is awaited**, such as an ORM's query.
+- **`getAsync()` tries again** after a [singleton](../core/di.mdx) that is created asynchronously has failed.
+- **[`expressots generate`](../cli/generate.mdx#routes-of-generated-controllers)** keeps the name you type, and gives no two controllers the same route. Its [guard](../cli/generate.mdx#guard) refuses every request until you write the check, and its [interceptor](../cli/generate.mdx#interceptor) logs when the answer is sent.
+- **The [presets of `containerize`](../cli/containerize.mdx#presets)** each write an image of their own.
+- **Mocks take a class with typed constructor parameters**: see [Smart Mocks](../features/testing.mdx#smart-mocks).
+- **`createTestApp()` closes the server when the application does not start**, so the test run ends.
+- **Studio** sends a [replay](../studio/features/replay.mdx) as the request was recorded, blanks [more fields](../studio/installation.mdx#what-is-redacted) and records a trace for every request. The `traceId` of a recorded request is the id of that trace, no longer the `x-trace-id` header. When its [port is taken](../cli/studio.mdx#two-applications-on-one-machine), the application runs on without Studio and the log says so in one line.
+
+Deprecated:
+
+Each page says what to use instead.
+
+- **`@provideInScope()` and custom scopes** ([`EXP4013`](../errors/codes/exp4013.mdx)), and the `csrf` option of `security()` ([`EXP4012`](../errors/codes/exp4012.mdx)).
+- **`@scope()`**, and a scope given to `CreateModule()`: neither has an effect on a controller. See [Controller scope](../core/di.mdx#controller-scope).
+- **`SecurityContext`, `ISecurityContext` and `PermissionPreloaderMiddleware`**: see [Permission-Based Access](../features/guards.mdx#permission-based-access).
+- **`resource.owner` in a policy of `RequirePolicy()`**: see [Resource Ownership](../features/guards.mdx#resource-ownership).
+- **`skipModules` and `enableLogging` of `createTestApp()`** ([`EXP4015`](../errors/codes/exp4015.mdx)).
+
 ## 4.6.0 (2026-12-23)
 
 Six security fixes for v4, and a preview of the v5 API. Read [Upgrading from 4.5 to 4.6](./upgrade_guide.mdx#upgrading-from-45-to-46) first: an application may now refuse to start where it used to start with a hole in it. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.0).
@@ -175,11 +213,12 @@ AOP system for cross-cutting concerns:
 - `whenInterceptor()`, `unlessInterceptor()` for conditional execution
 - Auto-discovery via `@provide()` + `@UseInterceptors()`
 - Composition: `pipeInterceptors()`, `combineInterceptors()`
-- Built-in: `PerformanceInterceptor`, `LoggingInterceptor`, `TimeoutInterceptor`
+- Built-in: `PerformanceInterceptor`, `LoggingInterceptor`, `TimeoutInterceptor`. [Turn on](../features/interceptors.mdx#built-in-interceptors) the ones you name as a class
 
 ```ts
 import {
     UseInterceptors,
+    LoggingInterceptor,
     PerformanceInterceptor,
     whenInterceptor,
 } from "@expressots/core";
@@ -190,8 +229,8 @@ export class UserController {
     @UseInterceptors(
         PerformanceInterceptor,
         whenInterceptor(
-            (ctx) => ctx.request.headers["x-cache"] === "true",
-            CacheInterceptor,
+            (ctx) => ctx.getRequest().headers["x-debug"] === "true",
+            LoggingInterceptor,
         ),
     )
     getUsers() {
@@ -218,7 +257,7 @@ describe("UserController", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App);
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {

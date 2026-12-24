@@ -15,6 +15,7 @@ The caller is identified, and is not allowed to do what the request asks.
 ## When it is sent
 
 - A handler, guard or middleware throws `AppError.forbidden(message?)`. The default message is `Forbidden`.
+- A [guard](../features/guards.mdx) for a role, a permission or an owner refuses the request. Since 4.6.1 the message is always `Access denied`; the log says what was asked for. A caller who is not signed in gets this answer too, unless `@RequireAuthentication()` is on the route as well: it answers 401 first.
 - Any error that carries the status 403 and is meant for the client.
 
 ```json
@@ -26,6 +27,8 @@ The caller is identified, and is not allowed to do what the request asks.
     "instance": "/api/admin/users"
 }
 ```
+
+Since 4.6.1 it is sent with the header `Cache-Control: no-store`.
 
 ## What to do
 

@@ -1,0 +1,40 @@
+---
+title: "EXP4013: Custom scope is shared by the application"
+description: "ExpressoTS framework code EXP4013: custom scope is shared by the application. What it means and how to fix it."
+---
+
+# EXP4013: Custom scope is shared by the application
+
+Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off. New in 4.6.1.
+
+A provider has a custom scope, such as `@provideInScope(TenantCache, "tenant")`. That gives one instance for the application, not one for each tenant.
+
+```text
+TenantCache (scope "tenant") has one instance, shared by all requests and all users.
+  Why: a custom scope has one instance for its name, not one for each value such as each tenant.
+  Fix: do not keep a user's or customer's data in it: pass the id in each call. Use @provideSingleton() if one instance for the whole application is meant: that is the same without this warning.
+  Code: EXP4013
+```
+
+A scope given in a module, by `ProviderManager` or with `inScope()` on a binding is named too.
+
+## Fix
+
+Keep no user's or customer's data in the provider, and pass the id in each call. `@provideSingleton()` is the same without the warning:
+
+```typescript
+@provideSingleton(TenantCache)
+export class TenantCache {
+    private readonly entries = new Map<string, string>();
+
+    get(tenantId: string, key: string): string | undefined {
+        return this.entries.get(`${tenantId}:${key}`);
+    }
+}
+```
+
+`@provideInScope()` is deprecated. See [Dependency injection](../../core/di.mdx#custom-scope) for the scopes.
+
+[`expressots check`](../../cli/check.mdx) lists this warning with its code, and does not fail because of it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).
