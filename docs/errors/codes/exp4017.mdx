@@ -10,7 +10,7 @@ Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNIN
 An option of the [v4 interceptors](../../features/interceptors.mdx) has no effect, or an interceptor does not get what it injects. The application starts, and its routes answer as before.
 
 ```text
-The priority 1 in @Interceptor() of TenantInterceptor is not read, so it runs with 100 on GET /orders.
+The priority 1 in @Interceptor() of TenantInterceptor is not read, so it runs with 100 on GET /orders (OrderController.list).
   Why: that number counts only when the route names the class, and the container has it when setupInterceptorsForExpress() runs with autoDiscover.
   Fix: write priority = 1; as a field of TenantInterceptor: that always counts, and changes the order. Remove the number from @Interceptor() if today's order is meant.
   Code: EXP4017
@@ -22,7 +22,7 @@ The priority 1 in @Interceptor() of TenantInterceptor is not read, so it runs wi
 | ---------------- | ------- |
 | `defaultTimeout` has no effect | Remove it, and put `@UseInterceptors(new TimeoutInterceptor({ timeout: 5000 }))` on each [route without a guard](../../features/interceptors.mdx#built-in-interceptors) that needs the limit |
 | The priority in `@Interceptor()` is not read | Write `priority = 1;` as a field of the class. This changes the order. If today's order is right, remove the number |
-| The interceptor gets `undefined` for a dependency | Pass the class in `customInterceptors` of `setupInterceptorsForExpress()`, or add `@provide()` to it. If `undefined` is meant, add `@optional()` to the parameter |
+| The interceptor gets `undefined` for a dependency | The container does not have the class. With `@injectable()` on it, pass it in `customInterceptors: [X]` of `setupInterceptorsForExpress()`, in `configureServices()`. Without `@injectable()`, add `@provide(X)` to it. If `undefined` is meant, add `@optional()` to the parameter |
 
 A priority is named only where the order certainly differs from the one you wrote.
 
