@@ -171,11 +171,12 @@ AOP system for cross-cutting concerns:
 - `whenInterceptor()`, `unlessInterceptor()` for conditional execution
 - Auto-discovery via `@provide()` + `@UseInterceptors()`
 - Composition: `pipeInterceptors()`, `combineInterceptors()`
-- Built-in: `PerformanceInterceptor`, `LoggingInterceptor`, `TimeoutInterceptor`
+- Built-in: `PerformanceInterceptor`, `LoggingInterceptor`, `TimeoutInterceptor`. [Turn on](../features/interceptors.mdx#built-in-interceptors) the ones you name as a class
 
 ```ts
 import {
     UseInterceptors,
+    LoggingInterceptor,
     PerformanceInterceptor,
     whenInterceptor,
 } from "@expressots/core";
@@ -186,8 +187,8 @@ export class UserController {
     @UseInterceptors(
         PerformanceInterceptor,
         whenInterceptor(
-            (ctx) => ctx.request.headers["x-cache"] === "true",
-            CacheInterceptor,
+            (ctx) => ctx.getRequest().headers["x-debug"] === "true",
+            LoggingInterceptor,
         ),
     )
     getUsers() {
@@ -214,7 +215,7 @@ describe("UserController", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App);
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
