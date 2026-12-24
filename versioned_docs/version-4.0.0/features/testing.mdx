@@ -522,11 +522,10 @@ describe("API Tests", () => {
 
 ### Testing with Guards and Interceptors
 
-Test applications with full guard and interceptor stacks:
+This test uses the `AdminController` of [Guards](./guards.mdx) with `@UseInterceptors(TimingInterceptor)`, the interceptor of [Response headers](./interceptors.mdx#response-headers):
 
 ```typescript
 import { bootstrap } from "@expressots/core";
-import { setupInterceptorsForExpress, setupAuthorizationForExpress } from "@expressots/adapter-express";
 import { App } from "./app";
 
 describe("Full Stack Testing", () => {
@@ -547,27 +546,21 @@ describe("Full Stack Testing", () => {
         await new Promise<void>((resolve) => httpServer.close(() => resolve()));
     });
 
-    it("should execute interceptors and guards in correct order", async () => {
+    it("should answer a caller with the admin role", async () => {
         const response = await fetch(
             `http://localhost:${port}/api/admin/dashboard`,
             {
-                headers: { 
-                    Authorization: `Bearer ${authToken}`,
-                    "X-Request-ID": "test-123"
-                }
+                headers: { Authorization: `Bearer ${authToken}` }
             }
         );
 
         expect(response.status).toBe(200);
-        
-        // Verify interceptor added timing header
-        expect(response.headers.get("X-Response-Time")).toBeDefined();
-        
-        // Verify response was transformed by interceptor
-        const data = await response.json();
-        expect(data).toHaveProperty("success", true);
-        expect(data).toHaveProperty("data");
-        expect(data).toHaveProperty("timestamp");
+
+        // Set by the TimingInterceptor when the answer is sent
+        expect(response.headers.get("X-Response-Time")).toMatch(/^\d+ms$/);
+
+        // What the handler returned, unchanged by the interceptor
+        expect(await response.json()).toHaveProperty("message");
     });
 
     it("should refuse a caller without the admin role", async () => {
@@ -578,8 +571,8 @@ describe("Full Stack Testing", () => {
         // 403 from @RequireRoles("admin"). It is 401 with @RequireAuthentication() as well
         expect(response.status).toBe(403);
 
-        // The interceptor runs for a refused request too, and has set its header
-        expect(response.headers.get("X-Response-Time")).toMatch(/\d+ms/);
+        // Interceptors run before the guards, so a refused request has the header too
+        expect(response.headers.get("X-Response-Time")).toMatch(/^\d+ms$/);
     });
 });
 ```
