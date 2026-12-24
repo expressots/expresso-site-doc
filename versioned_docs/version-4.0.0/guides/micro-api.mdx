@@ -600,6 +600,7 @@ The generated scripts are Wrangler's, not the ExpressoTS CLI's. Workers has no H
 | `deploy` | `wrangler deploy` |
 | `types` | `wrangler types` — regenerates `worker-configuration.d.ts` |
 | `test` | `vitest run` — the suite runs **inside workerd** |
+| `test:coverage` | `vitest run --coverage` — the [coverage](#testing) of `src/` |
 
 Routes, bodies, bindings and errors are described in [The micro runtime](./micro-runtime.mdx). Typed bindings come from `@expressots/micro/cloudflare`:
 
@@ -631,6 +632,14 @@ describe("Cloudflare Worker", () => {
 ```
 
 Testing Worker code under Node would test a different runtime: the suite must run where the Worker runs.
+
+`test:coverage` reports the coverage of `src/` with Istanbul. V8 coverage does not work inside workerd. A project created before 4.6.1 needs `@vitest/coverage-istanbul`, in the version of its `vitest`, and this in `vitest.config.mts`:
+
+```typescript
+test: {
+    coverage: { provider: "istanbul", include: ["src/**/*.ts"] }
+}
+```
 
 #### Platform constraints
 

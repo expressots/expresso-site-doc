@@ -125,7 +125,16 @@ Interceptors run by priority, the lowest number first. Each one's `next.handle()
 @Interceptor({ priority: 10 }) // Runs second
 ```
 
-The number in `@Interceptor()` counts for the classes the container knows when you call `setupInterceptorsForExpress()`. For an instance such as `new TenantInterceptor()`, write a `priority` property in the class instead. Without a number, an interceptor runs as 100.
+A `priority` field in the class always counts, also for an instance such as `new TenantInterceptor()`:
+
+```typescript
+export class TenantInterceptor implements IInterceptor {
+    priority = 5;
+    // ...
+}
+```
+
+The number in `@Interceptor()` counts only for classes the container has when `setupInterceptorsForExpress()` runs. Since 4.6.1, [EXP4017](../errors/codes/exp4017.mdx) names a number that is not read, where the order differs because of it. Without a number, an interceptor runs as 100.
 
 On a route without guards, the code after `await next.handle()` runs in the opposite order:
 
@@ -309,13 +318,9 @@ The condition runs on each request and can be async. Interceptors in `pipeInterc
 
 All three wait for `next.handle()`, so use them on routes without guards. Elsewhere, log and measure with the [`finish` event](#1-create-an-interceptor). After a 408 the handler still runs to its end: the timeout ends the wait, not the work.
 
-Turn on the ones you name as a class. Give `TimeoutInterceptor` its time by passing an instance:
+Since 4.6.1, it is enough to name one on the route or the controller. Before, `LoggingInterceptor` and `PerformanceInterceptor` also needed `builtIn: { performance: true, logging: true }` in `setupInterceptorsForExpress()`.
 
-```typescript title="app.ts"
-setupInterceptorsForExpress(this.container.Container, {
-    builtIn: { performance: true, logging: true }
-});
-```
+For a time limit, use `new TimeoutInterceptor({ timeout })` on the route:
 
 ```typescript title="report.controller.ts"
 import { controller, Get } from "@expressots/adapter-express";
@@ -347,6 +352,14 @@ export class ReportController {
     }
 }
 ```
+
+Three options have no effect and are deprecated:
+
+| Option | Instead |
+| --- | --- |
+| `builtIn.timeout.defaultTimeout` of `setupInterceptorsForExpress()` | `new TimeoutInterceptor({ timeout })` on each route that needs the limit |
+| `logSlowCalls` of `PerformanceInterceptor` | Slow calls are always logged. `slowThreshold` says which calls are slow, and `Infinity` logs none |
+| `logAllCalls` of `PerformanceInterceptor` | `LoggingInterceptor` on the route |
 
 ### Performance interceptor
 
@@ -446,7 +459,9 @@ Test an interceptor on a route with guards as well, if you use it there.
 | `ERR_HTTP_HEADERS_SENT` in the log | A header is set after `await next.handle()` | [Set it before the answer is sent](#response-headers) |
 | The time is about 0 ms | The route has guards | Use the [`finish` event](#1-create-an-interceptor) |
 | The interceptor does not run | No route names it | Add `@UseInterceptors()` to the controller or the method |
-| What the interceptor injects is `undefined` | The container does not know the class | Add it to `customInterceptors`, or a built-in one to `builtIn` |
+| What the interceptor injects is `undefined`, and the start logs [EXP4017](../errors/codes/exp4017.mdx) | The container does not have the class | Add it to `customInterceptors`. If `undefined` is meant, add `@optional()` to the parameter |
+| The interceptors run in another order than their numbers say | The number in `@Interceptor()` is [not read](#execution-order) | Write a `priority` field in the class |
+| No interceptor runs, and the start says why | `Logger` is bound a second time | Replace the framework's with `container.rebind(Logger)` |
 
 ---
 

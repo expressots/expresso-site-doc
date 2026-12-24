@@ -54,13 +54,24 @@ Earlier versions write every file again, edited ones too, and so does their `dev
 | Preset         | What it dials in                                                                      |
 | -------------- | ------------------------------------------------------------------------------------- |
 | `standard`     | (default) Multi-stage build on an Alpine image, non-root user, health check.          |
-| `minimal`      | Node without npm, and dependencies without type declarations and source maps.         |
-| `secure`       | No npm, and files the application cannot change. Compose and Kubernetes let it write to `/tmp` alone and take its capabilities. |
-| `fast-startup` | The dependencies are compiled already. It needs Node 22: a project whose `engines.node` allows it, such as `>=20`, gets that image. |
+| `minimal`      | Node alone in one layer, and dependencies without type declarations and source maps.  |
+| `secure`       | Files the application cannot change. Compose and Kubernetes let it write to `/tmp` alone and take its capabilities. |
+| `fast-startup` | The dependencies are compiled already. It needs Node 22 or newer: for a project that keeps to an older version, the command prints a warning. |
 | `multi-arch`   | ARM64 and x86_64, with the `docker buildx` command it prints. The GitHub pipeline builds both. |
 | `dev`          | For local development: a Debian image and a single stage that runs as root, with no health check. |
 
 `--preset` changes the image of production and staging. Before 4.6.1, `minimal`, `secure`, `fast-startup` and `multi-arch` wrote the same Dockerfile as `standard`.
+
+### What is in the image
+
+Since 4.6.1:
+
+- **Node 24.** When `engines.node` in `package.json` rules it out, the images use the project's own major version: `20.x`, `^20.0.0` and `>=20 <23` give 20, while `>=20.19.0` and `^20.19.0 || >=22.9.0` give 24.
+- **No npm, Yarn or Corepack in production images**, with every preset. The application starts with `node`, and a weakness in those tools is not one of your image. `docker run <image> npm run …` does not work: run the file with `node`, or run the script in the pipeline.
+- **pnpm at your version.** The build installs the pnpm that `packageManager` in `package.json` names, or one that reads your lockfile. This also works on Node 25 and later, which have no Corepack.
+- **Yarn** is installed by the build where the Node image has none, as from Node 26 on.
+
+A Dockerfile that you generated earlier [stays as it is](#files-that-exist-already) until you run the command with `--force`.
 
 ### Options
 
@@ -99,7 +110,7 @@ expressots containerize docker all --include-ci --ci-platform github
 
 By default `containerize` reads `package.json`, the lock file and your `src/` folder to find:
 
-- The Node version, from `engines.node`, and the package manager.
+- The [Node version](#what-is-in-the-image), from `engines.node`, and the package manager.
 - Dependencies that need more in the image: native ones, and local `file:` ones.
 - Whether to add a Postgres or a Redis service to the Compose file, from the database and Redis packages in `dependencies`.
 - The env files of `bootstrap()`. It says which are missing.

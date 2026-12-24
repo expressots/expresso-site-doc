@@ -15,7 +15,7 @@ See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 **v4.0.0 is officially released.** Install with `npm install @expressots/core` or scaffold a new project with `npx @expressots/cli new my-app`.
 :::
 
-## 4.6.1
+## 4.6.1 (2026-12-24)
 
 Corrections to 4.6.0, and commands that fit a project better. Read [Upgrading from 4.6.0 to 4.6.1](./upgrade_guide.mdx#upgrading-from-460-to-461) first: it lists what can change for your application, its clients, its tests and its pipelines, and what to do. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.1).
 
@@ -26,8 +26,12 @@ New:
 - **[`containerize`](../cli/containerize.mdx#variables-and-the-database) and [`migrate`](../cli/migrate.mdx#what-migrate-writes)** read more from your project: `containerize` the health route and the required variables, `migrate` the start command.
 - **The pipelines of [`cicd`](../cli/cicd.mdx#what-a-pipeline-runs)** run the scripts your project has. `cicd` and `migrate` keep files that exist, as `containerize` does.
 - **`createTestApp()` closes what the application opened**, with [`shutdown: true`](../features/testing.mdx#closing-what-the-application-opened).
-- **More errors say who asked, why and how to fix it**: [`EXP1002`](../errors/codes/exp1002.mdx), [`EXP1013`](../errors/codes/exp1013.mdx) and [`EXP4015`](../errors/codes/exp4015.mdx).
+- **More errors say who asked, why and how to fix it**: [`EXP1002`](../errors/codes/exp1002.mdx), [`EXP1013`](../errors/codes/exp1013.mdx), [`EXP4015`](../errors/codes/exp4015.mdx) and, in the v5 preview, [`EXP4016`](../errors/codes/exp4016.mdx).
+- **[`EXP4017`](../errors/codes/exp4017.mdx) names interceptor options that have no effect**, at the start and in `expressots check`.
 - **[`authenticate`](../v5-preview/guards.mdx#who-is-calling) takes a function** in the v5 preview, not only a class.
+- **[Images](../cli/containerize.mdx#what-is-in-the-image) and pipelines use Node 24**, unless `engines.node` rules it out, and production images have no npm.
+- **[Pipelines](../cli/cicd.mdx#image-scan) scan the pushed image** on every platform.
+- **[Cloudflare projects](../guides/micro-api.mdx#cloudflare-workers) have a `test:coverage`** that works inside workerd.
 - **The OpenAPI document of a v5 preview project** says [how callers sign in](../features/openapi.mdx#v5-preview-projects).
 
 Corrected:
@@ -36,7 +40,14 @@ Corrected:
 - **A [middleware with a path](../features/middleware.mdx#middleware-for-a-path)** runs with every way of writing the prefix and the slashes, and [`EXP4014`](../errors/codes/exp4014.mdx) names a path that fits no route.
 - **A middleware in `when()` or `unless()` that rejects** is answered as an error.
 - **More errors are answered with `@expressots/micro` and in the v5 preview**: a fetch function given to `serve()` or `toNodeHandler()` that throws, an error while a schema checks `query`, `params` or `headers`, and a body that cannot be read while your code awaits something else.
-- **[`serve()`](../v5-preview/application.mdx#stopping) handles a signal during the start**, and opens no port in a run of `expressots check`.
+- **[`serve()`](../v5-preview/application.mdx#stopping) handles a signal during the start**: it stops the application at once, within one timeout. It opens no port in a run of `expressots check`.
+- **An object without `details` from [`authenticate()`](../v5-preview/guards.mdx#who-is-calling)** is a 500 in the v5 preview, and so is an error that is returned.
+- **[`bootstrap()` and `shutdown()`](../v5-preview/application.mdx#the-life-cycle) run once for each instance** in the v5 preview, also when two tokens name it.
+- **[`openapi --fail-on-drift`](../features/openapi.mdx#v5-preview-projects)** also reports a security scheme that the application no longer names.
+- **`listen()` without `bootstrap()`** takes [its environment from `NODE_ENV`](../core/bootstrap.mdx#how-environment-is-determined).
+- **[`stop()`](../core/lifecycle.mdx#shutdown-sequence) closes the server even when a hook fails**, and a [signal while `getRequestListener()` starts](../core/lifecycle.mdx#a-signal-during-the-start) runs the shutdown hooks.
+- **A route can name a [built-in interceptor](../features/interceptors.mdx#built-in-interceptors)** without `builtIn`.
+- **[Deployments](../cli/cicd.mdx#deployment) to Kubernetes and Cloud Run** use the image that the run pushed.
 - **A promise of any library is awaited**, such as an ORM's query.
 - **`getAsync()` tries again** after a [singleton](../core/di.mdx) that is created asynchronously has failed.
 - **[`expressots generate`](../cli/generate.mdx#routes-of-generated-controllers)** keeps the name you type, and gives no two controllers the same route. Its [guard](../cli/generate.mdx#guard) refuses every request until you write the check, and its [interceptor](../cli/generate.mdx#interceptor) logs when the answer is sent.
@@ -44,6 +55,7 @@ Corrected:
 - **Mocks take a class with typed constructor parameters**: see [Smart Mocks](../features/testing.mdx#smart-mocks).
 - **`createTestApp()` closes the server when the application does not start**, so the test run ends.
 - **Studio** sends a [replay](../studio/features/replay.mdx) as the request was recorded, blanks [more fields](../studio/installation.mdx#what-is-redacted) and records a trace for every request. The `traceId` of a recorded request is the id of that trace, no longer the `x-trace-id` header. When its [port is taken](../cli/studio.mdx#two-applications-on-one-machine), the application runs on without Studio and the log says so in one line.
+- **Studio** also finds [the port for a replay](../studio/features/replay.mdx#the-port-of-a-replay), says why [a body is not recorded](../studio/features/replay.mdx#bodies-that-are-not-recorded), and compares [OpenAPI drift](../features/openapi.mdx#2-from-studio-enriched-with-live-traffic) with a file inside the project folder.
 
 Deprecated:
 
@@ -54,6 +66,7 @@ Each page says what to use instead.
 - **`SecurityContext`, `ISecurityContext` and `PermissionPreloaderMiddleware`**: see the end of [Resource Ownership](../features/guards.mdx#resource-ownership).
 - **`resource.owner` in a policy of `RequirePolicy()`**: see [Resource Ownership](../features/guards.mdx#resource-ownership).
 - **`skipModules` and `enableLogging` of `createTestApp()`** ([`EXP4015`](../errors/codes/exp4015.mdx)).
+- **`defaultTimeout`, `logSlowCalls` and `logAllCalls`** of the [built-in interceptors](../features/interceptors.mdx#built-in-interceptors): they have no effect.
 
 ## 4.6.0 (2026-12-23)
 

@@ -40,9 +40,9 @@ export const app = createApp([UserModule], { authenticate: JwtAuthenticator });
 
 - It runs at most once per request, and only on a route with guards. A public route never pays for it.
 - Any result with a `then` is awaited, so you can return a query builder or another library's promise as it is.
-- The caller is an object, `{ details, roles }`. Since 4.6.1, anything else, such as `true`, is no caller, and the route answers 401.
+- The caller is an object, `{ details, roles }`. Since 4.6.1, anything else, such as `true`, is no caller, and the route answers 401. An object without `details` is a mistake in the code: the route answers 500, and the log shows [EXP4016](../errors/codes/exp4016.mdx).
 - `roles` is an array. Since 4.6.1, anything else counts as no roles, and development names the class or function that gave it.
-- Return `undefined` for an invalid request too. Throw an `AppError` to answer with it, such as `new AppError("The token has expired", StatusCode.Unauthorized)`. Any other error is a 500, so an outage is never mistaken for a logged-out user.
+- Return `undefined` for an invalid request too. Throw an `AppError` to answer with it, such as `new AppError("The token has expired", StatusCode.Unauthorized)`. Any other error is a 500, so an outage is never mistaken for a logged-out user. Throw the error: one that is returned is a 500 with EXP4016.
 - A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx). So does a `function` that has no parameter or says `this`, since it may be a class compiled to ES5: write an arrow function.
 - A class lives once per application: `@provide()`, which is per request, stops the start with [EXP1003](../errors/codes/exp1003.mdx).
 

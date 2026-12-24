@@ -137,12 +137,13 @@ Since 4.6.1, one rule applies to headers, JSON bodies, queries and forms. It loo
 
 | Name | Value |
 | --- | --- |
-| Ends in `password`, `passphrase`, `passcode`, `secret`, `signature` or `hmac`, also with a number or `confirmation` after it, as `password2` | Redacted |
+| Ends in `password`, `passphrase`, `passcode`, `secret`, `signature` or `hmac`, also with a number, `confirmation` or a digest after it, as `password2` or `X-Shopify-Hmac-Sha256` | Redacted |
 | Ends in `token`, `api_key`, `private_key`, `secret_key` or `secret_access_key` | Redacted |
 | `authorization`, `cookie`, `jwt`, `otp` and similar | Redacted |
 | `tokens` | Redacted, unless it is a number |
 | `code`, `state`, `key`, `ticket` | Redacted when it looks generated: 16 characters or more, with a digit |
 | Tokens for pages and sync, as `nextPageToken` and `syncToken`, and amounts, as `max_tokens` | Recorded |
+| Plain checksums, as `contentSha256` | Recorded |
 
 All cookie values are redacted too. The rule holds for query parameters in the recorded address, in `Referer` and `Location`, in error bodies and in captured log lines.
 
