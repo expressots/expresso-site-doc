@@ -5,9 +5,27 @@ description: "ExpressoTS framework code EXP4008: environment is not valid. What 
 
 # EXP4008: Environment is not valid
 
-Raised as an error by [`defineEnv()`](../../v5-preview/environment.mdx) from `@expressots/core/next`, in every environment, when the application loads. Raised only in the [v5 preview](../../v5-preview/overview.mdx). The application does not start.
+Raised as an error, in every environment. The application does not start. The message names every variable at once and shows no value.
 
-Environment variables are missing, or the schema refuses them, or `defineEnv()` cannot use the schema. The message names every variable at once and shows no value.
+It comes from [`bootstrap()`](../../core/bootstrap.mdx#when-the-environment-stops-the-start) since 4.6.1, and in the [v5 preview](../../v5-preview/overview.mdx) from [`defineEnv()`](../../v5-preview/environment.mdx).
+
+## From `bootstrap()`
+
+A required environment variable or its `.env` file is missing.
+
+```text
+Missing required environment file: .env.development
+  Requested by: bootstrap() (envFileConfig)
+  Why: The environment is "development", so the start needs .env.development. Required and without a value: DATABASE_URL.
+  Fix: create .env.development with one line for each of PORT=3000, NODE_ENV=development, DATABASE_URL=<value>. No file on purpose (container, platform variables)? Set validateFile: false in envFileConfig: `required` is then checked in process.env.
+  Code: EXP4008
+```
+
+Set the variables the message names, in the file or on the platform. An empty value counts as missing. No file on purpose: `validateFile: false` in `envFileConfig`.
+
+## From `defineEnv()`
+
+Variables are missing, or the schema refuses them, or `defineEnv()` cannot use the schema.
 
 ```text
 The environment is not valid: DATABASE_URL is missing; PORT is not valid (too_big).
@@ -16,8 +34,6 @@ The environment is not valid: DATABASE_URL is missing; PORT is not valid (too_bi
   Fix: Set DATABASE_URL, PORT as the schema asks: in .env (read only with node --env-file-if-exists=.env), the platform's settings, or a Worker's wrangler vars and secrets (.dev.vars locally).
   Code: EXP4008
 ```
-
-## Fix
 
 | The message says | Do this |
 | ---------------- | ------- |
