@@ -320,6 +320,22 @@ All three wait for `next.handle()`, so use them on routes without guards. Elsewh
 
 Since 4.6.1, it is enough to name one on the route or the controller. Before, `LoggingInterceptor` and `PerformanceInterceptor` also needed `builtIn: { performance: true, logging: true }` in `setupInterceptorsForExpress()`.
 
+If your application binds a built-in interceptor itself before the first request, that binding is the one that runs. If `builtIn` names it too, bind yours before you call `setupInterceptorsForExpress()`.
+
+To read the metrics, also call `setupInterceptorsForExpress()` in `configureServices()`. It does not need `builtIn.performance`:
+
+```typescript title="app.ts"
+import { AppExpress, setupInterceptorsForExpress } from "@expressots/adapter-express";
+
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        setupInterceptorsForExpress(this.container.Container, {});
+    }
+}
+```
+
+A singleton binding of your own for `PerformanceInterceptorService`, also made in `configureServices()`, does the same. Without one of the two, the container gives a new, empty service, and `getMetrics()` answers `{}` without an error.
+
 For a time limit, use `new TimeoutInterceptor({ timeout })` on the route:
 
 ```typescript title="report.controller.ts"
@@ -459,7 +475,7 @@ Test an interceptor on a route with guards as well, if you use it there.
 | `ERR_HTTP_HEADERS_SENT` in the log | A header is set after `await next.handle()` | [Set it before the answer is sent](#response-headers) |
 | The time is about 0 ms | The route has guards | Use the [`finish` event](#1-create-an-interceptor) |
 | The interceptor does not run | No route names it | Add `@UseInterceptors()` to the controller or the method |
-| What the interceptor injects is `undefined`, and the start logs [EXP4017](../errors/codes/exp4017.mdx) | The container does not have the class | Add it to `customInterceptors`. If `undefined` is meant, add `@optional()` to the parameter |
+| What the interceptor injects is `undefined`, and the start logs [EXP4017](../errors/codes/exp4017.mdx) | The container does not have the class | With `@injectable()` on the class, add `customInterceptors: [X]` to `setupInterceptorsForExpress()` in `configureServices()`. Without `@injectable()`, add `@provide(X)` to the class. If `undefined` is meant, add `@optional()` to the parameter |
 | The interceptors run in another order than their numbers say | The number in `@Interceptor()` is [not read](#execution-order) | Write a `priority` field in the class |
 | No interceptor runs, and the start says why | `Logger` is bound a second time | Replace the framework's with `container.rebind(Logger)` |
 

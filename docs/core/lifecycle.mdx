@@ -46,7 +46,7 @@ Understanding when to use each system is key to building robust, production-read
 | 3 | `serverShutdown(signal)` | User hook, capped by shutdown timeout |
 | 4 | HTTP server close | Connections drained, server closed |
 
-`stop()` runs steps 2 to 4 and does not end the process. Since 4.6.1, it closes the server even when a hook fails, then rejects with the first error.
+`stop()` runs steps 2 to 4 and does not end the process. Since 4.6.1, it closes the server even when a hook fails. A provider's error is logged; one from `serverShutdown()` rejects `stop()`.
 
 ### A signal during the start
 
