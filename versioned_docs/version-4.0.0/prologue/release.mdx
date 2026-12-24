@@ -422,20 +422,7 @@ Any provider implementing `IHealthCheck` is auto-discovered and aggregated by `P
 
 ### Custom Scopes
 
-Advanced DI scopes:
-
-- Tenant, Transaction, Workflow, Session scopes
-- Complete isolation between contexts
-- Manual lifecycle control
-
-```ts
-import { provideInScope } from "@expressots/core";
-
-@provideInScope(TenantConfigService, "tenant")
-export class TenantConfigService {
-    // Instance shared within tenant, isolated between tenants
-}
-```
+`@provideInScope(Class, "name")` makes one instance, which all requests share until `globalScopeRegistry.clearScope("name")` is called. [Not for new code](../core/di.mdx#custom-scope): use `@provideSingleton()`.
 
 ### API Versioning
 

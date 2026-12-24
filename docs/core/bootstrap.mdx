@@ -183,14 +183,11 @@ await bootstrap(App, {
             staging: ".env.staging", // Staging file
         },
 
-        // ⚠️ CRITICAL: App won't start if these are missing/empty
+        // ⚠️ CRITICAL: App won't start if these are missing/empty, in any environment
         required: ["DATABASE_URL", "JWT_SECRET"],
 
-        // ✅ Creates .env.template if file is missing
+        // ✅ Creates the files above that are missing
         autoCreateTemplate: true,
-
-        // Ensures required vars have non-empty values
-        validateValues: true,
     },
 });
 ```
@@ -213,9 +210,10 @@ await bootstrap(App, {
 | Option | Type | Description | When to Use |
 | ---------------------- | ---------- | --------------------------------------- | -------------------------------------------- |
 | **files** | `object` | Custom .env file paths per environment | Multiple environments with different configs |
-| **required** | `string[]` | Variables that MUST exist | Critical configs (DB, API keys) |
-| **autoCreateTemplate** | `boolean` | Auto-create `.env.template` if missing | Team onboarding, dev setup |
-| **validateValues** | `boolean` | Check that vars have non-empty values | Production deployments |
+| **required** | `string[]` | Variables that MUST have a value, in every environment | Critical configs (DB, API keys) |
+| **autoCreateTemplate** | `boolean` | Create the `.env.{environment}` file if missing | Team onboarding, dev setup |
+| **validateValues** | `boolean` | Without `required`: refuse empty variables in the file | Production deployments |
+| **validateFile** | `boolean` | `false`: start without the `.env.{environment}` file | [Optional file, without `required`](#validatefile---optional-file) |
 | **skipFileLoading** | `boolean` | Skip .env files, use `process.env` only | Docker/K8s, CI/CD |
 | **ciMode** | `boolean` | Force CI/CD mode | Testing CI behavior locally |
 
@@ -248,9 +246,8 @@ required: ["DATABASE_URL", "JWT_SECRET"];
 
 **What happens:**
 
--   Variables exist → App starts normally
--   ❌ Variables missing → App **crashes immediately** with helpful error
--   ⚠️ In development → **Warns** instead of crashing (unless `validateValues: true`)
+-   Variables have a value → App starts normally
+-   ❌ Variables missing or empty → App **refuses to start**, in every environment, also with `validateValues: false`
 
 #### `autoCreateTemplate` - File Generation
 
@@ -260,14 +257,16 @@ autoCreateTemplate: true;
 
 **What happens:**
 
-1. Checks if `.env.{environment}` exists
-2. If missing, creates `.env.template` with required variables:
+1. Checks if `.env.{environment}` and every file in `files` exist
+2. Creates the missing ones, with the required variables empty:
     ```bash
-    # .env.template (auto-generated)
+    PORT=3000
+    NODE_ENV=development
+    # Add your environment variables below
     DATABASE_URL=
     JWT_SECRET=
     ```
-3. Shows helpful message: "Copy .env.template to .env.development"
+3. ❌ Refuses to start until the required variables have a value
 
 #### `validateValues` - Value Checking
 
@@ -275,7 +274,7 @@ autoCreateTemplate: true;
 validateValues: true;
 ```
 
-**What it checks:**
+**What it checks:** every variable in `.env.{environment}`, when `required` is not set. With `required`, only those variables are checked, whatever `validateValues` says.
 
 ```typescript
 // ✅ Valid
@@ -283,10 +282,21 @@ DATABASE_URL=postgresql://localhost:5432/db
 
 // ❌ Invalid - empty value
 DATABASE_URL=
-
-// ❌ Invalid - missing
-// (DATABASE_URL not in .env file)
 ```
+
+#### `validateFile` - Optional File
+
+```typescript
+validateFile: false;
+```
+
+**What happens** when `.env.{environment}` is missing:
+
+-   ❌ By default → App **refuses to start**, in every environment
+-   ⚠️ With `validateFile: false` → **Warns** and starts
+-   ❌ With `validateFile: false` and `required`, or `validateValues: true` (the default in production) → App **refuses to start**
+
+For required variables that come from `process.env` and no file, use `skipFileLoading: true`.
 
 #### `skipFileLoading` - Container Mode
 
@@ -484,23 +494,24 @@ bootstrap(App, { port: -1 });
 bootstrap(App, {
     envFileConfig: {
         required: ["DATABASE_URL"],
-        validateValues: true,
     },
 });
-// ❌ Error: DATABASE_URL is required but not set
-// Provides platform-specific setup instructions
+// ❌ Environment validation failed
+// Missing values in .env.development:
+//    • DATABASE_URL (required but empty)
 ```
 
 **Invalid environment file:**
 
 ```typescript
 bootstrap(App, {
+    currentEnvironment: "production",
     envFileConfig: {
         files: { production: ".env.missing" },
     },
 });
-// ❌ Error: Missing required environment file: .env.missing
-// Suggests using autoCreateTemplate or checking file path
+// ❌ Missing required environment file: .env.missing
+// Shows what to put in the file
 ```
 
 ---
@@ -621,8 +632,8 @@ Always close servers in tests to:
 bootstrap(App, {
     currentEnvironment: "development",
     envFileConfig: {
-        autoCreateTemplate: true, // Creates .env.template if missing
-        required: ["DATABASE_URL"], // Warns (doesn't crash) if missing
+        autoCreateTemplate: true, // Creates .env.development if missing
+        required: ["DATABASE_URL"], // Refuses to start without a value
     },
 });
 ```
@@ -630,9 +641,9 @@ bootstrap(App, {
 **What happens:**
 
 1. Checks for `.env.development`
-2. Creates `.env.template` with required variables if file missing
-3. ⚠️ **Warns** on missing variables (doesn't crash your dev server)
-4. Developer copies template and fills in values
+2. Creates it with the required variables empty if missing
+3. ❌ **Refuses to start** until the required variables have a value
+4. Developer fills in the values and starts again
 
 **Perfect for:**
 
@@ -659,7 +670,6 @@ bootstrap(App, {
             "JWT_SECRET",
             "API_KEY",
         ],
-        validateValues: true, // Fails fast if missing/empty
     },
 });
 ```
@@ -684,10 +694,9 @@ bootstrap(App);
 bootstrap(App, {
     envFileConfig: {
         required: ["DATABASE_URL"],
-        validateValues: true,
     },
 });
-// ❌ Crashes immediately: "DATABASE_URL is required but not set"
+// ❌ Crashes immediately: "DATABASE_URL (required but empty)"
 // Clear error, easy to fix
 ```
 
@@ -1008,9 +1017,9 @@ Both load `.env` files, but they serve different purposes:
 | Best for | Simple apps, `defineConfig()` | Production apps, full validation |
 
 :::tip Both can coexist
-If you call `loadEnvSync()` **and** pass `envFileConfig` to `bootstrap()`, the
-framework skips re-loading (tracked via `_EXPRESSOTS_ENV_LOADED`). Validation
-and auto-creation from `envFileConfig` still run.
+If you call `loadEnvSync()` **and** pass `envFileConfig` to `bootstrap()`,
+`bootstrap()` reads the files again, except in CI/CD or with `skipFileLoading: true`.
+A value your code changed in between is replaced by the one in the file.
 :::
 
 ---
@@ -1100,43 +1109,19 @@ The framework **automatically adjusts** based on environment. You don't need to 
 
 #### Environment Validation: Strictness Levels
 
-| Environment | `validateValues` Default | Behavior on Missing Vars |
-| ------------------ | ------------------------ | -------------------------- |
-| **development** | `false` | ⚠️ Warns (doesn't crash) |
-| **staging** | `false` | ⚠️ Warns (doesn't crash) |
-| **production** | **`true`** | ❌ **Crashes immediately** |
-| **test** | `false` | ⚠️ Warns (doesn't crash) |
+| Environment | `validateValues` Default | `required` variable missing or empty | Empty variable in the file, without `required` |
+| ------------------ | ------------------------ | ------------------------ | ------------------------ |
+| **development** | `false` | ❌ **Refuses to start** | Starts |
+| **staging** | `false` | ❌ **Refuses to start** | Starts |
+| **production** | **`true`** | ❌ **Refuses to start** | ❌ **Refuses to start** |
+| **test** | `false` | ❌ **Refuses to start** | Starts |
 
-**Why different defaults?**
-
-```typescript
-// Development: Forgiving
-// Missing DATABASE_URL → ⚠️ Warning, app still starts
-// Developer can debug without everything configured
-
-// Production: Strict
-// Missing DATABASE_URL → ❌ Crashes with clear error
-// Prevents silent failures in production
-```
-
-**Override defaults if needed:**
+`validateValues` changes only the last column. To start in development without a variable, require it in production only:
 
 ```typescript
-// Make development strict
 bootstrap(App, {
-    currentEnvironment: "development",
     envFileConfig: {
-        validateValues: true, // Override: crash on missing vars
-        required: ["DATABASE_URL"],
-    },
-});
-
-// Make production lenient (NOT recommended)
-bootstrap(App, {
-    currentEnvironment: "production",
-    envFileConfig: {
-        validateValues: false, // Override: only warn
-        required: ["DATABASE_URL"],
+        required: process.env.NODE_ENV === "production" ? ["DATABASE_URL"] : [],
     },
 });
 ```
@@ -1271,13 +1256,15 @@ database: {
 
 Each environment loads its corresponding `.env` file by convention:
 
-| Environment | Default File | `validateValues` Default | Behavior |
-| ------------------ | ------------------ | ------------------------ | ------------------------- |
-| **development** | `.env.development` | `false` | ⚠️ Warns on missing |
-| **staging** | `.env.staging` | `false` | ⚠️ Warns on missing |
-| **production** | `.env.production` | **`true`** | ❌ **Crashes on missing** |
-| **test** | `.env.test` | `false` | ⚠️ Warns on missing |
-| **CI/CD** | None | **`true`** | ❌ **Crashes on missing** |
+| Environment | Default File | With `envFileConfig`, if the file is missing |
+| ------------------ | ------------------ | ------------------------- |
+| **development** | `.env.development` | ❌ **Refuses to start** |
+| **staging** | `.env.staging` | ❌ **Refuses to start** |
+| **production** | `.env.production` | ❌ **Refuses to start** |
+| **test** | `.env.test` | ❌ **Refuses to start** |
+| **CI/CD** | None | Reads `process.env` only |
+
+`autoCreateTemplate: true` creates the file instead, and [`validateFile: false`](#validatefile---optional-file) makes it optional when `required` is not set.
 
 #### Loading Priority
 
@@ -1359,7 +1346,7 @@ await bootstrap(App, {
 -   Share team defaults via git (`.env`, `.env.development`)
 -   Keep personal configs local (`.env.local`)
 -   Prevent secret leaks (`.env.production` gitignored)
--   Easy onboarding (new devs just copy `.env.template`)
+-   Easy onboarding (`autoCreateTemplate` creates the missing file)
 
 </details>
 
@@ -1387,8 +1374,8 @@ The `bootstrap()` function orchestrates application startup through 8 sequential
 │ │  2. .env.local                                          │
 │ │  3. .env.{environment}.local                            │
 │ │  4. .env.{environment}                                  │
-│ ├─ Create .env.template if autoCreateTemplate=true       │
-│ └─ Validate required variables if validateValues=true    │
+│ ├─ Create missing files if autoCreateTemplate=true       │
+│ └─ Validate required variables, in every environment     │
 │                                                           │
 │  Output: Environment variables in process.env          │
 └────────────────────┬─────────────────────────────────────┘
@@ -1477,13 +1464,13 @@ Each phase has built-in error handling:
 **Phase 2 (Environment Loading) Fails:**
 
 ```typescript
-❌ Error: DATABASE_URL is required but not set
+❌ Environment validation failed
 
- Troubleshooting steps:
-   1. Check if .env.development exists
-   2. Verify DATABASE_URL is defined in the file
-   3. Ensure the file is not empty
-   4. Check file permissions
+Missing values in .env.development:
+   • DATABASE_URL (required but empty)
+
+💡 Add values to .env.development:
+   DATABASE_URL=your-value-here
 ```
 
 **Phase 8 (Server Startup) Fails:**
@@ -1617,7 +1604,10 @@ console.log(`Server running on port ${port}`);
 **Error:**
 
 ```
-Error: DATABASE_URL is required but not set
+❌ Environment validation failed
+
+Missing values in .env.development:
+   • DATABASE_URL (required but empty)
 ```
 
 **Solutions:**
@@ -1629,10 +1619,7 @@ Error: DATABASE_URL is required but not set
 # List .env files
 ls -la .env*
 
-# If missing, create from template
-cp .env.template .env.development
-
-# Or let bootstrap create it
+# If missing, create it, or let bootstrap create it
 # (with autoCreateTemplate: true)
 ```
 
@@ -1691,7 +1678,11 @@ See [Deployment scenarios](#deployment-scenarios) for details.
 **Error:**
 
 ```
-[CI] Missing required variables: DATABASE_URL, JWT_SECRET
+❌ CI/CD Environment Validation Failed
+
+Missing required environment variables in production:
+   • DATABASE_URL
+   • JWT_SECRET
 ```
 
 **Why this happens:**

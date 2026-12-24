@@ -22,7 +22,7 @@ Imported from `@expressots/core`.
 | `@provide(target)` | Bind a class to the DI container at **request scope** (default). | `@provide(UserService) class UserService {}` |
 | `@provideSingleton(target)` | Same as `@provide` but **singleton scope**. | `@provideSingleton(Cache) class Cache {}` |
 | `@provideTransient(target)` | Same as `@provide` but **transient scope**. | `@provideTransient(IdGen) class IdGen {}` |
-| `@provideInScope(target, scope)` | Bind to a custom named scope (see `ScopeRegistry`). | `@provideInScope(Tenant, "tenant") class Tenant {}` |
+| `@provideInScope(target, scope)` | Bind to a custom named scope: one instance, shared by all requests. [Not for new code](../core/di.mdx#custom-scope). | `@provideInScope(Cache, "cache") class Cache {}` |
 | `@Provider({ scope })` | Annotate a provider with metadata for `ProviderRegistry` introspection. | `@Provider({ scope: "singleton" })` |
 | `@injectable()` | Mark a class as injectable without binding it (re-export from InversifyJS). | `@injectable() class Helper {}` |
 | `@inject(token)` | Inject a dependency into a constructor / property. | `constructor(@inject(UserRepo) private repo: UserRepo) {}` |
