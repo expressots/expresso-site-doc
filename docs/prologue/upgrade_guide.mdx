@@ -216,7 +216,14 @@ The `AppExpress` lifecycle keeps its v3 shape: `configContainer()`, `globalConfi
 
 ### Interceptors
 
-Add interceptors to your routes:
+Register the built-in interceptors you use in `configureServices()`, and add them to your routes. These two measure a route without guards. See [Built-in interceptors](../features/interceptors.mdx#built-in-interceptors).
+
+```ts
+// app.ts
+setupInterceptorsForExpress(this.container.Container, {
+    builtIn: { performance: true, logging: true }
+});
+```
 
 ```ts
 import { UseInterceptors, PerformanceInterceptor, LoggingInterceptor } from "@expressots/core";

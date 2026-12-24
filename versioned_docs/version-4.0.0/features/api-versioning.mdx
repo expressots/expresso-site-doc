@@ -154,7 +154,7 @@ export class UsersV1Controller {
 }
 ```
 
-Or wrap it in a small `@DeprecatedVersion("1", { sunset, replacement })` interceptor: both approaches stay in user land.
+Or wrap it in a small `@DeprecatedVersion("1", { sunset, replacement })` interceptor that sets the headers before `next.handle()`: both approaches stay in user land.
 
 ## Limitations
 

@@ -226,7 +226,7 @@ Blocked. A guard reads Express's request, refuses with an error of its own, or r
 
 ### express-interceptor
 
-Blocked. An interceptor uses Express's context, or returns something other than what `next.handle()` gives. Return it unchanged and shape the answer in the handler.
+Blocked. An interceptor uses Express's context, or returns something other than what `next.handle()` gives. v5 sends what an interceptor returns, and v4 sends the handler's value. Return what `next.handle()` gives and shape the answer in the handler.
 
 Changed where it catches errors: v5 gives it the handler's, so throw them again.
 

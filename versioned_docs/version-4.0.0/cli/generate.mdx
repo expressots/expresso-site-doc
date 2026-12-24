@@ -271,17 +271,24 @@ src/interceptors/
 ```
 
 ```ts title="logging.interceptor.ts"
-import { Interceptor, IInterceptor, ExecutionContext, CallHandler } from "@expressots/core";
+import { IInterceptor, ExecutionContext, CallHandler, Interceptor, provide } from "@expressots/core";
 
 @Interceptor({ priority: 5 })
+@provide(LoggingInterceptor)
 export class LoggingInterceptor implements IInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): unknown {
-    return next.handle();
+  async intercept(context: ExecutionContext, next: CallHandler) {
+    const request = context.getRequest();
+    const startTime = Date.now();
+
+    const result = await next.handle();
+
+    console.log(`[Logging] ${request.method} ${request.path} - ${Date.now() - startTime}ms`);
+    return result;
   }
 }
 ```
 
-See [Interceptors](../features/interceptors.mdx) for composition (`whenInterceptor`, `pipeInterceptors`, etc.).
+The generated code is a start: the time after `next.handle()` is that of the handler only on a route without guards, and `next.handle()` does not reject when the handler throws. [What an interceptor can do](../features/interceptors.mdx#what-an-interceptor-can-do) says what to use instead, and [Applying interceptors](../features/interceptors.mdx#applying-interceptors) how to combine them.
 
 ### Event class + handler
 
