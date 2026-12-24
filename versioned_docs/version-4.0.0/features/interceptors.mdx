@@ -304,7 +304,7 @@ The condition runs on each request and can be async. Interceptors in `pipeInterc
 | Interceptor | On a route without guards | On a route with guards |
 | --- | --- | --- |
 | `LoggingInterceptor` | Logs the start, the end and the time at debug level | The end and the time are logged before the handler runs |
-| `PerformanceInterceptor` | Records the time per path in `PerformanceInterceptorService`, and warns above 1000 ms | Records about 0 ms, and does not warn |
+| `PerformanceInterceptor` | Records the time [per route](#performance-interceptor) in `PerformanceInterceptorService`, and warns above 1000 ms | Records about 0 ms, and does not warn |
 | `TimeoutInterceptor` | Answers 408 when the handler takes longer than `timeout` (30000 ms) | Has no effect on the handler |
 
 All three wait for `next.handle()`, so use them on routes without guards. Elsewhere, log and measure with the [`finish` event](#1-create-an-interceptor). After a 408 the handler still runs to its end: the timeout ends the wait, not the work.
@@ -347,6 +347,21 @@ export class ReportController {
     }
 }
 ```
+
+### Performance interceptor
+
+The numbers stand per route. The key is the method and the route's path as you declared it, with the version and without the global prefix:
+
+```typescript
+const metrics = this.performance.getMetrics();
+metrics["GET /items/:id"]; // { avgTime, maxTime, minTime, callCount, slowCalls, … } of all items
+```
+
+`/items`, `/items/` and `/Items` count in the same entry. `HEAD` has its own entry, and a route with `@All()` has one for each method that was called. The warning about a slow call names the address that was called.
+
+Without a matched Express route, the key is the controller and its handler: `ItemsController.findOne`. If you call `recordCall(key, …)` yourself, pass the route's pattern: each different key is kept until `clearMetrics()`.
+
+Before 4.6.1 each address had its own entry: read `"GET /items/:id"` where you read `"GET /items/1"`.
 
 ---
 

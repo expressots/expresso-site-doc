@@ -277,18 +277,22 @@ import { IInterceptor, ExecutionContext, CallHandler, Interceptor, provide } fro
 @provide(LoggingInterceptor)
 export class LoggingInterceptor implements IInterceptor {
   async intercept(context: ExecutionContext, next: CallHandler) {
-    const request = context.getRequest();
+    const { method, path } = context.getRequest();
+    const response = context.getResponse();
     const startTime = Date.now();
 
-    const result = await next.handle();
+    // Runs when the answer is sent
+    response.once("finish", () => {
+      const duration = Date.now() - startTime;
+      console.log(`[Logging] ${method} ${path} ${response.statusCode} - ${duration}ms`);
+    });
 
-    console.log(`[Logging] ${request.method} ${request.path} - ${Date.now() - startTime}ms`);
-    return result;
+    return next.handle();
   }
 }
 ```
 
-The generated code is a start: the time after `next.handle()` is that of the handler only on a route without guards, and `next.handle()` does not reject when the handler throws. [What an interceptor can do](../features/interceptors.mdx#what-an-interceptor-can-do) says what to use instead, and [Applying interceptors](../features/interceptors.mdx#applying-interceptors) how to combine them.
+It logs the time until the answer is sent, on a route with guards and on one without. A non-opinionated project gets the same without the status. [What an interceptor can do](../features/interceptors.mdx#what-an-interceptor-can-do) says what else to use it for, and [Applying interceptors](../features/interceptors.mdx#applying-interceptors) how to combine them.
 
 ### Event class + handler
 
