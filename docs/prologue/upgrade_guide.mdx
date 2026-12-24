@@ -262,20 +262,23 @@ export class UserCreatedHandler implements IEventHandler<UserCreatedEvent> {
 Use the new testing utilities:
 
 ```ts
-import { createTestApp, request } from "@expressots/core";
+import { createTestApp, request } from "@expressots/core/testing";
+import { App } from "../src/app";
 
 describe("UserController", () => {
-    let app: any;
+    let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        const testApp = await createTestApp(App);
-        app = testApp.app;
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
+    afterAll(() => testApp.cleanup());
+
     test("GET /users", async () => {
-        await request(app)
+        await request(testApp)
             .get("/users")
-            .expectStatus(200);
+            .expectStatus(200)
+            .execute();
     });
 });
 ```

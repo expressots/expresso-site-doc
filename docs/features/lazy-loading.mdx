@@ -543,9 +543,10 @@ setupLazyLoadingForExpress(container, {
 ```typescript
 // ✅ Good: Test lazy routes
 test("Reports module loads on demand", async () => {
-    const response = await request(app)
+    await request(testApp)
         .get("/api/reports")
-        .expect(200);
+        .expectStatus(200)
+        .execute();
 
     // Verify module loaded
     const manager = container.get(LazyModuleManager);
