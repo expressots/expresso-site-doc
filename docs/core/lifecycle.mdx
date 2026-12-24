@@ -46,6 +46,18 @@ Understanding when to use each system is key to building robust, production-read
 | 3 | `serverShutdown(signal)` | User hook, capped by shutdown timeout |
 | 4 | HTTP server close | Connections drained, server closed |
 
+`stop()` runs steps 2 to 4 and does not end the process. Since 4.6.1, it closes the server even when a hook fails, then rejects with the first error.
+
+### A signal during the start
+
+Since 4.6.1, this happens when `SIGTERM` or `SIGINT` arrives while [`getRequestListener()`](../v5-preview/beside-v4.mdx) starts the application:
+
+1. The start ends. It has 5 seconds at most.
+2. The shutdown hooks run once.
+3. The process exits.
+
+If your own code listens for the signal, it alone decides: the start goes on, and nothing is stopped.
+
 ## Lifecycle systems comparison
 
 | Aspect | @postConstruct / @preDestroy | IBootstrap / IShutdown |

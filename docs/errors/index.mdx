@@ -90,7 +90,7 @@ With `setErrorHandler({ problemJson: true })`, these refusals are problem docume
 
 An application of either kind that never calls `setErrorHandler` answers an uncaught error with a problem document **outside production only**. In production it answers as it did before 4.4.0, with Express's own HTML page. That default is planned to change in 5.0.0; until then, call `setErrorHandler({ problemJson: true })` to get the same answer everywhere.
 
-This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, such as an AWS Lambda function that runs a server of its own, answers with a problem document without a `stack`. An unexpected error has a fixed `detail`. Since 4.6.1, an application class started with `listen()` instead of `bootstrap()` answers like this in production too.
+This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, such as an AWS Lambda function that runs a server of its own, answers with a problem document without a `stack`. An unexpected error has a fixed `detail`.
 
 ## What reaches the client
 
@@ -127,7 +127,7 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP1004`](./codes/exp1004.mdx) | Dependency cycle (v5 preview) | Dependency injection |
 | [`EXP1005`](./codes/exp1005.mdx) | `inject()` called outside the application (v5 preview) | Dependency injection |
 | [`EXP1006`](./codes/exp1006.mdx) | Provider listed twice (v5 preview) | Dependency injection |
-| [`EXP1007`](./codes/exp1007.mdx) | Guarded route with no authenticator (v5 preview) | Dependency injection |
+| [`EXP1007`](./codes/exp1007.mdx) | Guarded route, and no `authenticate` that `createApp()` can use (v5 preview) | Dependency injection |
 | [`EXP1008`](./codes/exp1008.mdx) | Event handler made per request (v5 preview) | Dependency injection |
 | [`EXP1009`](./codes/exp1009.mdx) | Two routes answer the same request (v5 preview) | Routing |
 | [`EXP1010`](./codes/exp1010.mdx) | Controller field shared between requests (v5 preview) | Dependency injection |
@@ -160,7 +160,9 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4013`](./codes/exp4013.mdx) | Custom scope is shared by the application (from 4.6.1) | Dependency injection |
 | [`EXP4014`](./codes/exp4014.mdx) | Middleware path fits no route (from 4.6.1) | Configuration and boot |
 | [`EXP4015`](./codes/exp4015.mdx) | `createTestApp()` cannot do what an option asks (from 4.6.1) | Testing |
+| [`EXP4016`](./codes/exp4016.mdx) | Authenticator gave an error or an object without details (v5 preview) | HTTP and routing |
+| [`EXP4017`](./codes/exp4017.mdx) | Interceptor does not run as written (from 4.6.1) | Configuration and boot |
 
 Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
 
-`EXP4010` to `EXP4014` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off.
+`EXP4010` to `EXP4014` and `EXP4017` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off.

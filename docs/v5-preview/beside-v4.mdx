@@ -261,13 +261,14 @@ Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4'
 - **The same happens when the server is closed**, and when `serve()` fails to start, such as on a port in use. If v5 has not started by then, only v4 is stopped.
 - **v4's hooks get the signal**, as `shutdown(signal)` and `serverShutdown(signal)`. They get none when no signal is the reason.
 - **`shutdown.timeout` covers steps 2 and 3 together.** If v5 uses all of it, v4 is not stopped, and the log says so.
+- **A signal during the start of v5** stops both too, [within one timeout](./application.mdx#stopping). While v4 itself starts, in `getRequestListener()`, [its own rule](../core/lifecycle.mdx#a-signal-during-the-start) holds.
 - **The exit status** is 1 if either application failed to stop. A v4 provider whose `shutdown()` fails is only logged, as with `bootstrap()`.
 
 ## Checking both
 
 Since 4.6.1, [`expressots check`](../cli/check.mdx#v5-preview-applications) and [`expressots inspect`](../cli/inspect.mdx) cover both halves, with `preview: "v5"` in `expressots.config.ts`.
 
-- **`check` runs `main.ts`.** In that run `serve()` starts nothing and opens no port. The v4 application is checked where `main.ts` calls `getRequestListener()`. One that is started under a condition is checked only when the condition holds.
+- **`check` runs `main.ts`.** In that run `serve()` starts nothing and opens no port. The v4 application is checked where `main.ts` calls `getRequestListener()`, so call it in every run: when `main.ts` does not get there, [the v4 half fails](../cli/check.mdx#a-project-on-v4-and-v5).
 - **`inspect` lists v4's routes after v5's**, in the JSON under `v4.routes`. v5 is asked first: `answeredBy` names the v5 route that takes the requests of a v4 route.
 
 ## Limits

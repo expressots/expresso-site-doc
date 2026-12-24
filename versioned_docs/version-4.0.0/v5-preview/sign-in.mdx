@@ -129,6 +129,7 @@ To let new people in, create the user there instead of returning `undefined`.
 | `{ details, roles }` | The session holds it. Keep it small: the cookie has a limit of 4096 bytes |
 | `undefined` | The account is refused with 403, [EXP2007](../errors/codes/exp2007.mdx). The session this browser had before ends too |
 | An error it throws | An `AppError` is answered with its status, anything else with 500 |
+| An object without `details`, or an error it does not throw | A 500, and the log shows [EXP4016](../errors/codes/exp4016.mdx) |
 | A `Response` | It is sent as it is, to start a session of your own. Then give `createApp()` your own [authenticator](./guards.mdx#who-is-calling) |
 
 | `profile` | What it is |

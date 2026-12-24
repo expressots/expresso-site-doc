@@ -47,7 +47,7 @@ Open Studio, go to the **API Client** view, and expand the **OpenAPI spec** pane
 
 - **Regenerate** the document from the current routes plus everything recorded so far.
 - **Download `openapi.json`** or **Copy spec** to the clipboard.
-- **Check spec drift** against a committed file.
+- **Check spec drift** against a committed file inside your project folder. To compare with a file elsewhere, use `expressots-studio emit-openapi --fail-on-drift`.
 
 Because Studio sees real requests and responses, the document it produces includes **response schemas, status codes, and examples** that a static scan alone can't know.
 
@@ -79,7 +79,7 @@ openapi.json does not match the application:
   Fix: run expressots openapi --out openapi.json and commit it, or undo the change to the API.
 ```
 
-It ignores `info`, the formatting, and servers or security schemes added by hand.
+It ignores `info`, the formatting, and servers or security schemes added by hand. Since 4.6.1, it also reports a security scheme that the command wrote and the application no longer names. So give a scheme of your own another name than the command's.
 
 [`app.describe({ schemas: jsonSchemaOf })`](../v5-preview/application.mdx#the-schemas-of-the-routes) gives the same schemas in code.
 

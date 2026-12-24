@@ -19,11 +19,23 @@ The dedicated **Replay** view focuses on re-executing past requests.
 </div>
 
 - Pick any recorded exchange and replay it against the current code.
-- Since 4.6.1, a replay sends the request as it was recorded, a form as a form and text as text, to the port the application listens on. "Copy as cURL" and "Copy as fetch()" write the body the same way.
+- Since 4.6.1, a replay sends the request as it was recorded, a form as a form and text as text, to [your application on this machine](#the-port-of-a-replay). "Copy as cURL" and "Copy as fetch()" write the body the same way.
 - It does not follow a redirect, and gives up after 30 seconds.
-- A `multipart/form-data` request is refused with the reason, because its files are not recorded.
+- A request [whose body was not recorded](#bodies-that-are-not-recorded) is refused with the reason, such as a `multipart/form-data` request.
 - A replay leaves out the headers and query parameters that were [redacted](../installation.mdx#what-is-redacted).
 - Review side-by-side diffs (status, headers, body) when the replay diverges, for example after you change validation or auth.
 - Tune diff filters from the Settings drawer (ignore headers you expect to change, such as `Date` or `ETag`).
+
+## The port of a replay
+
+The ExpressoTS adapters and `serve()` tell the agent the port. If you create the agent yourself, pass `appPort`:
+
+- Without it, the agent uses the port of the last request it has seen (Express, Bun), or the `PORT` variable. After a restart it therefore needs one request before it can replay a stored one.
+- On Deno or another fetch server, set `appPort` or `PORT`.
+- If your application listens on two ports, such as HTTP and HTTPS, set `appPort` to the HTTP port: a replay uses `http://`.
+
+## Bodies that are not recorded
+
+Since 4.6.1, Studio shows the reason in place of the body, for example that it was too large, was sent as a stream, or was not parsed by the application. When the body of a response was not recorded, the comparison shows the reason and does not count a difference.
 
 Pair with **Requests** when you need full trace context; use **Replay** when you are iterating on response shape.
