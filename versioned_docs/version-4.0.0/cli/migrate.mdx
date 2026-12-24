@@ -86,6 +86,8 @@ To Fly.io, it is `fly.toml` in place of `railway.json`, and no `env-mapping.md`.
 
 From Heroku, Railway and Render start the application with the `web` process of `Procfile`. When it has none, they use the `start` script of `package.json`, or else `node` and the compiled entry point. The command says which one it used.
 
+From Docker Compose, Railway builds the project's `Dockerfile`. `railway.json` names no start command: the image starts itself, with its own `CMD` or `ENTRYPOINT`.
+
 For Kubernetes, fill in the empty values of `secrets.yaml`.
 
 ## Move from Heroku with `migrate.js`
