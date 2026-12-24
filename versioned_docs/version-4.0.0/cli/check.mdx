@@ -143,6 +143,7 @@ After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) m
 - With `--json`, `ok` is both and the counts are v5's. `v4` has the outcome of v4's half: `ok`, `controllers`, `routes`, `providers` and `warnings`. On a failure, `error.half` is `"v4"`, `"v5"` or `"both"`.
 - While `src/app.ts` does not load, because of the v5 half or of a file that both load, v4's half is not run: `v4.error.name` is `NotChecked`.
 - A `main.ts` that does not call `getRequestListener()` itself is not run either. `check` then says that the v4 half is not covered.
+- If `main.ts` has the call but does not get to it, because it stands under a condition, the v4 half fails and the message says so. Call `getRequestListener()` in every run.
 
 ## Requirements
 
