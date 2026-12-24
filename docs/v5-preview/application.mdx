@@ -173,6 +173,8 @@ From 4.6.0, `serve()` does this on SIGTERM and SIGINT. It:
 
 So `shutdown()` runs in a container, and you write no signal handler.
 
+Since 4.6.1, `serve()` handles the signals from the moment you call it. When one arrives while `bootstrap()` runs, no port is opened: `serve()` waits for the start, for up to `shutdown.timeout`, then runs `shutdown()` and ends the process. A second signal ends it at once.
+
 ```ts
 await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds, for step 2 and again for step 3
 await serve(app, { port: 3000, shutdown: false });              // leave signals to your own code

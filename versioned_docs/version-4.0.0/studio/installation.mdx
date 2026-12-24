@@ -109,7 +109,7 @@ export class App extends AppExpress {
 | Variable                       | Default              | Description                                                                  |
 | ------------------------------ | -------------------- | ---------------------------------------------------------------------------- |
 | `EXPRESSOTS_STUDIO`            | `(unset)`            | Set to `false` to force-disable the agent even in development.               |
-| `EXPRESSOTS_STUDIO_PORT`       | `3334`               | WebSocket port the agent listens on. Must match the UI's agent port.         |
+| `EXPRESSOTS_STUDIO_PORT`       | `3334`               | WebSocket port the agent listens on. Must match the UI's agent port. See [Two applications on one machine](../cli/studio.mdx#two-applications-on-one-machine). |
 | `EXPRESSOTS_STUDIO_DB`         | `.studio/studio.db`  | Path to the SQLite recording file. The agent keeps `.studio/` out of git.     |
 | `EXPRESSOTS_STUDIO_DEBUG`      | `(unset)`            | Set to `true` to print verbose `[Studio] ...` startup logs.                  |
 | `EXPRESSOTS_STUDIO_HOST`       | `127.0.0.1`          | Interface the agent binds to. Any other value makes a token mandatory.       |
@@ -128,8 +128,23 @@ Studio is a local tool, so by default nothing outside your machine can reach it.
 - **Browser origins.** The agent accepts browser connections from `localhost`, `127.0.0.1` and `[::1]`. List any other origin in `EXPRESSOTS_STUDIO_ALLOWED_ORIGINS`.
 - **Token.** Set `EXPRESSOTS_STUDIO_TOKEN` to require a token. In Studio, add it to the agent URL in **Settings**: `ws://localhost:3334?token=<value>`.
 - **Containers and VMs.** To reach an agent across a container or VM boundary, set `EXPRESSOTS_STUDIO_HOST=0.0.0.0`. A token is then required. If you do not set one, the agent generates one and prints it at start-up.
-- **Redaction.** Before a request is recorded, credentials are replaced with `[REDACTED]`: `Authorization`, `Cookie`, `Set-Cookie` and API-key headers, all cookie values, and fields such as `password`, `token`, `access_token`, `client_secret` and `apiKey` in JSON bodies. Recordings made by earlier versions are cleaned the first time the agent starts.
-- **Replay.** A replayed request is sent without the redacted values, so replaying an authenticated request reaches your app unauthenticated. Set `EXPRESSOTS_STUDIO_REDACT=false` if you need to replay with credentials.
+- **Redaction.** Before a request is recorded, credentials are replaced with `[REDACTED]`: see [What is redacted](#what-is-redacted). Recordings made by earlier versions are cleaned the first time the agent starts.
+- **Replay.** A replayed request is sent without the redacted headers and query parameters, so replaying an authenticated request reaches your app unauthenticated. Set `EXPRESSOTS_STUDIO_REDACT=false` if you need to replay with credentials.
+
+### What is redacted
+
+Since 4.6.1, one rule applies to headers, JSON bodies, queries and forms. It looks at the name, in any spelling: `access_token`, `accessToken` and `Access-Token` are one name.
+
+| Name | Value |
+| --- | --- |
+| Ends in `password`, `passphrase`, `passcode`, `secret`, `signature` or `hmac`, also with a number or `confirmation` after it, as `password2` | Redacted |
+| Ends in `token`, `api_key`, `private_key`, `secret_key` or `secret_access_key` | Redacted |
+| `authorization`, `cookie`, `jwt`, `otp` and similar | Redacted |
+| `tokens` | Redacted, unless it is a number |
+| `code`, `state`, `key`, `ticket` | Redacted when it looks generated: 16 characters or more, with a digit |
+| Tokens for pages and sync, as `nextPageToken` and `syncToken`, and amounts, as `max_tokens` | Recorded |
+
+All cookie values are redacted too. The rule holds for query parameters in the recorded address, in `Referer` and `Location`, in error bodies and in captured log lines.
 
 ## CLI commands
 

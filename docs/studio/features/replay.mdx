@@ -19,6 +19,7 @@ The dedicated **Replay** view focuses on re-executing past requests.
 </div>
 
 - Pick any recorded exchange and replay it against the current code.
+- A replay leaves out the headers and query parameters that were [redacted](../installation.mdx#what-is-redacted).
 - Review side-by-side diffs (status, headers, body) when the replay diverges, for example after you change validation or auth.
 - Tune diff filters from the Settings drawer (ignore headers you expect to change, such as `Date` or `ETag`).
 
