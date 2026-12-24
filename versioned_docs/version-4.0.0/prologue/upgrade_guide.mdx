@@ -339,7 +339,7 @@ pnpm test
 - **A 403 of the role and permission guards says "Access denied"**, without the name of the role or permission. The log has it.
 - **The error answers of `createProxy()` no longer name the service.** The log has [the address and the cause](../guides/micro-api.mdx#gateway).
 - **A `@postConstruct()` hook that fails stops the start**, whatever it throws. The original is in `error.cause`.
-- **The metrics of `PerformanceInterceptor` have one entry per route.** Read `"GET /items/:id"` where you read `"GET /items/1"`, in `getMetrics()` and `getEndpointMetrics()`: see [the keys](../features/interceptors.mdx#performance-interceptor).
+- **The metrics of `PerformanceInterceptor` stand under the route's pattern.** Read `getMetrics()["GET /items/:id"]`: see [the keys](../features/interceptors.mdx#performance-interceptor).
 - **A start without its `.env` file or a required variable** rejects with the code `EXP4008` and new texts. Compare [`error.code`](../core/bootstrap.mdx#when-the-environment-stops-the-start), not the message. With `validateFile: false`, `required` no longer needs a file: it is checked in `process.env`.
 - **`EXP1002` may be logged in development** for a class that extends one with `@unmanaged()`. Put `@inject()` on [the parameter it names](../errors/codes/exp1002.mdx#as-a-development-warning): 5.0 will refuse the class.
 - **An `IGuardCache` of your own gets `clearScope()`** when a response closes: see [what to delete there](../features/guards.mdx#guard-caching).

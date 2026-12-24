@@ -359,9 +359,7 @@ metrics["GET /items/:id"]; // { avgTime, maxTime, minTime, callCount, slowCalls,
 
 `/items`, `/items/` and `/Items` count in the same entry. `HEAD` has its own entry, and a route with `@All()` has one for each method that was called. The warning about a slow call names the address that was called.
 
-Without a matched Express route, the key is the controller and its handler: `ItemsController.findOne`. If you call `recordCall(key, …)` yourself, pass the route's pattern: each different key is kept until `clearMetrics()`.
-
-Before 4.6.1 each address had its own entry: read `"GET /items/:id"` where you read `"GET /items/1"`.
+Without a matched Express route, the key is the controller and its handler: `ItemsController.findOne`. If you call `recordCall(key, …)` yourself, pass the route's pattern.
 
 ---
 

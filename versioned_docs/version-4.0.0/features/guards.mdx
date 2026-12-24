@@ -326,33 +326,16 @@ export class RateLimitGuard implements IGuard {
 
 ## Guard Caching
 
-Cache guard results for performance:
+A guard becomes cacheable with `cacheable: true` in its `@Guard()`, which counts where you pass the class, as in `@UseGuards(ExpensiveGuard)`:
 
 ```typescript
-import { provide, inject, IGuard, IGuardCache, GuardContext, GuardResult } from "@expressots/core";
+import { Guard, provide, IGuard, GuardContext } from "@expressots/core";
 
 @provide(ExpensiveGuard)
+@Guard({ cacheable: true })
 export class ExpensiveGuard implements IGuard {
-    constructor(@inject("IGuardCache") private cache: IGuardCache) {}
-
-    async canActivate(context: GuardContext): Promise<GuardResult> {
-        const scope = context.getRequestId();
-        const cacheKey = `guard:${context.request.path}`;
-        
-        // Check cache first
-        const cached = this.cache.get(scope, cacheKey);
-        if (cached !== null) {
-            return cached;
-        }
-        
-        // Expensive check
-        const allowed = await this.expensivePermissionCheck(context);
-        const result = allowed ? GuardResult.allow() : GuardResult.deny();
-        
-        // Cache for this request
-        this.cache.set(scope, cacheKey, result);
-        
-        return result;
+    async canActivate(context: GuardContext): Promise<boolean> {
+        return this.expensivePermissionCheck(context);
     }
 
     private async expensivePermissionCheck(context: GuardContext): Promise<boolean> {
@@ -361,6 +344,8 @@ export class ExpensiveGuard implements IGuard {
     }
 }
 ```
+
+When the guard lets a request in, its answer is kept for that request: with the guard on a controller and on its route, the check runs once. The next request is checked again. For a guard you make with `new`, set [`cacheable` as a property](./authorization.mdx#deprecated-options).
 
 To keep the results of cacheable guards yourself, bind your own `IGuardCache` before `setupAuthorizationForExpress()`. The `scope` it receives is an opaque string that belongs to one request. When the response of that request closes, the framework calls `clearScope(scope)` once: delete everything you stored under that scope there.
 
@@ -986,7 +971,7 @@ getReports() {
 1. **Use Built-in Guards**: Start with built-in guards before creating custom ones
 2. **Combine Guards**: Use `combineGuards()` for multiple requirements
 3. **Use Conditions**: Use `whenGuard()` for conditional authorization
-4. **Cache Results**: Use `IGuardCache` for expensive checks
+4. **Cache Results**: Use [`@Guard({ cacheable: true })`](#guard-caching) for expensive checks
 5. **Implement AuthProvider**: Integrate with your auth system properly
 6. **Test Thoroughly**: Test all authorization paths and edge cases
 7. **Monitor Access**: Log and monitor authorization failures
