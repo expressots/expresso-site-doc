@@ -473,6 +473,25 @@ this.Middleware.add(new CustomMiddleware());
 :::note Each route can have multiple middlewares.
 :::
 
+### Middleware for a path
+
+`this.Middleware.add({ path, middlewares })` runs the middleware for `path` and everything below it. Write the path of a route without the global prefix:
+
+```typescript
+this.setGlobalRoutePrefix("/api");
+this.Middleware.add({ path: "/users", middlewares: [audit] }); // /api/users, /api/users/1
+```
+
+Since 4.6.1:
+
+- **`/users`, `users` and `/users/` are the same path**, and `/api`, `api` and `/api/` the same prefix. A path that begins with the prefix, such as `/api/users`, works too.
+- **An entry with an empty or missing path** runs for everything below the prefix.
+- **A path that fits no route** is named at the start ([`EXP4014`](../errors/codes/exp4014.mdx)).
+
+Patterns are those of Express 5: `/users/:id`, `/files/*rest`, `/files{/:name}`. A path Express cannot read, such as `/files/*`, stops the start.
+
+In `createMicroAPI()`, a middleware also runs at the path exactly as written, without the prefix. With an empty or missing path it runs for every request.
+
 ## Middleware in controller
 
 If you want to apply a middleware to all routes under a specific controller, you can add it to the `@controller()` decorator. You can pass as many middlewares as you want to the `@controller()` decorator.

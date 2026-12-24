@@ -90,7 +90,7 @@ With `setErrorHandler({ problemJson: true })`, these refusals are problem docume
 
 An application of either kind that never calls `setErrorHandler` answers an uncaught error with a problem document **outside production only**. In production it answers as it did before 4.4.0, with Express's own HTML page. That default is planned to change in 5.0.0; until then, call `setErrorHandler({ problemJson: true })` to get the same answer everywhere.
 
-This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, such as an AWS Lambda function that runs a server of its own, answers with a problem document without a `stack`. An unexpected error has a fixed `detail`.
+This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, such as an AWS Lambda function that runs a server of its own, answers with a problem document without a `stack`. An unexpected error has a fixed `detail`. Since 4.6.1, an application class started with `listen()` instead of `bootstrap()` answers like this in production too.
 
 ## What reaches the client
 
@@ -158,8 +158,9 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4011`](./codes/exp4011.mdx) | Package of a security middleware is not installed (from 4.6.1) | Configuration and boot |
 | [`EXP4012`](./codes/exp4012.mdx) | The `csrf` option does nothing (from 4.6.1) | Configuration and boot |
 | [`EXP4013`](./codes/exp4013.mdx) | Custom scope is shared by the application (from 4.6.1) | Dependency injection |
+| [`EXP4014`](./codes/exp4014.mdx) | Middleware path fits no route (from 4.6.1) | Configuration and boot |
 | [`EXP4015`](./codes/exp4015.mdx) | `createTestApp()` cannot do what an option asks (from 4.6.1) | Testing |
 
 Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
 
-`EXP4010` to `EXP4013` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off.
+`EXP4010` to `EXP4014` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off.

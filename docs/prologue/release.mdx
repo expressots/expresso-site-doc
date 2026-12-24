@@ -27,11 +27,13 @@ New:
 - **The pipelines of [`cicd`](../cli/cicd.mdx#what-a-pipeline-runs)** run the scripts your project has. `cicd` and `migrate` keep files that exist, as `containerize` does.
 - **`createTestApp()` closes what the application opened**, with [`shutdown: true`](../features/testing.mdx#closing-what-the-application-opened).
 - **More errors say who asked, why and how to fix it**: [`EXP1002`](../errors/codes/exp1002.mdx), [`EXP1013`](../errors/codes/exp1013.mdx) and [`EXP4015`](../errors/codes/exp4015.mdx).
+- **[`authenticate`](../v5-preview/guards.mdx#who-is-calling) takes a function** in the v5 preview, not only a class.
 - **The OpenAPI document of a v5 preview project** says [how callers sign in](../features/openapi.mdx#v5-preview-projects).
 
 Corrected:
 
 - **A response that fails halfway is ended**, and an [exception filter](../features/exception-filters.mdx) is asked once for each error, whatever was thrown. With filters on, an answer that goes on after an error is ended once nothing has been sent for a minute.
+- **A [middleware with a path](../features/middleware.mdx#middleware-for-a-path)** runs with every way of writing the prefix and the slashes, and [`EXP4014`](../errors/codes/exp4014.mdx) names a path that fits no route.
 - **A middleware in `when()` or `unless()` that rejects** is answered as an error.
 - **More errors are answered with `@expressots/micro` and in the v5 preview**: a fetch function given to `serve()` or `toNodeHandler()` that throws, an error while a schema checks `query`, `params` or `headers`, and a body that cannot be read while your code awaits something else.
 - **[`serve()`](../v5-preview/application.mdx#stopping) handles a signal during the start**, and opens no port in a run of `expressots check`.
@@ -49,7 +51,7 @@ Each page says what to use instead.
 
 - **`@provideInScope()` and custom scopes** ([`EXP4013`](../errors/codes/exp4013.mdx)), and the `csrf` option of `security()` ([`EXP4012`](../errors/codes/exp4012.mdx)).
 - **`@scope()`**, and a scope given to `CreateModule()`: neither has an effect on a controller. See [Controller scope](../core/di.mdx#controller-scope).
-- **`SecurityContext`, `ISecurityContext` and `PermissionPreloaderMiddleware`**: see [Permission-Based Access](../features/guards.mdx#permission-based-access).
+- **`SecurityContext`, `ISecurityContext` and `PermissionPreloaderMiddleware`**: see the end of [Resource Ownership](../features/guards.mdx#resource-ownership).
 - **`resource.owner` in a policy of `RequirePolicy()`**: see [Resource Ownership](../features/guards.mdx#resource-ownership).
 - **`skipModules` and `enableLogging` of `createTestApp()`** ([`EXP4015`](../errors/codes/exp4015.mdx)).
 

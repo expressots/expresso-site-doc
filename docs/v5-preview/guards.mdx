@@ -6,9 +6,23 @@ description: Authentication, guards in route options, the typed principal, deny 
 
 # Guards and the principal
 
-An authenticator says who is calling; guards decide whether that caller may go on. Both run before a route's schemas, so a caller who is refused learns nothing about what the route expects.
+`authenticate` says who is calling; guards decide whether that caller may go on. Both run before a route's schemas, so a caller who is refused learns nothing about what the route expects.
 
 ## Who is calling
+
+Since 4.6.1, `authenticate` takes a function that gives the caller, or `undefined` for none, at once or as a promise:
+
+```ts
+export const app = createApp([UserModule], {
+  guards: [requireAuth()],
+  authenticate: (request, env) => {
+    const user = USERS.get(request.headers.get("x-api-key") ?? "");
+    return user && { details: user, roles: user.roles };
+  },
+});
+```
+
+No caller is a 401 that names the scheme `Bearer`. Write a `@provideSingleton()` class that implements `Authenticator` to `inject()` a provider or to name another `scheme`:
 
 ```ts
 @provideSingleton()
@@ -25,12 +39,12 @@ export const app = createApp([UserModule], { authenticate: JwtAuthenticator });
 ```
 
 - It runs at most once per request, and only on a route with guards. A public route never pays for it.
-- It returns the caller or a promise of it. Any result with a `then` is awaited, so you can return a query builder or another library's promise as it is.
+- Any result with a `then` is awaited, so you can return a query builder or another library's promise as it is.
 - The caller is an object, `{ details, roles }`. Since 4.6.1, anything else, such as `true`, is no caller, and the route answers 401.
-- `roles` is an array. Since 4.6.1, anything else counts as no roles, and development names the authenticator that gave it.
-- Return `undefined` for an anonymous or invalid request. Throw an `AppError` to answer with it, such as `new AppError("The token has expired", StatusCode.Unauthorized)`. Any other error is a 500, so an outage is never mistaken for a logged-out user.
-- A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx).
-- It lives once per application: `@provide()`, which is per request, stops the start with [EXP1003](../errors/codes/exp1003.mdx).
+- `roles` is an array. Since 4.6.1, anything else counts as no roles, and development names the class or function that gave it.
+- Return `undefined` for an invalid request too. Throw an `AppError` to answer with it, such as `new AppError("The token has expired", StatusCode.Unauthorized)`. Any other error is a 500, so an outage is never mistaken for a logged-out user.
+- A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx). So does a `function` that has no parameter or says `this`, since it may be a class compiled to ES5: write an arrow function.
+- A class lives once per application: `@provide()`, which is per request, stops the start with [EXP1003](../errors/codes/exp1003.mdx).
 
 To sign users in with Google, GitHub or an OpenID Connect provider, use the authenticator of [`@expressots/auth`](./sign-in.mdx) instead of writing one, once that package is on npm. It is not part of 4.6.0.
 
@@ -107,7 +121,7 @@ The first refusal answers. A guard that comes twice runs once: a route that repe
 | 401 | No caller, or an anonymous one | [EXP2005](../errors/codes/exp2005.mdx) |
 | 403 | The caller is refused | [EXP2006](../errors/codes/exp2006.mdx) |
 
-A 401 carries `WWW-Authenticate` (the authenticator's `scheme`, `Bearer` by default). Both carry `Cache-Control: no-store`, and neither says which role was missing.
+A 401 carries `WWW-Authenticate` with the scheme. Both carry `Cache-Control: no-store`, and neither says which role was missing.
 
 ## Writing a guard
 
