@@ -245,7 +245,7 @@ Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4'
 
 ## Studio
 
-`serve()` starts the Studio agent in development, and the v4 application starts none, so `setStudio()` has no effect in it. Its map shows v5's routes alone. Since 4.6.1 it also records what the v4 application answers, when that is given as `fallback: await v4.getRequestListener()`. Any other listener needs the agent's middleware.
+`serve()` starts the Studio agent in development, and the v4 application starts none, so `setStudio()` has no effect in it. The agent's map shows v5's routes alone. Since 4.6.1 it also records what the v4 application answers, when that is given as `fallback: await v4.getRequestListener()`. Any other listener needs the agent's middleware.
 
 `serve(app, { studio: false })` or `EXPRESSOTS_STUDIO=false` turns it off.
 
