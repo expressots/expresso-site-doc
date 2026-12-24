@@ -150,6 +150,20 @@ Since 4.6.1, one rule applies to headers, JSON bodies, queries and forms. It loo
 
 All cookie values are redacted too. The rule holds for query parameters in the recorded address, in `Referer` and `Location`, in error bodies and in captured log lines.
 
+## WebSocket events
+
+The agent sends these events to connected clients:
+
+| Event | What it carries |
+| --- | --- |
+| `routes` | Discovered routes |
+| `trace` | Completed trace |
+| `request` | New request recorded |
+| `metrics` | Updated metrics |
+| `structure` | Application structure |
+
+`error`: a message that failed, as `{ event, success: false, error }`. Messages with a result of their own, such as `replay_result`, say it there. For a message the agent cannot read, the answer names the field.
+
 ## CLI commands
 
 ```bash
@@ -209,7 +223,7 @@ The agent writes a SQLite file and a security cache under `.studio/`. Add the fo
 
 ### "EADDRINUSE" on the agent port
 
-The agent retries the port a few times, then logs a warning. Either kill the old process or change the port:
+The agent retries the port a few times. Then the log says once which port is taken, and the application runs on without Studio: its requests are not recorded or traced. Either stop the other process or change the port:
 
 ```bash
 EXPRESSOTS_STUDIO_PORT=3344 npm run dev
