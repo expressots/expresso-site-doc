@@ -142,7 +142,7 @@ export class PostController {
 
 Your application answers the question, in the principal's `isResourceOwner()`. The guard gives it the id from the route and nothing else: not what kind of resource it is, and not the resource. The [Auth Provider](#auth-provider) below loads the post and compares its author with the caller.
 
-When `isResourceOwner()` says yes, the handler runs. When it says no, the answer is 403. A route without the named parameter is answered with 400.
+When `isResourceOwner()` says yes, the handler runs. When it says no, the answer is 403. A lookup that throws, for example because the database is down, is answered with 403 too, and the error is logged. A route without the named parameter is answered with 400.
 
 :::note Several kinds of resource
 A principal has one `isResourceOwner()` for all resources. When posts and invoices can have the same id, it cannot tell which of them is meant. Use `@RequireAuthentication()` on those routes, and check the owner in the service, after it has loaded the resource.
@@ -166,44 +166,50 @@ A message of your own guard, such as `GuardResult.deny(AppError.forbidden("This 
 
 ## Attribute-Based Access Control (ABAC)
 
-Use `RequirePolicy()` for complex authorization rules:
+Use `RequirePolicy()` for a rule that a role or a permission alone cannot express. The policy gets the attributes of the request and answers `true` or `false`:
 
 ```typescript
 import { UseGuards, RequireAuth, RequirePolicy } from "@expressots/core";
 import { controller, Get, param } from "@expressots/adapter-express";
 
-@controller("/api/resources")
-export class ResourceController {
+@controller("/api/reports")
+export class ReportController {
+    constructor(private readonly reportService: ReportService) {}
+
     @Get("/:id")
     @UseGuards(
         RequireAuth(),
-        RequirePolicy((attrs) => {
-            // Complex authorization logic
-            const { user, resource } = attrs;
-            
-            // Admin can access everything
+        RequirePolicy(({ user, environment }) => {
+            // Admins read reports at any time
             if (user.roles.includes("admin")) {
                 return true;
             }
-            
-            // User can access their own resources
-            if (resource.owner === user.id) {
-                return true;
-            }
-            
-            // Users can access public resources
-            if (resource.isPublic) {
-                return true;
-            }
-            
-            return false;
+
+            // The finance department reads them from 8:00 to 18:00 UTC
+            const hour = environment.time.getUTCHours();
+            return user.department === "finance" && hour >= 8 && hour < 18;
         })
     )
-    getResource(@param("id") id: string) {
-        return this.resourceService.findById(id);
+    getReport(@param("id") id: string) {
+        return this.reportService.findById(id);
     }
 }
 ```
+
+| Attribute | What it holds |
+|-----------|---------------|
+| `user.id` | `details.id` of the principal, or `"anonymous"` without one |
+| `user.roles` | Those of `admin`, `moderator` and `user` for which `isInRole()` says yes. No other role is asked for |
+| `user.department` | `details.department` of the principal |
+| `resource.id` | The route parameter `id`, else the query parameter `id`, else an empty string |
+| `resource.type` | The name of the controller class, here `"ReportController"` |
+| `environment.time` | The time of the check, a `Date` |
+| `environment.ip` | `request.ip` of Express, or `"unknown"` |
+| `environment.tenant` | [The tenant that the request names](./authorization.mdx#your-own-tenant-and-session) |
+
+The [Auth Provider](#auth-provider) below has the claims of the token as `details`. For this policy, put `department` into the token, and `id` for one that reads `user.id`.
+
+`resource.owner` is not filled: whether the caller owns a resource is a question for [Resource Ownership](#resource-ownership).
 
 ## Guard Composition
 
