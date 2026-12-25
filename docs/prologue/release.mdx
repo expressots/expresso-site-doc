@@ -15,9 +15,7 @@ See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 **v4.0.0 is officially released.** Install with `npm install @expressots/core` or scaffold a new project with `npx @expressots/cli new my-app`.
 :::
 
-## 4.6.1
-
-4.6.1 is being released. `npm view @expressots/core version` shows whether it is on npm; until then, new installs get 4.6.0, and the link to the GitHub release below may answer 404.
+## 4.6.1 (2026-12-25) {#461}
 
 Corrections to 4.6.0, and commands that fit a project better. Read [Upgrading from 4.6.0 to 4.6.1](./upgrade_guide.mdx#upgrading-from-460-to-461) first: it lists what can change for your application, its clients, its tests and its pipelines, and what to do. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.1).
 
@@ -34,6 +32,8 @@ New:
 - **[Images](../cli/containerize.mdx#what-is-in-the-image) and pipelines use Node 24**, unless `engines.node` rules it out, and production images have no npm.
 - **[Pipelines](../cli/cicd.mdx#image-scan) scan the pushed image** on every platform.
 - **[Cloudflare projects](../guides/micro-api.mdx#cloudflare-workers) have a `test:coverage`** that works inside workerd.
+- **[`setTrustProxy()`](../core/app-provider.mdx#behind-a-proxy)** gives a v4 application the client's address behind a proxy.
+- **A `bootstrap()` that runs longer than 10 seconds** is [named in the log](../core/lifecycle.mdx#ready-before-the-port-opens).
 - **The OpenAPI document of a v5 preview project** says [how callers sign in](../features/openapi.mdx#v5-preview-projects).
 
 Corrected:
@@ -48,7 +48,7 @@ Corrected:
 - **[`openapi --fail-on-drift`](../features/openapi.mdx#v5-preview-projects)** also reports a security scheme that the application no longer names.
 - **`listen()` without `bootstrap()`** takes [its environment from `NODE_ENV`](../core/bootstrap.mdx#how-environment-is-determined).
 - **[`stop()`](../core/lifecycle.mdx#shutdown-sequence) closes the server even when a hook fails**, and a [signal while `getRequestListener()` starts](../core/lifecycle.mdx#a-signal-during-the-start) runs the shutdown hooks.
-- **A route can name a [built-in interceptor](../features/interceptors.mdx#built-in-interceptors)** without `builtIn`.
+- **A route can name a [built-in interceptor](../features/interceptors.mdx#built-in-interceptors)** without `builtIn`, and [your own binding](../features/interceptors.mdx#replace-a-built-in-interceptor) of one counts until the first request that runs it.
 - **[Deployments](../cli/cicd.mdx#deployment) to Kubernetes and Cloud Run** use the image that the run pushed.
 - **A promise of any library is awaited**, such as an ORM's query.
 - **`getAsync()` tries again** after a [singleton](../core/di.mdx) that is created asynchronously has failed.

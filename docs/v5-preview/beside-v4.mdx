@@ -275,6 +275,7 @@ Since 4.6.1, [`expressots check`](../cli/check.mdx#v5-preview-applications) and 
 
 - **No server in v4.** `postServerInitialization()` runs before the server exists, so `getHttpServer()` throws there. Use the server `serve()` returns.
 - **An OpenAPI document** written now misses the routes still on v4. When `src/app.ts` exports `App` too, as `upgrade` writes it, `openapi` says so on stderr. Its exit status does not change.
+- **Behind a proxy**, `serve()`'s `trustProxy` is for the v5 routes only. Call [`this.setTrustProxy()`](../core/app-provider.mdx#behind-a-proxy) in the v4 application too.
 - **WebSockets** do not pass through `fallback`. Attach them to the server `serve()` returns.
 - **Your own server:** `toNodeHandler(app, { fallback })` gives the same listener for `https.createServer()`. It starts and stops nothing: call `await app.start()` before you listen, and `app.stop()` and `v4.stop()` when you stop.
 - **Cost:** a v5 route costs the same with a fallback as without. Handing a request over adds about 8 µs of CPU to Express's own cost, about 96 µs.

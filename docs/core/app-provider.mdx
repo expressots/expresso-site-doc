@@ -432,6 +432,26 @@ this.setGlobalRoutePrefix("/api");
 // Example: GET /users becomes GET /api/users
 ```
 
+### Behind a proxy
+
+Behind a load balancer or a reverse proxy, every request comes from the proxy's address, so a rate limit counts all clients as one. Since 4.6.1, say what is in front, in `globalConfiguration()` or `configureServices()`:
+
+```typescript
+globalConfiguration(): void {
+    this.setTrustProxy(1); // the number of proxies, or all their addresses: ["10.0.0.0/8"]
+}
+```
+
+-   **`req.ip` is then the client.** `X-Forwarded-For` is read from its right end, so a client that sends the header itself cannot choose its address.
+-   **The number must be right.** With one too many, a client can choose its address.
+-   **`req.protocol` and `req.hostname`** follow `X-Forwarded-Proto` and `X-Forwarded-Host` as they arrive. The proxy must overwrite or remove both.
+-   **`false`, `0` and `[]`** mean that there is no proxy.
+-   **A value that would trust everyone**, such as `true` or `["0.0.0.0/0"]`, is refused with [`EXP4006`](../errors/codes/exp4006.mdx).
+
+The header is read as by [`trustProxy` in v5](../v5-preview/middleware.mdx#behind-a-proxy), not quite as by Express's own `trust proxy`: a port in an entry is left out, and when an entry is no address, or there are fewer entries than proxies, `req.ip` is the last address that is certain.
+
+The `trustProxy` of `serve()` is for v5 only: a [v4 application behind it](../v5-preview/beside-v4.mdx) needs this call too.
+
 ### `setBanner()`
 
 Configure the startup banner display with metrics, features, and system information.
