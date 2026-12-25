@@ -540,7 +540,7 @@ export class CacheService implements IBootstrap {
 
 ### Error handling differences
 
-- **Bootstrap hooks**: Fail-fast behavior. If one bootstrap hook fails, the error is thrown and startup may be interrupted.
+- **Bootstrap hooks**: Fail-fast behavior. If one bootstrap hook fails, the error is logged and `bootstrap(App)` rejects, as with an error in `postServerInitialization()`. The process exits with code 1, unless the caller catches the rejection. The port is already open by then, so such a caller must end the process itself.
 - **Shutdown hooks**: Error-tolerant behavior. If one shutdown hook fails, the error is logged but other hooks continue to execute.
 
 ```typescript
@@ -569,7 +569,7 @@ async shutdown(signal?: NodeJS.Signals): Promise<void> {
 | -------- | --------------- | ------ |
 | Database connection | IBootstrap + IShutdown | Connect after server ready, disconnect gracefully |
 | Cache warming | IBootstrap | Pre-load data after server starts |
-| External service health check | IBootstrap | Verify dependencies before accepting requests |
+| External service health check | IBootstrap | Stop the start when a dependency is missing ([the port is already open](#ready-before-the-port-opens)) |
 | Metrics collection | IBootstrap | Start collecting after server is ready |
 | Message queue connection | IBootstrap + IShutdown | Connect/disconnect with graceful handling |
 | File handle cleanup | IShutdown | Close files on shutdown |

@@ -421,8 +421,8 @@ Bootstrap provides different error handling behaviors depending on which lifecyc
 |------|----------------|--------|-------------|
 | `globalConfiguration()` | ❌ **Fails immediately** | Bootstrap crashes | Fatal configuration errors |
 | `configureServices()` | ❌ **Fails immediately** | Bootstrap crashes | Critical service setup |
-| `postServerInitialization()` | ⚠️ **Logs error** | Server continues | Non-critical startup tasks |
-| `serverShutdown()` | ⚠️ **Logs warning** | Shutdown continues | Best-effort cleanup |
+| `postServerInitialization()` | ❌ **Logs error and rejects** | Bootstrap crashes, with the port already open | Startup tasks that need the open port |
+| `serverShutdown()` | ⚠️ **Logs error** | Shutdown continues, exit code 1 | Best-effort cleanup |
 
 **Example - globalConfiguration() error:**
 
@@ -454,11 +454,13 @@ export class App extends AppExpress {
 export class App extends AppExpress {
     async postServerInitialization(): Promise<void> {
         throw new Error("Background task failed");
-        // ⚠️ Error logged but server continues
-        // Useful for non-critical operations (metrics, monitoring)
+        // ❌ Error logged, bootstrap(App) rejects
+        // Process exits with code 1, unless the caller catches the rejection
     }
 }
 ```
+
+The port is already open when this hook runs, so a caller that catches the rejection must end the process itself. Give optional work (metrics, monitoring) a `try`/`catch` of its own: see [`postServerInitialization()` errors](./app-provider.mdx#postserverinitialization-errors).
 
 :::tip Best Practice
 **Fail fast** for critical dependencies in `configureServices()`:

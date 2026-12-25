@@ -286,7 +286,7 @@ export class App extends AppExpress {
 | --- | --- | --- |
 | `globalConfiguration` | Once, before DI is built | `setGlobalRoutePrefix`, banner customisation |
 | `configureServices` | Once, after DI is built, before `listen()` | `Middleware.applyPreset(…)`, `setupInterceptorsForExpress(…)`, `setupEventSystemForExpress(…)`, `setupAuthorizationForExpress(…)` |
-| `postServerInitialization` | Once, after `listen()` resolves | warm caches, log readiness, register health probes |
+| `postServerInitialization` | Once, when the port is open; [an error ends the start](./app-provider.mdx#postserverinitialization-errors) | warm caches, log readiness, register health probes |
 | `serverShutdown` | On `SIGINT` / `SIGTERM` | drain queues, close DB connections, flush logs |
 
 See [Lifecycle Hooks](./lifecycle.mdx) for a deep dive.

@@ -166,8 +166,8 @@ Each lifecycle hook has specific error handling behavior optimized for its role 
 |------|----------------|------------------|----------|
 | `globalConfiguration()` | ❌ **Throws & stops** | Bootstrap fails | Critical global settings |
 | `configureServices()` | ❌ **Throws & stops** | Bootstrap fails | Essential services setup |
-| `postServerInitialization()` | ⚠️ **Logs & continues** | Server starts | Non-critical operations |
-| `serverShutdown()` | ⚠️ **Logs & continues** | Shutdown continues | Best-effort cleanup |
+| `postServerInitialization()` | ❌ **Logs & rejects** | Bootstrap fails, with the port already open | Work that needs the open port |
+| `serverShutdown()` | ⚠️ **Logs & continues** | Shutdown continues, exit code 1 | Best-effort cleanup |
 
 ### `globalConfiguration()` Errors
 
@@ -254,21 +254,26 @@ async configureServices(): Promise<void> {
 
 ### `postServerInitialization()` Errors
 
-Errors in `postServerInitialization()` are **logged but non-fatal** - the server continues running:
+Errors in `postServerInitialization()` are **fatal** - they are logged, and `bootstrap(App)` rejects:
 
 ```typescript
 export class App extends AppExpress {
     async postServerInitialization(): Promise<void> {
-        // ⚠️ Error logged, server continues
+        // ❌ Error logged, bootstrap(App) rejects
         throw new Error("Background job scheduler failed");
         
-        // Server is already running and accepting requests
-        // Error is logged but doesn't stop the server
+        // The providers' bootstrap() does not run
+        // Process exits with code 1, unless the caller catches the rejection
     }
 }
 ```
 
-**When to use:**
+The port opens before this hook runs. A caller that catches the rejection must end the process itself: until then, the server keeps answering requests.
+
+**When to throw:**
+- The application cannot work without what failed
+
+**When to catch:** give optional work a `try`/`catch` of its own, so that a failure there does not end the start:
 - Background tasks that can be retried
 - Non-critical monitoring setup
 - Optional feature initialization
@@ -302,7 +307,7 @@ async postServerInitialization(): Promise<void> {
 
 ### `serverShutdown()` Errors
 
-Errors in `serverShutdown()` are **logged but don't prevent shutdown**:
+Errors in `serverShutdown()` are **logged but don't prevent shutdown**. After a signal, the server still closes, and the process exits with code 1 instead of 0:
 
 ```typescript
 export class App extends AppExpress {
@@ -329,7 +334,7 @@ export class App extends AppExpress {
 - Always use try-catch for each cleanup operation
 - Log errors but allow shutdown to continue
 - Set reasonable timeouts for cleanup operations
-- Don't throw errors (they're logged but ignored)
+- Don't throw errors (the rest of the hook is skipped, and the exit code is 1)
 
 **Example - Robust shutdown:**
 
@@ -379,7 +384,7 @@ private async flushMetrics(): Promise<void> {
 |-------|----------|-----------|
 | `globalConfiguration()` | **Fail Fast** | Invalid config = broken app |
 | `configureServices()` | **Fail Fast** | Critical services required |
-| `postServerInitialization()` | **Fail Safe** | Server already accepting requests |
+| `postServerInitialization()` | **Fail Fast** | An error ends the start: catch those of optional work |
 | `serverShutdown()` | **Fail Safe** | Best-effort cleanup |
 
 :::
