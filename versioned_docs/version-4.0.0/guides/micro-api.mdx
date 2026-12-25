@@ -734,14 +734,14 @@ Read parsed data from `req.body` instead.
 ### Dockerfile
 
 ```dockerfile
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 RUN addgroup -g 1001 -S nodejs && adduser -S expressots -u 1001 -G nodejs
 COPY --from=builder --chown=expressots:nodejs /app/node_modules ./node_modules
