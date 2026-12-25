@@ -1054,7 +1054,7 @@ ExpressoTS recognizes these environments: `development`, `staging`, `production`
 └─────────────────────────────────────────────────────┘
 ```
 
-Since 4.6.1, an application that you start with `listen()` and without `bootstrap()` follows `NODE_ENV` too. With `NODE_ENV=production` it runs as production. `NODE_ENV=test` still counts as `development` there, until 5.0.
+Since 4.6.1, an application that you start with `listen()` and without `bootstrap()` follows `NODE_ENV` too. With `NODE_ENV=production` it runs as production. `NODE_ENV=test` still counts as `development` there, until 5.0, unless `listen()` [runs the hooks first](./lifecycle.mdx#ready-before-the-port-opens).
 
 ---
 

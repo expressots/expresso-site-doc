@@ -32,10 +32,31 @@ Understanding when to use each system is key to building robust, production-read
 | 1 | `globalConfiguration()` | Sync, runs in constructor |
 | 2 | `configureServices()` | Sync or async, before server starts |
 | 3 | Middleware pipeline setup | Framework-managed |
-| 4 | Server starts listening | HTTP port bound |
+| 4 | Server starts listening | HTTP port bound: requests can arrive [from here on](#ready-before-the-port-opens) |
 | 5 | `postServerInitialization()` | Sync or async, after server is ready |
 | 6 | `IBootstrap.bootstrap()` | All providers in parallel |
-| 7 | Application running | Accepting requests |
+| 7 | Application running | All hooks have ended |
+
+### Ready before the port opens
+
+The port is open before `postServerInitialization()` and the providers' `bootstrap()` run, so a request can arrive before a provider is ready. Since 4.6.1, a `bootstrap()` that still runs after 10 seconds is named in the log, once. The start goes on waiting for it.
+
+To have the providers ready first, override `listen()` in `App`:
+
+```typescript title="app.ts"
+async listen(...args: Parameters<AppExpress["listen"]>) {
+    await this.getRequestListener(); // runs the hooks; a failing one stops the start here
+    return super.listen(...args); // opens the port
+}
+```
+
+Connections are refused until every hook has ended. This also changes:
+
+- **A `bootstrap()` that waits for a promise that never settles** ends the process with status 0 and no message when nothing else is open, because no port keeps it running. Under top-level `await`, Node warns and the status is 13.
+- **`getHttpServer()` throws in `postServerInitialization()`.** Attach WebSockets after `listen()`.
+- **The Studio agent does not start.**
+- **With `NODE_ENV=test` and no `bootstrap(App)`**, so under `createTestApp()` too, the environment is `test`, not `development`: `isDevelopment()` is false.
+- **The startup time in the banner** counts only the opening of the port.
 
 ### Shutdown sequence
 

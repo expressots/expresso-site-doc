@@ -123,6 +123,7 @@ npm install helmet cors express-rate-limit
 - **For what you do not want,** write `headers: false`, `cors: false` or `rateLimit: false`.
 - **The `csrf` option does nothing** and is deprecated ([`EXP4012`](../errors/codes/exp4012.mdx)). Add a CSRF package with `this.Middleware.add()`, or set cookies with `SameSite` and check the `Origin` header of requests that change data.
 - **A request above the limit** gets 429 with `Retry-After`: with [`problemJson: true`](../errors/index.mdx#refusals-that-follow-problemjson) a problem document since 4.6.1, otherwise plain text.
+- **Behind a proxy,** call [`setTrustProxy()`](../core/app-provider.mdx#behind-a-proxy), or all clients share one limit.
 
 ### compress() - Auto-Detect Compression
 

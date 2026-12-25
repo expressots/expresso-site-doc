@@ -331,6 +331,8 @@ pnpm test
 
 ## Upgrading from 4.6.0 to 4.6.1
 
+4.6.1 comes with [six security advisories](#security-advisories-for-461). Read them all: for some, updating is not enough.
+
 - **[`EXP4010`](../errors/codes/exp4010.mdx), [`EXP4011`](../errors/codes/exp4011.mdx), [`EXP4012`](../errors/codes/exp4012.mdx), [`EXP4013`](../errors/codes/exp4013.mdx) and [`EXP4017`](../errors/codes/exp4017.mdx) are logged at every start**, in every environment. The application starts all the same. Each page has the fix.
 - **A middleware given with a [path](../features/middleware.mdx#middleware-for-a-path) runs for that path with every way of writing the prefix and the slashes**, and an entry with an empty or missing path, which was skipped before, runs for everything below the prefix. A middleware may therefore run that did not run before: look at the paths you gave to `this.Middleware.add()`, and at any [`EXP4014`](../errors/codes/exp4014.mdx) at the start.
 - **The `limits` of `this.Middleware.upload()` count for every `@FileUpload()`.** An upload above them gets 400. To allow more on one route, [set the limit in its decorator](../guides/file-upload.mdx#limits-for-every-upload). A limit that multer refuses, such as `"10mb"`, answers every upload with 400 and is logged.
@@ -348,6 +350,9 @@ pnpm test
 - **The error answers of `createProxy()` no longer name the service.** The log has [the address and the cause](../guides/micro-api.mdx#gateway).
 - **A `@postConstruct()` hook that fails stops the start**, whatever it throws. The original is in `error.cause`.
 - **The metrics of `PerformanceInterceptor` stand under the route's pattern.** Read `getMetrics()["GET /items/:id"]`: see [the keys](../features/interceptors.mdx#performance-interceptor).
+- **Your own binding of a [built-in interceptor](../features/interceptors.mdx#replace-a-built-in-interceptor) replaces the one of `builtIn`**, also when you make it after `setupInterceptorsForExpress()`. It had no effect there before.
+- **Behind a proxy, call [`setTrustProxy()`](../core/app-provider.mdx#behind-a-proxy)**, new in 4.6.1. Without it, as before, a rate limit counts all clients as one.
+- **A `bootstrap()` that still runs after 10 seconds is [named in the log](../core/lifecycle.mdx#ready-before-the-port-opens)**, once. The start goes on waiting for it.
 - **A start without its `.env` file or a required variable** rejects with the code `EXP4008` and new texts. Compare [`error.code`](../core/bootstrap.mdx#when-the-environment-stops-the-start), not the message. With `validateFile: false`, `required` no longer needs a file: it is checked in `process.env`.
 - **`EXP1002` may be logged in development** for a class that extends one with `@unmanaged()`. Put `@inject()` on [the parameter it names](../errors/codes/exp1002.mdx#as-a-development-warning): 5.0 will refuse the class.
 - **An `IGuardCache` of your own gets `clearScope()`** when a response closes: see [what to delete there](../features/guards.mdx#guard-caching).
@@ -363,6 +368,17 @@ pnpm test
 - **A production image that `containerize` writes anew has no npm.** `docker run <image> npm run …` does not work there: see [what to run instead](../cli/containerize.mdx#what-is-in-the-image).
 - **New images and pipelines use Node 24**, unless `engines.node` in `package.json` rules it out.
 - **Remove `- /app/node_modules` from an older `docker-compose.development.yml`**: with it, [a rebuild](../cli/running.mdx#dev-in-docker) runs the old packages.
+
+### Security advisories for 4.6.1
+
+- `when()` and `unless()` could skip a middleware or end the process. [GHSA-hcgm-2433-x23c](https://github.com/expressots/expressots/security/advisories/GHSA-hcgm-2433-x23c)
+- A class with a custom scope (`@provideInScope()`) is shared by all requests. **Updating does not fix this one:** 4.6.1 only names the classes at the start ([`EXP4013`](../errors/codes/exp4013.mdx)). Change their code. The alert stays open after the update. [GHSA-mxcr-q638-gpfh](https://github.com/expressots/expressots/security/advisories/GHSA-mxcr-q638-gpfh)
+- A middleware with a path might never run. [GHSA-3f7g-x93c-7wjp](https://github.com/expressots/expressots/security/advisories/GHSA-3f7g-x93c-7wjp)
+- v5 preview and `@expressots/micro`: a request without a caller could pass `requireAuth()`, and one request could end the process. [GHSA-3pp8-4ghm-mph6](https://github.com/expressots/expressots/security/advisories/GHSA-3pp8-4ghm-mph6)
+- The Compose files of `containerize` published the database with a known password. **Change the files written before by hand**, with the steps in the advisory. [GHSA-99rg-95p2-wpq2](https://github.com/expressots/expressots/security/advisories/GHSA-99rg-95p2-wpq2)
+- `PerformanceInterceptor` kept an entry for every address. [GHSA-gww3-82hw-pw46](https://github.com/expressots/expressots/security/advisories/GHSA-gww3-82hw-pw46)
+
+Each advisory has the affected versions and what to do.
 
 ## Upgrading from 4.5 to 4.6
 

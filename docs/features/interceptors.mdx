@@ -320,8 +320,6 @@ All three wait for `next.handle()`, so use them on routes without guards. Elsewh
 
 Since 4.6.1, it is enough to name one on the route or the controller. Before, `LoggingInterceptor` and `PerformanceInterceptor` also needed `builtIn: { performance: true, logging: true }` in `setupInterceptorsForExpress()`.
 
-If your application binds a built-in interceptor itself before the first request, that binding is the one that runs. If `builtIn` names it too, bind yours before you call `setupInterceptorsForExpress()`.
-
 To read the metrics, also call `setupInterceptorsForExpress()` in `configureServices()`. It does not need `builtIn.performance`:
 
 ```typescript title="app.ts"
@@ -376,6 +374,22 @@ Three options have no effect and are deprecated:
 | `builtIn.timeout.defaultTimeout` of `setupInterceptorsForExpress()` | `new TimeoutInterceptor({ timeout })` on each route that needs the limit |
 | `logSlowCalls` of `PerformanceInterceptor` | Slow calls are always logged. `slowThreshold` says which calls are slow, and `Infinity` logs none |
 | `logAllCalls` of `PerformanceInterceptor` | `LoggingInterceptor` on the route |
+
+### Replace a built-in interceptor
+
+Your own binding of a built-in interceptor is the one that runs. When `builtIn` names it, use `rebind()`, here with a `MyLogging` that implements `IInterceptor`:
+
+```typescript title="app.ts"
+async configureServices(): Promise<void> {
+    const container = this.container.Container;
+    setupInterceptorsForExpress(container, { builtIn: { logging: true } });
+    container.rebind<IInterceptor>(LoggingInterceptor).to(MyLogging);
+}
+```
+
+When `builtIn` does not name it, use `bind()`: `rebind()` throws when there is no binding yet.
+
+Since 4.6.1, the binding counts until the first request that runs the interceptor, also in `postServerInitialization()`. One with a condition, such as `.when()`, counts only where the condition does.
 
 ### Performance interceptor
 
