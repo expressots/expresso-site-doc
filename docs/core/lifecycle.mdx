@@ -569,7 +569,7 @@ async shutdown(signal?: NodeJS.Signals): Promise<void> {
 | -------- | --------------- | ------ |
 | Database connection | IBootstrap + IShutdown | Connect after server ready, disconnect gracefully |
 | Cache warming | IBootstrap | Pre-load data after server starts |
-| External service health check | IBootstrap | Verify dependencies before accepting requests |
+| External service health check | IBootstrap | Stop the start when a dependency is missing ([the port is already open](#ready-before-the-port-opens)) |
 | Metrics collection | IBootstrap | Start collecting after server is ready |
 | Message queue connection | IBootstrap + IShutdown | Connect/disconnect with graceful handling |
 | File handle cleanup | IShutdown | Close files on shutdown |
