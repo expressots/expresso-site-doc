@@ -330,6 +330,7 @@ describe("Authentication", () => {
         testApp = await createTestApp(App, {
             env: { JWT_SECRET: TEST_JWT_SECRET },
             autoCleanup: false,
+            shutdown: true,
         });
     });
 

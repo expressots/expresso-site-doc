@@ -95,8 +95,8 @@ This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, 
 ## What reaches the client
 
 - Throw `new AppError(message, status)`, or one of its helpers such as `AppError.notFound("User", id)`, for a failure you expect. Its message is sent as `detail`.
-- Any other error is answered with 500 and written to the log. Its message is sent as `detail` outside production only; in production `detail` is `An unexpected error occurred.`
-- An error from middleware that carries a 4xx status, such as the body parser's error for malformed JSON, keeps that status.
+- Any other error without a 4xx status is answered with 500 and written to the log. Its message is sent as `detail` outside production only; in production `detail` is `An unexpected error occurred.`
+- An error from middleware that carries a 4xx status, such as the body parser's error for malformed JSON, keeps that status. With `problemJson: true`, its message is sent as `detail`, in production too. To keep the message private, set `expose: false` on the error; on an `AppError` that has no effect. For a body or a path that cannot be read, `detail` is a text of the framework.
 
 ## Problem types
 

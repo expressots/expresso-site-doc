@@ -99,6 +99,44 @@ Without `@Http()`, v4 answers these with an empty 204 and drops what the handler
 
 A route marked `@Http(204)` gets `status: 204` too, and is not listed.
 
+## The order of guards and interceptors
+
+**Guards and interceptors run in another order.** v4 ran interceptors before the guards. v5 runs them after the guards and after validation, so an interceptor no longer sees callers who get 401, 403 or 400. To log or count them, use a [`middleware`](./middleware.mdx) in the route's options or in `createApp()`.
+
+v4 sorted the guards of a controller and its route together by `priority`, with `@RequireRoles()` and `@RequireAuthentication()` at 100. v5 asks for the caller, then runs the controller's guards, then the route's. The same callers get in, but a guard may run for callers it did not see before, or no longer see some.
+
+From 4.6.2, `expressots upgrade` names what changes:
+
+- **[`express-interceptor`](#express-interceptor)** names the interceptors on routes with guards.
+- **[`guard-status`](#guard-status)** names each route guard that ran before one of the controller. To keep v4's order, move the controller's guard to every one of its routes, in the order the finding gives. **A route without it is open**, so check each one, and those you add later. The order among the guards of one route is kept.
+- **[`unknown-code`](#unknown-code)** stops where a priority that matters can't be read from the code: the class sets it in code, or a decorator on the field may. Write `priority = 10` in the class without a decorator, or `@Guard({ priority: 10 })` on the class, and remove what else sets it.
+
+If `upgrade` says that two changes meet on a line, run your formatter on that file and start it again.
+
+## Behind a proxy
+
+v4's `this.setTrustProxy(1);` becomes an option of `serve()`:
+
+```ts
+void serve(app, { port, trustProxy: 1 });
+```
+
+From 4.6.2, `expressots upgrade` moves it if it is the only `setTrustProxy` in the project and a plain statement directly in `globalConfiguration()` or `configureServices()`, with nothing before it that can return, throw, wait or call your own code. The value has to be fixed in the source: a number, `false`, a list of strings written in place, or a `const` that is such a number or `false`.
+
+Any other call stops with [`trust-proxy`](#trust-proxy), which names every use. Do that step first: leave one plain statement with the value v4 ends up with, then run `upgrade` again. v4 counts the last call that runs. Where it ran no call, Express's own `trust proxy` counts if you set it, and else the value is `false`. `upgrade` suggests no value, because a wrong one lets clients choose their own address.
+
+**A value from `process.env`**, such as `Number(process.env.HOPS ?? 1)`, does not move, because the variable may change between v4's call and v5's start:
+
+1. Put a fixed value into the call that is safe everywhere the application runs, and `false` if the places differ or in doubt. With `1`, an application that also runs without a proxy, as on staging, would believe a forged address there.
+2. Run `upgrade` again.
+3. Once no module is left on v4, write the expression into `trustProxy` of `serve()` by hand, and make sure that the variable has its final value before `serve()` runs.
+
+**While some modules stay on v4**, keep `setTrustProxy()` and `trustProxy` the same; `upgrade` stops where they differ. If only `serve()` has `trustProxy`, `upgrade` leaves it as it is, and it counts for every module that moves.
+
+**Express's own `app.set("trust proxy", …)`** is not converted. Write `setTrustProxy()` with the number of proxies in front, or all their addresses; `disable` is `false`, and `true` has no counterpart. The two differ where an entry of `X-Forwarded-For` has a port or is no address, and where there are fewer entries than proxies. Compare `req.ip` on v4 before and after the switch. Take Express's line out once `setTrustProxy()` has the value: beside it, the call stays blocked.
+
+[Behind a proxy](./middleware.mdx#behind-a-proxy) explains the values of `trustProxy`.
+
 ## What the application becomes
 
 ```ts title="src/app.ts"
@@ -234,6 +272,8 @@ Blocked too where the order of a route's interceptors depends on a call `upgrade
 
 Changed where it catches the handler's errors and throws them again: check that its code may run for each of them.
 
+Changed too, from 4.6.2, on a route with guards: the interceptor no longer sees the callers they refuse. See [The order of guards and interceptors](#the-order-of-guards-and-interceptors).
+
 ### express-middleware
 
 v5 does not run this middleware. **If it [counts as authentication](#what-counts-as-authentication), follow [Authentication in Express middleware](#authentication-in-express-middleware) before you accept the loss.** A function of your project that can answer without calling `next()` counts, even a health answer.
@@ -286,6 +326,8 @@ To keep headers, a file name, a cookie or a redirect, return `new Response(body,
 Changed. An anonymous caller whom a guard refused with 403 gets 401. So does one who reached a handler that takes the caller, on a route whose guards do not ask for one.
 
 A guard that throws answered 403 for any error. v5 answers an `AppError` with its own status, and any other error with 500. Return `false` to refuse.
+
+From 4.6.2, it also names each route guard that ran before one of the controller. See [The order of guards and interceptors](#the-order-of-guards-and-interceptors).
 
 ### legacy-decorators
 
@@ -380,6 +422,12 @@ Blocked. v5 has no string or symbol tokens. Use a class as the token: `@provide(
 
 A token v4 binds itself, such as `"IPermissionService"`, has no class in your project to replace it. Put the look-up in a class of your own, marked `@provideSingleton()`, and inject that. To guard a whole route, let your `Authenticator` return the permission as a role, and use `@RequireRoles()`.
 
+### trust-proxy
+
+New in 4.6.2. Blocked where `setTrustProxy()` cannot become the `trustProxy` of `serve()`, or where the two differ. The finding names every use. [Behind a proxy](#behind-a-proxy) says what moves and what to write.
+
+Changed where only code outside the application class's file sets Express's own `trust proxy`: `upgrade` does not convert it, so check whether v5 needs a `trustProxy`.
+
 ### type-error
 
 Blocked. The upgraded code does not compile. The finding has TypeScript's message at the v4 line. Often a query value may be missing, or a type is too narrow. A caller typed as a class of your own becomes `Principal<Account>`, with `Principal` of `@expressots/core`.
@@ -397,6 +445,10 @@ Blocked. `upgrade` does not know this shape and does not guess. The finding name
 **A helper that uses v4's decorators,** such as `lock(MyController)` that calls `RequireRoles()`. It may keep callers out. Write the decorator on the class or the method. Where the call does not name the class, as in `all.forEach(lock)`, it blocks every module.
 
 **An import that comes too late.** An `import "./env"` below that of `./app` in `main.ts` loads `.env` after v5 has built the application. Make it the first import, with an empty line after it.
+
+**A priority that cannot be read,** from 4.6.2, where it decides the order of a route's guards. Write it [as a number](#the-order-of-guards-and-interceptors).
+
+**Two changes that meet on a line,** from 4.6.2. Run your formatter on that file and start `upgrade` again.
 
 It also reports a `createApp()` it cannot add to: `app` and `App` must both be in `src/app.ts`, with the same prefix.
 

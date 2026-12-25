@@ -36,6 +36,6 @@ The ExpressoTS adapters and `serve()` tell the agent the port. If you create the
 
 ## Bodies that are not recorded
 
-Since 4.6.1, Studio shows the reason in place of the body, for example that it was too large, was sent as a stream, or was not parsed by the application. When the body of a response was not recorded, the comparison shows the reason and does not count a difference.
+Since 4.6.1, Studio shows the reason in place of the body, for example that it was too large, was sent as a stream, or was not parsed by the application. From 4.6.2, this includes a response that an Express application writes in pieces, with `res.write()`, and one whose bytes are not UTF-8 text, such as an image. When the body of a response was not recorded, the comparison shows the reason and does not count a difference.
 
 Pair with **Requests** when you need full trace context; use **Replay** when you are iterating on response shape.

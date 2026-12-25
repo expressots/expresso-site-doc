@@ -114,6 +114,21 @@ expressots new my-app -t application -p pnpm
 expressots new my-app -t application -p bun   # not on Windows
 ```
 
+### Yarn
+
+`-p yarn` works with Yarn 1 and, from 4.6.2, with Yarn 2 or later.
+
+With Yarn 2 or later, the command writes `nodeLinker: node-modules` to `.yarnrc.yml`. If the project already has that file, it is left as it is. With Plug'n'Play, the tests of a new project do not run on Node 20 and 22.
+
+**Yarn says a version is quarantined.** Yarn refuses a version that is younger than its `npmMinimalAgeGate`. Wait until it is old enough, or list the package that Yarn names in `.yarnrc.yml`, then run `yarn install`. If Yarn names another one, add it too. For the packages of ExpressoTS:
+
+```yaml title=".yarnrc.yml"
+npmPreapprovedPackages:
+  - "@expressots/*"
+```
+
+**An existing project with Yarn 4** may have two copies of `@expressots/core`. The build then stops with "Types have separate declarations of a private property 'container'" (TS2322 in `src/app.ts`). Keep all `@expressots/*` packages on one version, write `"express": "^5.1.0"` in `package.json`, and run `yarn install`.
+
 ## Options
 
 | Flag | Alias | Type | Description |
@@ -229,6 +244,7 @@ The dev server starts with `tsx watch`, the Studio Agent attaches on `ws://local
 | `Invalid values: package-manager, Given: "interactive"` | `-e` is boolean only. Use `-e` to enable events, or omit all flags for interactive prompts. Never pass `-e interactive`. |
 | Node.js version warning | The CLI never blocks on Node version: it only prints a warning when your version is outside the tested `>=20 <=24` range and continues scaffolding. Use Node v20.x or v22.x LTS to avoid the warning. |
 | `bun` missing from choices | Expected on Windows. Use `npm`, `yarn`, or `pnpm`. |
+| Yarn says a version is quarantined, or the build stops with TS2322 in `src/app.ts` | See [Yarn](#yarn). |
 | `degit ... permission denied` / `MISSING_REF` | Templates tag for this CLI version is not on GitHub yet. The CLI auto-falls back to `feature/v4.0` for preview builds. Override with `EXPRESSOTS_TEMPLATE_REF=<branch-or-tag>`. |
 | Existing folder with the same name | `degit` refuses to overwrite. Remove or rename the folder first. |
 | Need a fully offline scaffold | `EXPRESSOTS_DEV=1 EXPRESSOTS_USE_LOCAL_TEMPLATES=1 EXPRESSOTS_TEMPLATE_LOCAL_PATH=<abs-path-to-templates>` |

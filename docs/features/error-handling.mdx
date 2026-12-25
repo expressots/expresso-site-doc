@@ -52,7 +52,7 @@ if (!user) throw new NotFoundError("User", id); // "User with id ... not found"
 
 ## RFC 7807 problem details
 
-With exception filters enabled (see [Wiring the exception-filter pipeline](#wiring-the-exception-filter-pipeline) below), the built-in filters turn any `AppError` (or subclass) into a problem-details JSON response. `BaseExceptionFilter.sendErrorResponse` sets `Content-Type: application/problem+json` on these responses, unless a filter set its own Content-Type first:
+With exception filters enabled (see [Wiring the exception-filter pipeline](#wiring-the-exception-filter-pipeline) below), the built-in filters turn any `AppError` (or subclass) into a problem-details JSON response. `BaseExceptionFilter.sendErrorResponse` sends `Content-Type: application/problem+json` on these responses, unless a JSON type is set already:
 
 ```http
 HTTP/1.1 404 Not Found
@@ -86,7 +86,7 @@ For a thrown `ValidationErrorClass`, the built-in `ValidationErrorFilter` respon
 
 The 400 responses of the request validation decorators (`@validatedBody` etc.) do not pass through the filters. With `setErrorHandler({ problemJson: true })` they are `application/problem+json`, with or without exception filters. Without `problemJson: true` they are plain `application/json`. [Validation](./validation.mdx#validation-error-format) shows both bodies.
 
-Need a different shape? Register a custom filter that sets its own body (and, if needed, its own Content-Type before calling `sendErrorResponse`): see **[Exception filters](./exception-filters.mdx)**.
+Need a different shape? Register a custom filter that sets its own body (and, if needed, its own JSON type, such as `application/vnd.api+json`, before calling `sendErrorResponse`): see **[Exception filters](./exception-filters.mdx)**.
 
 ## The `Report` helper
 

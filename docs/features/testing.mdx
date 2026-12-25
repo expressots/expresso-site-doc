@@ -44,7 +44,7 @@ describe("UserController", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App, { autoCleanup: false });
+        testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
     });
 
     afterAll(async () => {
@@ -87,6 +87,10 @@ They have no effect, and setting one logs a warning ([EXP4015](../errors/codes/e
 
 - Instead of `skipModules`, replace what the module's providers open with `mockProviders`.
 - Instead of `enableLogging`, call `this.Middleware.logger({ disableInTest: false })` in `configureServices()`. In v5, put `requestLog()` from `@expressots/micro/middleware` in the `middleware` of `createApp()`.
+
+### The client's address
+
+From 4.6.2, requests to `baseUrl` always come from the same client address within an application, so a rate limit counts them together. Which loopback address it is depends on the machine, so do not expect a certain one. To test with two clients, write `127.0.0.1` and `[::1]` in the URL, with `port`.
 
 ### Closing what the application opened
 
@@ -520,7 +524,7 @@ describe("API Tests", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App, { autoCleanup: false });
+        testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
     });
 
     afterAll(async () => {
@@ -954,7 +958,7 @@ describe("User API", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App, { autoCleanup: false });
+        testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
     });
 
     afterAll(async () => {

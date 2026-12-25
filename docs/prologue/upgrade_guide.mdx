@@ -276,7 +276,7 @@ describe("UserController", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App, { autoCleanup: false });
+        testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
     });
 
     afterAll(() => testApp.cleanup());
@@ -332,6 +332,51 @@ pnpm test
 
 </TabItem>
 </Tabs>
+
+## Upgrading from 4.6.1 to 4.6.2
+
+Most applications need no change. Look here if a test or a client compares exact answers.
+
+- **The content type of an error answer is always a JSON type**, whatever the handler had set for the answer that was not sent. In an exception filter of your own, [`sendErrorResponse()`](../features/exception-filters.mdx#anatomy-of-a-filter) keeps a JSON type you set, and replaces any other with `application/json`.
+- **On Cloudflare Workers and AWS Lambda, [the content type a handler sets](../guides/micro-api.mdx#content-type-of-an-answer) is kept.**
+- **When `listen()` cannot open its port, [the start ends there](../core/bootstrap.mdx#bootstrap-option-errors)**: `postServerInitialization()` and the providers' `bootstrap()` no longer run.
+- **Tests:** requests to `baseUrl` come from [one client address](../features/testing.mdx#the-clients-address), so a rate limit counts them together.
+- **Yarn 4:** a project with two copies of `@expressots/core` needs [`"express": "^5.1.0"`](../cli/new.mdx#yarn).
+- **Files of [`containerize`](../cli/containerize.mdx#files-that-exist-already) and [`cicd`](../cli/cicd.mdx)** that you generated earlier stay as they are. Run the command with `--force` to write them again, and lose your changes in them. CircleCI then needs [`KUBE_CONFIG`](../cli/cicd.mdx#deployment) to deploy to Kubernetes.
+- **Studio:** if you call the agent by a name other than `localhost`, [allow that name or set a token](../studio/installation.mdx#network-access-and-recorded-data).
+- **v5 preview, errors in production:** the message of an error with a 4xx status [is sent only when it is meant for the client](../v5-preview/routes.mdx#what-a-handler-returns). The same holds for [`@expressots/micro`](../guides/micro-runtime.mdx#errors).
+- **v5 preview, guards:** two guards that are equal but not the same object [both run](../v5-preview/guards.mdx#where-guards-go-and-their-order).
+- **v5 preview, validation:** an answer lists [at most 100 errors](../v5-preview/routes.mdx#the-validation-error).
+- **`expressots upgrade`** names more changes: [the order of guards and interceptors](../v5-preview/migrate-to-v5.mdx#the-order-of-guards-and-interceptors) and [`setTrustProxy()`](../v5-preview/migrate-to-v5.mdx#behind-a-proxy).
+
+New installs also get newer versions of Express and its router, whatever the version of ExpressoTS:
+
+### Express 5.3.0: what a v4 application sees differently
+
+New installs get Express 5.3.0. Most applications need no change.
+
+| Handler | 5.2.1 | 5.3.0 |
+| --- | --- | --- |
+| Sets `text/csv; header=present;` and returns a string | 500 | 200 |
+| Sets `text/plain; b=2; a=1` and returns a string | parameters sorted | order kept |
+| Sets `Transfer-Encoding: chunked` and returns a string | invalid response | valid response |
+| `res.attachment("plan.txt")` | `filename="plan.txt"` | `filename=plan.txt` |
+| `res.attachment("ü.txt")` | raw byte in the header | `filename="?.txt"; filename*=UTF-8''%C3%BC.txt` |
+
+- Update tests that compare these headers exactly.
+- Set the content type as a string, not a list: `res.setHeader("Content-Type", "text/plain")`. For a value your handler returns, the adapter sends the first entry of a list, from 4.6.2. For a response you send yourself with `res.send()` or `res.json()`, Express 5.3.0 replaces a list with `text/html`.
+- From 4.6.2, an empty content type on a returned value gives Express's default: `application/json` for an object, `text/html` for a string.
+- Express's own last error handler now logs the whole error object, not only the stack. Set an error handler in production: `this.Middleware.setErrorHandler({ problemJson: true })`.
+
+### `router` 2.3.0
+
+New installs of Express 5 use `router` 2.3.0. Most applications need no change. You can notice these differences:
+
+- **Rewriting `req.url` in mounted middleware.** If middleware mounted at `/app` sets `req.url = "/index.html"` on a request for exactly `/app`, later handlers now see `/app/index.html`. Before, they saw `/appindex.html`. Middleware and routes under `/app` that come later now match such a request. Always start the new URL with `/`: `"b"` gives `/appb`.
+- **Malformed path parameters.** For a path such as `/users/%zz`, the error now has `statusCode: 400` as well as `status: 400`. The answer ExpressoTS sends is the same.
+- **Nested path lists.** A regular expression inside a nested list, such as `["/s", [/^\/re/]]`, now works. Before, it threw when the route was registered.
+- **Router internals.** `layer.path`, `layer.params` and `layer.keys` are gone. Use `req.params` and `req.route` instead.
+- **OpenTelemetry.** With `@opentelemetry/instrumentation-express` 0.75, handler spans are named `request handler` instead of `request handler - /users/:id`. The `http.route` and `express.name` attributes still hold the route, so filter on those.
 
 ## Upgrading from 4.6.0 to 4.6.1
 

@@ -138,8 +138,8 @@ It never logs the query string, headers, cookies or bodies. The client's address
 Every error is answered with a problem document (RFC 9457, `application/problem+json`), with the same types and codes as the rest of ExpressoTS:
 
 - A route that does not exist: 404, [`EXP2003`](../errors/codes/exp2003.mdx). Outside production the document lists the closest routes in `suggestions`.
-- An `HttpError`, or an error carrying a 4xx `status`: its status and message.
-- Anything else: 500, [`EXP2002`](../errors/codes/exp2002.mdx). Its message is sent outside production only. A thrown value that is not an error is never echoed back.
+- An `HttpError`, or an error with a status and `expose: true`: its status and message.
+- Anything else: [`EXP2002`](../errors/codes/exp2002.mdx), and it is logged. It keeps its `status` or `statusCode` from 400 to 599, and is a 500 without one. Its message is sent outside production only; until 4.6.1, that of an error with a 4xx status was always sent. To tell the caller more, throw an `HttpError` of your own. A thrown value that is not an error is never echoed back.
 
 `app.setErrorHandler((error, request, ctx) => ...)` answers errors your way; when it returns nothing, the problem document is sent.
 

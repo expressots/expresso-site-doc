@@ -88,7 +88,7 @@ From Heroku, Railway and Render start the application with the `web` process of 
 
 From Docker Compose, Railway builds the project's `Dockerfile`. `railway.json` names no start command: the image starts itself, with its own `CMD` or `ENTRYPOINT`.
 
-For Kubernetes, fill in the empty values of `secrets.yaml`.
+For Kubernetes, fill in the empty values of `secrets.yaml`. From Docker Compose, the Deployment has a [`securityContext`](./containerize.mdx#the-user-in-kubernetes) from 4.6.2.
 
 ## Move from Heroku with `migrate.js`
 
