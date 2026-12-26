@@ -39,7 +39,7 @@ New:
 - **`createTestApp()` closes what the application opened**, with [`shutdown: true`](../features/testing.mdx#closing-what-the-application-opened).
 - **More errors say who asked, why and how to fix it**: [`EXP1002`](../errors/codes/exp1002.mdx), [`EXP1013`](../errors/codes/exp1013.mdx), [`EXP4015`](../errors/codes/exp4015.mdx) and, in the v5 preview, [`EXP4016`](../errors/codes/exp4016.mdx).
 - **[`EXP4017`](../errors/codes/exp4017.mdx) names interceptor options that have no effect**, at the start and in `expressots check`.
-- **[`authenticate`](../v5-preview/guards.mdx#who-is-calling) takes a function** in the v5 preview, not only a class.
+- **[`authenticate`](../v5-preview/guards.mdx#who-is-calling) takes a function** in the v5 preview, not only a class. 5.0 will take only a class, so [write a class](../v5-preview/guards.mdx#who-is-calling).
 - **[Images](../cli/containerize.mdx#what-is-in-the-image) and pipelines use Node 24**, unless `engines.node` rules it out, and production images have no npm.
 - **[Pipelines](../cli/cicd.mdx#image-scan) scan the pushed image** on every platform.
 - **[Cloudflare projects](../guides/micro-api.mdx#cloudflare-workers) have a `test:coverage`** that works inside workerd.

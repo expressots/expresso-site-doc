@@ -10,41 +10,89 @@ description: Authentication, guards in route options, the typed principal, deny 
 
 ## Who is calling
 
-Since 4.6.1, `authenticate` takes a function that gives the caller, or `undefined` for none, at once or as a promise:
+`authenticate` takes a class: a `@provideSingleton()` that implements `Authenticator`. Its method `authenticate(request, env)` gives the caller, or `undefined` for none, at once or as a promise. A complete application:
 
-```ts
-export const app = createApp([UserModule], {
-  guards: [requireAuth()],
-  authenticate: (request, env) => {
-    const user = USERS.get(request.headers.get("x-api-key") ?? "");
-    return user && { details: user, roles: user.roles };
-  },
-});
-```
+```ts title="src/app.ts"
+import {
+  controller, createApp, createModule, GET, inject, provideSingleton, requireAuth,
+  type Authenticator, type Identity, type Principal,
+} from "@expressots/core/next";
 
-No caller is a 401 that names the scheme `Bearer`. Write a `@provideSingleton()` class that implements `Authenticator` to `inject()` a provider or to name another `scheme`:
+interface Account {
+  id: number;
+  roles: string[];
+}
 
-```ts
 @provideSingleton()
-export class JwtAuthenticator implements Authenticator<Account> {
-  private readonly tokens = inject(TokenService);
+export class KeyStore {
+  private readonly accounts = new Map<string, Account>([["demo-key", { id: 1, roles: ["admin"] }]]);
 
-  async authenticate(request: Request): Promise<Identity<Account> | undefined> {
-    const account = await this.tokens.verify(request.headers.get("authorization"));
+  find(key: string): Account | undefined {
+    return this.accounts.get(key);
+  }
+}
+
+@provideSingleton()
+export class KeyAuth implements Authenticator<Account> {
+  readonly scheme = "ApiKey"; // what a 401 names; without this line, Bearer
+  private readonly keys = inject(KeyStore);
+
+  authenticate(request: Request): Identity<Account> | undefined {
+    const account = this.keys.find(request.headers.get("x-api-key") ?? "");
     return account && { details: account, roles: account.roles };
   }
 }
 
-export const app = createApp([UserModule], { authenticate: JwtAuthenticator });
+@controller("/users")
+export class UserController {
+  @GET("/me", { guards: [requireAuth<Account>()] })
+  me({ principal }: { principal: Principal<Account> }): Account {
+    return principal.details;
+  }
+}
+
+export const UserModule = createModule([UserController]);
+
+export const app = createApp([UserModule], { authenticate: KeyAuth });
 ```
 
-- It runs at most once per request, and only on a route with guards. A public route never pays for it.
+A request with no key, or a wrong one, gets 401 and `WWW-Authenticate: ApiKey`. One with `x-api-key: demo-key` gets 200 and the account.
+
+- The container creates the class, so it can `inject()` any provider.
+- `scheme` is what a 401 names. Leave it out for `Bearer`.
+- `env` is the one given to `app.handler(request, env)`, such as a Worker's bindings. Leave the parameter out if you do not need it.
+- `authenticate()` runs at most once per request, and only on a route with guards. A public route never pays for it.
 - Any result with a `then` is awaited, so you can return a query builder or another library's promise as it is.
 - The caller is an object, `{ details, roles }`. Since 4.6.1, anything else, such as `true`, is no caller, and the route answers 401. An object without `details` is a mistake in the code: the route answers 500, and the log shows [EXP4016](../errors/codes/exp4016.mdx).
-- `roles` is an array. Since 4.6.1, anything else counts as no roles, and development names the class or function that gave it.
+- `roles` is an array. Since 4.6.1, anything else counts as no roles, and development names the class that gave it.
 - Return `undefined` for an invalid request too. Throw an `AppError` to answer with it, such as `new AppError("The token has expired", StatusCode.Unauthorized)`. Any other error is a 500, so an outage is never mistaken for a logged-out user. Throw the error: one that is returned is a 500 with EXP4016.
-- A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx). So does a `function` that has no parameter or says `this`, since it may be a class compiled to ES5: write an arrow function.
+- A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx). So does a class without the method `authenticate()`.
 - A class lives once per application: `@provide()`, which is per request, stops the start with [EXP1003](../errors/codes/exp1003.mdx).
+
+:::note 5.0 takes only a class
+4.6.1 and 4.6.2 also accept a function. 5.0 does not, so write a class. To turn a function into one, move its body into the method:
+
+```ts
+// Before: a function, not in 5.0
+export const app = createApp([UserModule], {
+  authenticate: (request) => {
+    const user = USERS.get(request.headers.get("x-api-key") ?? "");
+    return user && { details: user, roles: user.roles };
+  },
+});
+
+// After: a class
+@provideSingleton()
+export class KeyAuth implements Authenticator {
+  authenticate(request: Request) {
+    const user = USERS.get(request.headers.get("x-api-key") ?? "");
+    return user && { details: user, roles: user.roles };
+  }
+}
+
+export const app = createApp([UserModule], { authenticate: KeyAuth });
+```
+:::
 
 To sign users in with Google, GitHub or an OpenID Connect provider, use the authenticator of [`@expressots/auth`](./sign-in.mdx) instead of writing one, once that package is on npm. It is not part of 4.6.0.
 
@@ -98,7 +146,7 @@ export const Roles = defineRoles(["admin", "editor"] as const);
 ## Deny by default
 
 ```ts
-export const app = createApp([AppModule], { authenticate: JwtAuthenticator, guards: [requireAuth()] });
+export const app = createApp([AppModule], { authenticate: KeyAuth, guards: [requireAuth()] });
 
 @GET("/health", { public: true })
 health() { return { ok: true }; }

@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP1007: a guarded route, and no authent
 
 Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
 
-A route has guards, which need to know who is calling, and `createApp()` has no `authenticate` it can use: none was given, or a class without the method `authenticate()`, or a `function` that [may be a class](../../v5-preview/guards.mdx#who-is-calling).
+A route has guards, which need to know who is calling, and `createApp()` has no `authenticate` it can use: none was given, or a class without the method `authenticate()`, or, in 4.6.1, a `function` that has no parameter or says `this`, which may be a class compiled to ES5.
 
 ```text
 GET /api/users/me has guards, but createApp() has no authenticate it can use.
@@ -16,16 +16,24 @@ GET /api/users/me has guards, but createApp() has no authenticate it can use.
   Code: EXP1007
 ```
 
+The fix in this message, as 4.6.1 prints it, names a function first. Write the class: 5.0 does not take a function.
+
 ## Fix
 
-Pass `authenticate`, since 4.6.1 as an arrow function that gives the caller:
+Pass a `@provideSingleton()` class that implements `Authenticator`:
 
 ```ts
-export const app = createApp([UserModule], {
-  authenticate: (request) => CALLERS.get(request.headers.get("x-api-key") ?? ""),
-});
+@provideSingleton()
+export class KeyAuth implements Authenticator {
+  authenticate(request: Request) {
+    const user = USERS.get(request.headers.get("x-api-key") ?? "");
+    return user && { details: user, roles: user.roles };
+  }
+}
+
+export const app = createApp([UserModule], { authenticate: KeyAuth });
 ```
 
-Or pass a `@provideSingleton()` class that implements `Authenticator`: `authenticate: JwtAuthenticator`. [Who is calling](../../v5-preview/guards.mdx#who-is-calling) shows both, and when you need the class.
+[Who is calling](../../v5-preview/guards.mdx#who-is-calling) has a complete example, with `inject()` and `scheme`, and shows how a function becomes a class.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).
