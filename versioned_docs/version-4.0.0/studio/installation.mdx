@@ -180,7 +180,7 @@ npx expressots-studio [command] [options]
 | -------------- | -------------------------------------------------------------------- |
 | `start`        | Default (alias `s`). Starts the UI and probes the agent.             |
 | `info`         | Prints discovered routes and project structure from your `src/`.     |
-| `clean`        | Deletes the whole folder of `--db-path`, `.studio/` by default, with everything in it, also a `coverage.json` of yours. |
+| `clean`        | From 4.6.2, removes only the files Studio wrote, wherever `--db-path` points, and lists what it left and why. `.studio` goes only when it is empty, and your `coverage.json` stays. Up to 4.6.1 it deleted the whole folder. |
 | `emit-openapi` | Generates an OpenAPI 3.1 document from a static scan of your `src/`. |
 
 ### Common options (`start`)

@@ -9,6 +9,8 @@ Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNIN
 
 `this.Middleware.security()`, or a preset, asks for `helmet`, `cors` or `express-rate-limit`, and the package was not found from the folder the application was started in. The application starts without it.
 
+From 4.6.2, a package that is installed and fails to load is named with its own error. In an application that is an ES module, 4.6.1 logs this warning also when the packages are installed: update to 4.6.2, then [check three things](../../features/middleware.mdx#security-in-an-es-module-application).
+
 ```text
 helmet, cors and express-rate-limit are not installed, so responses have no security headers, the CORS settings are not applied and requests are not limited.
   Why: this.Middleware.security(), or a preset, asks for them, and looks in the folder the application was started in, /srv/app.

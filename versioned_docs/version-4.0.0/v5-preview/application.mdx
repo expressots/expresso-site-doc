@@ -122,7 +122,7 @@ Keep state that callers are meant to share in a `@provideSingleton()` provider, 
 | [EXP1009](../errors/codes/exp1009.mdx) | Two routes answer the same request |
 | [EXP1010](../errors/codes/exp1010.mdx) | A controller field holds something requests could change |
 | [EXP1011](../errors/codes/exp1011.mdx) | [`createAuth()`](./sign-in.mdx) is missing a setting |
-| [EXP4006](../errors/codes/exp4006.mdx) | A route, a controller or `createApp()` has [an option that does not exist](./routes.mdx#a-misspelled-option). An option of `serve()` or [a middleware](./middleware.mdx), or a [`maxBodySize`](./routes.mdx#body-size-and-uploads), is not valid. [`cookie()`](./routes.mdx#cookies) throws it too, usually during a request |
+| [EXP4006](../errors/codes/exp4006.mdx) | A route, a controller or `createApp()` has [an option that does not exist](./routes.mdx#a-misspelled-option). From 4.6.2, the list given to `createApp()` holds something that is not a module. An option of `serve()` or [a middleware](./middleware.mdx), or a [`maxBodySize`](./routes.mdx#body-size-and-uploads), is not valid. [`cookie()`](./routes.mdx#cookies) throws it too, usually during a request |
 | [EXP4008](../errors/codes/exp4008.mdx) | [`defineEnv()`](./environment.mdx) found a variable that is missing or wrong |
 
 ## The life cycle

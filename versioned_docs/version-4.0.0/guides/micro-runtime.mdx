@@ -41,7 +41,7 @@ What a handler returns is the response. The status does not depend on the method
 
 | Returned | Response |
 | --- | --- |
-| a `Response` | sent as it is, so a status, headers or a stream are yours to set |
+| a `Response` | sent as it is, so a status, headers or a stream are yours to set. On Node, [a few headers are checked](#requests-and-answers-on-node) |
 | a string | `text/plain; charset=utf-8` (`text/html` before 4.6) |
 | `undefined` | 204 No Content |
 | a `ReadableStream`, `Blob`, `ArrayBuffer` or typed array | the body, streamed |
@@ -139,7 +139,7 @@ Every error is answered with a problem document (RFC 9457, `application/problem+
 
 - A route that does not exist: 404, [`EXP2003`](../errors/codes/exp2003.mdx). Outside production the document lists the closest routes in `suggestions`.
 - An `HttpError`, or an error with a status and `expose: true`: its status and message. From 4.6.2, this includes an error with a 5xx status.
-- Anything else: [`EXP2002`](../errors/codes/exp2002.mdx), and it is logged. From 4.6.2, this includes an error with a 4xx status and no `expose: true`. It keeps its `status` or `statusCode` from 400 to 599, and is a 500 without one. Its message is sent outside production only; until 4.6.1, that of an error with a 4xx status was always sent. To tell the caller more, throw an `HttpError` of your own. A thrown value that is not an error is never echoed back.
+- Anything else: [`EXP2002`](../errors/codes/exp2002.mdx), and it is logged. From 4.6.2, this includes an error with a 4xx status and no `expose: true`. It keeps its `status` or `statusCode` from 400 to 599, and is a 500 without one. Its message is sent outside production only; up to 4.6.1, that of an error with a 4xx status was always sent. To tell the caller more, throw an `HttpError` of your own. A thrown value that is not an error is never echoed back.
 
 `app.setErrorHandler((error, request, ctx) => ...)` answers errors your way; when it returns nothing, the problem document is sent.
 
@@ -194,6 +194,26 @@ await serve(app, { port: 3000, shutdown: false });              // your own code
 ```
 
 Pass `shutdown: false` if your code already handles these signals, since `serve()` ends the process. Keep twice the timeout below what your platform waits before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. Windows has no SIGTERM: there only Ctrl+C runs this.
+
+### Requests and answers on Node
+
+From 4.6.2, `serve()` and `toNodeHandler()` follow these rules.
+
+A request gets 400 before any middleware runs, and is not logged, when:
+
+- its URL is not valid,
+- its `Host` header is more than a host with an optional port,
+- its target is neither a path nor a full `http://` or `https://` address, such as the `*` of `OPTIONS *`.
+
+A target that is a full address, as in `GET http://host/orders`, is treated as its path. A [`fallback`](#hand-requests-to-another-application) gets `/orders`, too. An HTTP/1.0 request without a `Host` header is served.
+
+For an answer:
+
+- **The length is set for you** when you return a string or a value that becomes JSON.
+- **A `Content-Length` you set must be the length of the body.** If it is not, the answer is a 500 and the error is logged. If a part was already sent, the connection closes.
+- **You can return the answer of `fetch()`.** Where `fetch()` unpacked the body, `Content-Encoding` and `Content-Length` are left out. So are the headers that belong to the other connection.
+- **When the client leaves,** the body you returned is cancelled.
+- **An answer that cannot be sent** becomes an empty 500 with `Cache-Control: no-store` and none of the headers you had set.
 
 ### Behind a proxy
 
