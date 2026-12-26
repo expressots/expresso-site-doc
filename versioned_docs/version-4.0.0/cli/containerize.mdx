@@ -76,6 +76,12 @@ Since 4.6.1:
 
 A Dockerfile that you generated earlier [stays as it is](#files-that-exist-already) until you run the command with `--force`.
 
+### Registry tokens
+
+A registry token written as plain text into `.npmrc`, `.yarnrc.yml` or `bunfig.toml` ends up in the development image, in images of the `dev` preset and in a production image with a single stage.
+
+Write it as a variable instead, such as `${NPM_TOKEN}`, and give it to the install as a build secret, never as `ARG` or `ENV`. The Dockerfiles that `containerize` writes do not do this yet, so change yours by hand. The [advisory](https://github.com/expressots/expressots/security/advisories/GHSA-j6rq-5rpc-jv6c) has the exact steps, also for a token that is already in an image.
+
 ### Options
 
 | Option                       | Default                  | Description                                                                  |

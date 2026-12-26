@@ -210,7 +210,7 @@ A target that is a full address, as in `GET http://host/orders`, is treated as i
 For an answer:
 
 - **The length is set for you** when you return a string or a value that becomes JSON.
-- **A `Content-Length` you set must be the length of the body.** If it is not, the answer is a 500 and the error is logged. If a part was already sent, the connection closes.
+- **A `Content-Length` you set must be the length of the body.** A value that is no number, or less than the first chunk of the body, gives a 500. With any other wrong length the connection closes, and the client gets a part of the answer or nothing at all. The error is logged in every case.
 - **You can return the answer of `fetch()`.** Where `fetch()` unpacked the body, `Content-Encoding` and `Content-Length` are left out. So are the headers that belong to the other connection.
 - **When the client leaves,** the body you returned is cancelled.
 - **An answer that cannot be sent** becomes an empty 500 with `Cache-Control: no-store` and none of the headers you had set.
