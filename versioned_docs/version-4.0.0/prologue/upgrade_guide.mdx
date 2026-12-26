@@ -10,7 +10,7 @@ import TabItem from "@theme/TabItem";
 
 # Upgrade Guide: v3 to v4
 
-Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461).
+Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462).
 
 ## Prerequisites
 
@@ -331,23 +331,36 @@ pnpm test
 
 ## Upgrading from 4.6.1 to 4.6.2
 
-4.6.2 is not released yet: until `npm view @expressots/core version` shows it, new installs get 4.6.1.
+4.6.2 comes with [four security advisories](#security-advisories-for-462). Read them all: for one, updating is not enough.
 
-Most applications need no change. Look here if a test or a client compares exact answers.
+Most applications need no change. Look here if your v4 application is an ES module, or if a test or a client compares exact answers.
 
+- **A v4 application that is an ES module** (`"type": "module"` in its `package.json`) now loads the optional packages it has installed, so `security()`, its presets and file uploads work, and so do cookies in `parse()`, `compress()`, `session()`, `logger()` and `render()`. Up to 4.6.1 they were taken for missing. If yours calls `security()` or uses a preset, it gets helmet, CORS and the rate limit for the first time with this update. [Check three things](../features/middleware.mdx#security-in-an-es-module-application) afterwards: the Content-Security-Policy, the allowed CORS origins and the rate limit.
 - **The content type of an error answer is always a JSON type**, whatever the handler had set for the answer that was not sent. In an exception filter of your own, [`sendErrorResponse()`](../features/exception-filters.mdx#anatomy-of-a-filter) keeps a JSON type you set, and replaces any other with `application/json`.
 - **On Cloudflare Workers and AWS Lambda, [the content type a handler sets](../guides/micro-api.mdx#content-type-of-an-answer) is kept.**
 - **When `listen()` cannot open its port, [the start ends there](../core/bootstrap.mdx#bootstrap-option-errors)**: `postServerInitialization()` and the providers' `bootstrap()` no longer run.
 - **Tests:** requests to `baseUrl` come from [one client address](../features/testing.mdx#the-clients-address), so a rate limit counts them together.
 - **Yarn 4:** a project with two copies of `@expressots/core` needs [`"express": "^5.1.0"`](../cli/new.mdx#yarn).
 - **Files of [`containerize`](../cli/containerize.mdx#files-that-exist-already) and [`cicd`](../cli/cicd.mdx)** that you generated earlier stay as they are. Run the command with `--force` to write them again, and lose your changes in them. CircleCI then needs [`KUBE_CONFIG`](../cli/cicd.mdx#deployment) to deploy to Kubernetes.
-- **Studio:** if you call the agent by a name other than `localhost`, [allow that name or set a token](../studio/installation.mdx#network-access-and-recorded-data).
+- **Studio:** if you call the agent by a name other than `localhost`, [allow that name or set a token](../studio/installation.mdx#network-access-and-recorded-data). `expressots-studio clean` [removes only Studio's files](../studio/installation.mdx#cli-commands).
 - **v5 preview, errors in production:** the message of an error with a 4xx status [is sent only when it is meant for the client](../v5-preview/routes.mdx#what-a-handler-returns). The same holds for [`@expressots/micro`](../guides/micro-runtime.mdx#errors).
+- **`@expressots/micro` on Node, also under the v5 preview,** answers 400 to a request whose URL or `Host` header is not valid. When the `Content-Length` you set is not the length of the body, the client gets a 500, or the connection closes, and the error is logged. [The rules](../guides/micro-runtime.mdx#requests-and-answers-on-node).
 - **v5 preview, guards:** two guards that are equal but not the same object [both run](../v5-preview/guards.mdx#where-guards-go-and-their-order).
 - **v5 preview, validation:** an answer lists [at most 100 errors](../v5-preview/routes.mdx#the-validation-error).
 - **`expressots upgrade`** names more changes: [the order of guards and interceptors](../v5-preview/migrate-to-v5.mdx#the-order-of-guards-and-interceptors) and [`setTrustProxy()`](../v5-preview/migrate-to-v5.mdx#behind-a-proxy).
 
-New installs also get newer versions of Express and its router, whatever the version of ExpressoTS:
+### Security advisories for 4.6.2
+
+- v5 preview and `@expressots/micro` (from 4.5.0): a guard could be skipped, and further faults in how requests are handled. Update `@expressots/core` and `@expressots/micro`. An application that uses only v4's API needs no action. [GHSA-hj89-5pmf-7fjh](https://github.com/expressots/expressots/security/advisories/GHSA-hj89-5pmf-7fjh)
+- The Studio agent did not check by which host name it was called. This concerns the developer's computer, not production. Update `@expressots/studio` together with `@expressots/studio-agent`. If somebody may have used this, change the secrets in your `.env`. [GHSA-8hqj-3g5v-mq5c](https://github.com/expressots/expressots/security/advisories/GHSA-8hqj-3g5v-mq5c)
+- Answers of v4 could be sent as HTML instead of their own content type. Update `@expressots/core` and `@expressots/adapter-express`. [GHSA-5r9w-g3r3-8rhw](https://github.com/expressots/expressots/security/advisories/GHSA-5r9w-g3r3-8rhw)
+- Images from `containerize` can contain the registry token of the project, if it is written as plain text in `.npmrc`, `.yarnrc.yml` or `bunfig.toml`. **Updating does not fix this one:** no version has the fix yet, and the alert stays open. Replace the token at your registry, and follow the steps in the advisory. [GHSA-j6rq-5rpc-jv6c](https://github.com/expressots/expressots/security/advisories/GHSA-j6rq-5rpc-jv6c)
+
+Each advisory has the affected versions and what to do.
+
+### Newer Express and router
+
+New installs also get newer versions of Express and its router, whatever the version of ExpressoTS.
 
 ### Express 5.3.0: what a v4 application sees differently
 

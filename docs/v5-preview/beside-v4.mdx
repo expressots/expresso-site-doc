@@ -194,7 +194,7 @@ Methods move one at a time: v5 can answer `GET /api/users/:id` while v4 still an
 
 ## What the fallback receives
 
-Node's own `IncomingMessage` and `ServerResponse`, with the URL and headers as they were sent and the body unread. v4's body parsers, uploads and streams work unchanged.
+Node's own `IncomingMessage` and `ServerResponse`, with the URL and headers as they were sent and the body unread. From 4.6.2, a request whose target is a full address, such as `GET http://host/orders`, arrives as its path, `/orders`. v4's body parsers, uploads and streams work unchanged.
 
 - **v5 middleware runs first, for every request,** and can refuse one before v4 sees it.
 - **It must not read the body** of a request it lets through to v4: that request is answered with a 500 whose message says so. Read the body in a handler or in a route's own middleware.

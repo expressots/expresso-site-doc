@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP1007: a guarded route, and no authent
 
 Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
 
-A route has guards, which need to know who is calling, and `createApp()` has no `authenticate` it can use: none was given, or a class without the method `authenticate()`, or, in 4.6.1, a `function` that has no parameter or says `this`, which may be a class compiled to ES5.
+A route has guards, which need to know who is calling, and `createApp()` has no `authenticate` it can use: none was given, or a class without the method `authenticate()`, or, in 4.6.1 and 4.6.2, a `function` that has no parameter or says `this`, which may be a class compiled to ES5.
 
 ```text
 GET /api/users/me has guards, but createApp() has no authenticate it can use.
@@ -16,7 +16,7 @@ GET /api/users/me has guards, but createApp() has no authenticate it can use.
   Code: EXP1007
 ```
 
-The fix in this message, as 4.6.1 prints it, names a function first. Write the class: 5.0 does not take a function.
+The fix in this message, as 4.6.1 and 4.6.2 print it, names a function first. Write the class: 5.0 does not take a function.
 
 ## Fix
 

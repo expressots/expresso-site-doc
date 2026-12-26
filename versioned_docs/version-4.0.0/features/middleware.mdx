@@ -124,6 +124,23 @@ npm install helmet cors express-rate-limit
 - **The `csrf` option does nothing** and is deprecated ([`EXP4012`](../errors/codes/exp4012.mdx)). Add a CSRF package with `this.Middleware.add()`, or set cookies with `SameSite` and check the `Origin` header of requests that change data.
 - **A request above the limit** gets 429 with `Retry-After`: with [`problemJson: true`](../errors/index.mdx#refusals-that-follow-problemjson) a problem document since 4.6.1, otherwise plain text.
 - **Behind a proxy,** call [`setTrustProxy()`](../core/app-provider.mdx#behind-a-proxy), or all clients share one limit.
+- **Without a `cors` setting, every origin is allowed.** Only `"strict"` allows none. Name yours:
+
+```typescript
+this.Middleware.security({
+    preset: "standard",
+    cors: { origin: ["https://app.example.com"] },
+    rateLimit: { windowMs: 60_000, max: 100 },
+});
+```
+
+#### `security()` in an ES module application {#security-in-an-es-module-application}
+
+An application with `"type": "module"` in its `package.json` gets helmet, CORS and the rate limit from 4.6.2. Up to 4.6.1 the packages were not loaded there. After the update, check three things:
+
+- **Content-Security-Policy.** Open your pages and look at the browser's console. helmet's policy can stop inline scripts, and scripts, styles or images from other origins, until you allow them.
+- **CORS origins.** Call your API from your front end, and [name the allowed origins](#security---unified-security).
+- **Rate limit.** `"strict"` and `"api"` limit each client, and so does a `rateLimit` of your own. A client above it gets 429.
 
 ### compress() - Auto-Detect Compression
 

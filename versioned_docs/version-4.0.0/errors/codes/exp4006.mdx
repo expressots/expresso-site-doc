@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP4006: option is not valid. What it me
 
 A function was given an option, or a cookie's name or value, that it cannot use. The message says which. Raised as an error, in every environment:
 
-- **At start**, by the [middleware of `@expressots/micro`](../../v5-preview/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, by the `trustProxy` option of `serve()` and `toNodeHandler()`, by the [`maxBodySize`](../../v5-preview/routes.mdx#body-size-and-uploads) of `createApp()`, `micro()` or a route, by `createApp()` for [an option that does not exist](#an-option-that-does-not-exist), and, from 4.6.1, by [`setTrustProxy()`](../../core/app-provider.mdx#behind-a-proxy) of a v4 application. The application does not start.
+- **At start**, by the [middleware of `@expressots/micro`](../../v5-preview/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, by the `trustProxy` option of `serve()` and `toNodeHandler()`, by the [`maxBodySize`](../../v5-preview/routes.mdx#body-size-and-uploads) of `createApp()`, `micro()` or a route, by `createApp()` for [an option that does not exist](#an-option-that-does-not-exist) and, from 4.6.2, for [something in its list that is not a module](#not-a-module), and, from 4.6.1, by [`setTrustProxy()`](../../core/app-provider.mdx#behind-a-proxy) of a v4 application. The application does not start.
 - **While a request is answered**, usually, by [`cookie()`](../../v5-preview/routes.mdx#cookies) of `@expressots/core/next`, when it is called, and by a `ctx.maxBodySize` that a middleware set, when the body is read. That request is answered with 500.
 
 An option has a value that cannot be used, or a name the function does not have. In middleware, sending no header, or a wrong one, would look like protection that is not there.
@@ -52,5 +52,17 @@ DELETE /invoice/:id (Invoices.remove) has no option "guard".
 The first line names the route, the controller or `createApp()`. The fix names the nearest option, when one is close, and lists all of them. Correct the name, or remove it. If you keep data of your own beside the options, take it out before you pass them.
 
 [A misspelled option](../../v5-preview/routes.mdx#a-misspelled-option) says what the compiler finds before the start does.
+
+### Not a module
+
+`createApp()` takes a list of modules. From 4.6.2, it names anything else in that list. Up to 4.6.1 the start failed with a `TypeError` without a code.
+
+```text
+createApp() lists modules, not UserController.
+  Fix: List it in a createModule([...]).
+  Code: EXP4006
+```
+
+Put the controller in a [module](../../v5-preview/application.mdx), and give `createApp()` the module.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).
