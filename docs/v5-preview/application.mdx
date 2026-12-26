@@ -37,7 +37,7 @@ The result is a value:
 2. `NODE_ENV`.
 3. The runtime: production on AWS Lambda and Cloudflare Workers, development elsewhere.
 
-`micro()` follows the same rule. In production [only a message meant for the client](./routes.mdx#what-a-handler-returns) is sent. The message of a failed `bootstrap()` is held back more strictly: see [The life cycle](#the-life-cycle).
+`micro()` follows the same rule. From 4.6.2, in production [only a message meant for the client](./routes.mdx#what-a-handler-returns) is sent. The message of a failed `bootstrap()` is held back more strictly: see [The life cycle](#the-life-cycle).
 
 ## Modules
 

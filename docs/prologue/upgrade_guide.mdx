@@ -335,6 +335,8 @@ pnpm test
 
 ## Upgrading from 4.6.1 to 4.6.2
 
+4.6.2 is not released yet: until `npm view @expressots/core version` shows it, new installs get 4.6.1.
+
 Most applications need no change. Look here if a test or a client compares exact answers.
 
 - **The content type of an error answer is always a JSON type**, whatever the handler had set for the answer that was not sent. In an exception filter of your own, [`sendErrorResponse()`](../features/exception-filters.mdx#anatomy-of-a-filter) keeps a JSON type you set, and replaces any other with `application/json`.

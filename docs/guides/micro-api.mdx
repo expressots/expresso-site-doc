@@ -526,7 +526,7 @@ From 4.6.2, `awsLambdaAdapter()` and [`cloudflareAdapter()`](#cloudflare-workers
 | `send()` of a `Buffer` | Kept | `application/octet-stream` |
 | `json()`, or `send()` of an object | A JSON type is kept, such as `application/problem+json`. Any other becomes `application/json` | `application/json` |
 
-On Lambda, a `Buffer` without a type goes out as text when its bytes are valid UTF-8, and otherwise as base64.
+On Lambda, from 4.6.2, a `Buffer` without a type goes out as text when its bytes are valid UTF-8, and otherwise as base64.
 
 #### Lambda-only fields
 

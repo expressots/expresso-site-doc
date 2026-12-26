@@ -52,7 +52,7 @@ if (!user) throw new NotFoundError("User", id); // "User with id ... not found"
 
 ## RFC 7807 problem details
 
-With exception filters enabled (see [Wiring the exception-filter pipeline](#wiring-the-exception-filter-pipeline) below), the built-in filters turn any `AppError` (or subclass) into a problem-details JSON response. `BaseExceptionFilter.sendErrorResponse` sends `Content-Type: application/problem+json` on these responses, unless a JSON type is set already:
+With exception filters enabled (see [Wiring the exception-filter pipeline](#wiring-the-exception-filter-pipeline) below), the built-in filters turn any `AppError` (or subclass) into a problem-details JSON response. `BaseExceptionFilter.sendErrorResponse` sends `Content-Type: application/problem+json` on these responses, unless a content type is set already. From 4.6.2, only a JSON type counts:
 
 ```http
 HTTP/1.1 404 Not Found

@@ -132,7 +132,7 @@ home(): Response {
 
 Throw `new AppError(message, StatusCode.NotFound)` to answer with an error, as in v4; its message is sent to the caller. Every error is a problem document.
 
-In production, only a message meant for the client is sent: that of an `HttpError`, an `AppError`, or an error with a status and `expose: true`. From 4.6.2, any other error keeps its 4xx or 5xx status, or is a 500 without one, and is logged; its message is not sent. The error of an HTTP client has the status another server answered. To tell the caller more, throw your own:
+From 4.6.2, in production only a message meant for the client is sent: that of an `HttpError`, an `AppError`, or an error with a status and `expose: true`. Any other error keeps its 4xx or 5xx status, or is a 500 without one, and is logged; its message is not sent. The error of an HTTP client has the status another server answered. To tell the caller more, throw your own:
 
 ```ts
 if (error.status === 404) throw new AppError("No such order", StatusCode.NotFound);
