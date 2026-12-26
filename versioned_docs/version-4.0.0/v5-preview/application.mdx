@@ -12,7 +12,7 @@ description: createApp, createModule, @provide and typed tokens, scopes, the lif
 export const app = createApp([AppModule, UserModule, AuditModule], {
   prefix: "/api",                  // before every route
   middleware: [secureHeaders(), cors({ origin: "https://app.example.com" })], // for every request
-  authenticate: JwtAuthenticator,  // who is calling, on guarded routes: a class or a function
+  authenticate: KeyAuth,           // who is calling, on guarded routes: a class
   guards: [requireAuth()],         // for every route but those marked public
   interceptors: [TimingInterceptor],
 });
