@@ -1,0 +1,220 @@
+# ExpressoTS
+
+> TypeScript-first Node.js framework built on Express 5: dependency injection,
+> lifecycle hooks, providers, guards, interceptors, events, and a testing
+> toolkit. Ships as @expressots/core, @expressots/adapter-express and the
+> @expressots/cli scaffolder. Requires Node >= 20.19 (Bun is supported).
+
+This file indexes the documentation for the current major (4.x).
+The full text of every page is at https://doc.expresso-ts.com/llms-full.txt.
+
+## Write code for v4, not v3
+
+The entry point is `bootstrap`:
+
+```ts
+import { bootstrap } from "@expressots/core";
+import { App } from "./app"; // class App extends AppExpress
+
+void bootstrap(App);
+```
+
+Names removed in v4 that models trained on v3 still produce:
+
+- `AppFactory` / `AppFactory.create()` -> use `await bootstrap(App)`. Since 4.3.0
+  importing it compiles to an error that names the replacement.
+- `InMemoryDataProvider` / `InMemoryDataTable` -> `InMemoryDBProvider`
+- `LazyServiceIdentifer` (typo alias) -> `LazyServiceIdentifier`
+- `AppContainer#viewContainerBindings` -> `introspect()` or `getFormattedBindingsView()`
+- `.env` is no longer loaded implicitly -> call `loadEnvSync()` before `bootstrap`,
+  or pass `envFileConfig` to `bootstrap`.
+
+Every scaffolded project carries an AGENTS.md with these rules, and
+`expressots llms` prints the guidance matching the installed package version.
+
+## Documentation (4.x)
+
+- [GOVERNANCE](https://doc.expresso-ts.com/docs/governance): How ExpressoTS is governed: how decisions are made, how to contribute, how releases work, and how to report security issues.
+- [CONTRIBUTING](https://doc.expresso-ts.com/docs/contributing): How to work in the ExpressoTS monorepo: repository layout, building and testing your changes, trying them in a real application, and opening a pull request.
+- [SUPPORT US ❤️](https://doc.expresso-ts.com/docs/support-us): How to support the ExpressoTS project: sponsorship, contributions, and community.
+
+## PROLOGUE
+
+- [Intro](https://doc.expresso-ts.com/docs/prologue/intro): Introduction to ExpressoTS.
+- [Release notes](https://doc.expresso-ts.com/docs/prologue/release): Release notes for ExpressoTS.
+- [Upgrade guide (v3 to v4)](https://doc.expresso-ts.com/docs/prologue/upgrade_guide): Migrating from ExpressoTS 3.x to 4.x - what was removed, what replaced it, and the steps to upgrade.
+
+## CORE
+
+- [First steps](https://doc.expresso-ts.com/docs/core/first-steps): Scaffold and run an ExpressoTS v4 project in five minutes.
+- [Bootstrap](https://doc.expresso-ts.com/docs/core/bootstrap): Zero-configuration application startup with comprehensive deployment options.
+- [App](https://doc.expresso-ts.com/docs/core/app-provider): The App class is the core of an ExpressoTS application.
+- [Container](https://doc.expresso-ts.com/docs/core/app-container): The AppContainer manages dependency injection configuration.
+- [Modules](https://doc.expresso-ts.com/docs/core/module): Modules are collections of controllers.
+- [Controllers](https://doc.expresso-ts.com/docs/core/controller): Controllers the mediator between the client and server.
+- [Use cases](https://doc.expresso-ts.com/docs/core/usecase): Use cases represents the business logic of the application.
+- [Providers](https://doc.expresso-ts.com/docs/core/providers): Modular services with DI scopes, optional capabilities, and publishable packages.
+- [Lifecycle Hooks](https://doc.expresso-ts.com/docs/core/lifecycle): Manage application and provider lifecycle with hooks.
+- [Injection](https://doc.expresso-ts.com/docs/core/di): Dependency Injection in ExpressoTS.
+- [Entities](https://doc.expresso-ts.com/docs/core/entities): Entities are objects that represent data.
+
+## V5 PREVIEW
+
+- [Overview](https://doc.expresso-ts.com/docs/v5-preview/overview): The v5 API of ExpressoTS as a preview in 4.6, what changes from v4 and how to try it.
+- [The application](https://doc.expresso-ts.com/docs/v5-preview/application): createApp, createModule, @provide and typed tokens, scopes, the life cycle, and describe() in the v5 preview.
+- [Environment variables](https://doc.expresso-ts.com/docs/v5-preview/environment): defineEnv() checks and types the environment variables a v5 preview application needs, on Node and on Workers, and how to inject and test them.
+- [Routes](https://doc.expresso-ts.com/docs/v5-preview/routes): Controllers, route options and schemas, the handler's one object, body size and uploads, what a handler returns, cookies and the validation error in the v5 preview.
+- [Guards and the principal](https://doc.expresso-ts.com/docs/v5-preview/guards): Authentication, guards in route options, the typed principal, deny by default and refusals in the v5 preview.
+- [Sign in with Google, GitHub and OpenID Connect](https://doc.expresso-ts.com/docs/v5-preview/sign-in): @expressots/auth for the v5 preview: setup, the routes and the callback URL to register, onSignIn, sessions, Workers and the errors.
+- [Interceptors and events](https://doc.expresso-ts.com/docs/v5-preview/interceptors-events): Interceptors around a handler, and events with @onEvent handlers and EventEmitter in the v5 preview.
+- [Middleware](https://doc.expresso-ts.com/docs/v5-preview/middleware): CORS, security headers, a rate limit, a request log and the logs of production, for the v5 preview and for micro().
+- [Testing](https://doc.expresso-ts.com/docs/v5-preview/testing): Test a v5 preview application with createTestApp(app), in process and with no port, and what differs from testing a v4 application.
+- [Migrate to v5](https://doc.expresso-ts.com/docs/v5-preview/migrate-to-v5): Move a v4 application to the v5 API with expressots upgrade --write, and what each finding means and how to fix it.
+- [Move from v4 route by route](https://doc.expresso-ts.com/docs/v5-preview/beside-v4): Run a v4 AppExpress application behind a v5 one, in one process and on one port, with serve(app, { fallback }).
+
+## FEATURES
+
+- [Interceptors](https://doc.expresso-ts.com/docs/features/interceptors): Run code around a route's handler in ExpressoTS v4 for logging, timing and response headers, and where to put caching, error answers and response shaping.
+- [Event System](https://doc.expresso-ts.com/docs/features/events): Type-safe, auto-discovered event system for decoupled architecture.
+- [Guards & Authorization](https://doc.expresso-ts.com/docs/features/guards): Comprehensive guard system for authentication and authorization.
+- [Authorization Setup](https://doc.expresso-ts.com/docs/features/authorization): Wire up the v4 authorization subsystem with one call and your AuthProvider.
+- [Lazy Loading](https://doc.expresso-ts.com/docs/features/lazy-loading): Zero-config lazy loading with auto-detection, warmup strategies, and performance optimization.
+- [Testing Module](https://doc.expresso-ts.com/docs/features/testing): Comprehensive testing utilities for unit, integration, and E2E testing.
+- [Logging System](https://doc.expresso-ts.com/docs/features/logging): Production-ready logging with 11 comprehensive phases including structured logging, transports, redaction, monitoring, and query capabilities.
+- [Enhanced Configuration](https://doc.expresso-ts.com/docs/features/configuration): Type-safe configuration management with validation and environment switching.
+- [Middleware](https://doc.expresso-ts.com/docs/features/middleware): Run code before your routes in an ExpressoTS application with built-in, Express and custom middleware.
+- [Decorators](https://doc.expresso-ts.com/docs/features/decorators): Reference for every decorator shipped by ExpressoTS v4: DI, controllers, methods, parameters, validation, content negotiation, AOP, security, events, and lifecycle.
+- [Status code](https://doc.expresso-ts.com/docs/features/status-code): Use the StatusCode enum to set HTTP status codes consistently across controllers, use cases, and errors.
+- [Error handling](https://doc.expresso-ts.com/docs/features/error-handling): Error handling in ExpressoTS v4: typed app errors, RFC 7807 problem details, exception filters, and the Report helper.
+- [Render engine](https://doc.expresso-ts.com/docs/features/render): How to render views in ExpressoTS.
+- [ExpressoTS config](https://doc.expresso-ts.com/docs/features/expressots-config): ExpressoTS configuration file.
+- [DTO validator](https://doc.expresso-ts.com/docs/features/dto-validator): Use the v4 validation system with class-validator, Zod, or Yup for DTO payload validation.
+- [Env validator](https://doc.expresso-ts.com/docs/features/envvalidator): Validate environment variables in v4 with defineConfig + Env.* and loadEnvSync.
+- [DB in memory](https://doc.expresso-ts.com/docs/features/in-memory-db): A Prisma-like in-memory database for development, testing, and prototyping.
+- [Content Negotiation](https://doc.expresso-ts.com/docs/features/content-negotiation): RFC 7231-compliant content negotiation in ExpressoTS v4. Accept / Consumes / Produces decorators, built-in JSON / XML / CSV / YAML / plain-text formatters, and streaming responses.
+- [Validation](https://doc.expresso-ts.com/docs/features/validation): ExpressoTS v4 Smart Validation: Zod, Yup, class-validator, and custom adapters via a single registry and parameter decorators.
+- [Exception Filters](https://doc.expresso-ts.com/docs/features/exception-filters): Customize how ExpressoTS turns errors into HTTP responses with @Catch, @UseFilters, and BaseExceptionFilter.
+- [Route Patterns](https://doc.expresso-ts.com/docs/features/route-patterns): Type-safe regex constraints on route parameters using Patterns and pattern(): Express 5 / path-to-regexp v8 compatible.
+- [API Versioning](https://doc.expresso-ts.com/docs/features/api-versioning): Run multiple API versions side by side using @Version, with controller-level or method-level overrides.
+- [Health & Monitoring](https://doc.expresso-ts.com/docs/features/health-monitoring): Built-in middleware health endpoint, IHealthCheck providers, and the aggregated health dashboard.
+- [OpenAPI Spec Generation](https://doc.expresso-ts.com/docs/features/openapi): Generate an OpenAPI 3.1 document from your ExpressoTS app with zero annotations, enrich it with real traffic, detect spec drift, and keep clients in sync.
+
+## CLI
+
+- [Overview](https://doc.expresso-ts.com/docs/cli/overview): The ExpressoTS CLI is a single binary that scaffolds projects, generates code, runs your app, and produces production-ready container / CI/CD artifacts.
+- [New](https://doc.expresso-ts.com/docs/cli/new): expressots new creates a v4 project from one of the official templates and pre-applies a middleware preset.
+- [Running the App](https://doc.expresso-ts.com/docs/cli/running): dev, build, prod, and container-dev: every way the CLI runs your ExpressoTS application.
+- [Check](https://doc.expresso-ts.com/docs/cli/check): expressots check builds the application without starting it, so a module, route or dependency that does not resolve is found.
+- [Inspect](https://doc.expresso-ts.com/docs/cli/inspect): expressots inspect prints the project's routes, controllers, services, providers, middleware, modules and dependencies, read from source, as text or as one JSON object.
+- [Upgrade](https://doc.expresso-ts.com/docs/cli/upgrade): expressots upgrade shows what a v4 project becomes on the v5 API and what blocks it, module by module, and with --write moves the modules that are ready.
+- [Generate](https://doc.expresso-ts.com/docs/cli/generate): expressots generate scaffolds resources (controllers, use cases, DTOs, interceptors, events, handlers, guards, config files) wired into your DI container.
+- [Providers](https://doc.expresso-ts.com/docs/cli/providers): Install, uninstall, and scaffold ExpressoTS providers from the CLI.
+- [Scripts](https://doc.expresso-ts.com/docs/cli/scripts): Run any npm script from your package.json via an interactive picker or by name.
+- [Studio](https://doc.expresso-ts.com/docs/cli/studio): Launch ExpressoTS Studio from the CLI. Auto-installs @expressots/studio if it isn't already a project devDependency.
+- [Info & Resources](https://doc.expresso-ts.com/docs/cli/info): Two read-only commands that print diagnostic information about your environment and a cheat sheet of every CLI command and generate schematic.
+- [Containerize & Profile](https://doc.expresso-ts.com/docs/cli/containerize): Generate Dockerfiles, compose files, and Kubernetes manifests. Profile and optimize existing Dockerfiles or built images.
+- [CI/CD](https://doc.expresso-ts.com/docs/cli/cicd): Generate CI/CD pipelines for GitHub Actions, GitLab CI, CircleCI, Jenkins, Bitbucket, and Azure Pipelines.
+- [Migrate](https://doc.expresso-ts.com/docs/cli/migrate): Generate migration scaffolds from one deployment platform to another: Heroku to Railway/Render/Fly, Docker Compose to Kubernetes, and more.
+- [Costs](https://doc.expresso-ts.com/docs/cli/costs): Estimate and compare cloud deployment costs across AWS, GCP, Azure, Railway, Render, Fly.io, Heroku, and DigitalOcean.
+- [Templates](https://doc.expresso-ts.com/docs/cli/templates): Manage the cached CI/CD / Docker / Kubernetes / migration templates.
+- [Pricing Data](https://doc.expresso-ts.com/docs/cli/pricing): Sources, cascading fallback, and contributing pricing corrections for the costs command.
+- [Contributing](https://doc.expresso-ts.com/docs/cli/contributing): Contribute templates and pricing corrections to the ExpressoTS CLI ecosystem.
+- [Template System Architecture](https://doc.expresso-ts.com/docs/cli/architecture): How the CLI fetches, caches, and merges templates from the local cache, remote repository, and embedded fallback.
+
+## STUDIO
+
+- [Overview](https://doc.expresso-ts.com/docs/studio/overview): ExpressoTS Studio is a local developer experience platform for v4 applications. Observability, security, and tooling, all running on your machine.
+- [Installation](https://doc.expresso-ts.com/docs/studio/installation): Install and run ExpressoTS Studio against a v4 application.
+
+### Features
+
+- [Status](https://doc.expresso-ts.com/docs/studio/features/status): Studio Status dashboard — uptime, memory, slow routes, error rates, and security grade at a glance.
+- [Requests](https://doc.expresso-ts.com/docs/studio/features/requests): Record, inspect, and replay every HTTP call in Studio.
+- [Logs](https://doc.expresso-ts.com/docs/studio/features/logs): Stream every framework and app log line in one Studio view.
+- [API Client](https://doc.expresso-ts.com/docs/studio/features/api-client): Send HTTP requests from Studio without leaving the UI.
+- [Container](https://doc.expresso-ts.com/docs/studio/features/container): Inspect the DI graph binding-by-binding in Studio.
+- [Architecture](https://doc.expresso-ts.com/docs/studio/features/architecture): See how controllers, use cases, and providers connect in Studio.
+- [Database](https://doc.expresso-ts.com/docs/studio/features/database): Browse your in-memory provider from Studio.
+- [Metrics](https://doc.expresso-ts.com/docs/studio/features/metrics): Throughput, per-route latency, slowest endpoints, memory usage, and system health from real traffic in Studio.
+- [Replay](https://doc.expresso-ts.com/docs/studio/features/replay): Batch re-run recorded HTTP exchanges and diff responses in Studio.
+- [Security](https://doc.expresso-ts.com/docs/studio/features/security): Supply-chain advisories with reachability scoring and OWASP runtime posture in Studio.
+- [Coverage](https://doc.expresso-ts.com/docs/studio/features/coverage): Git-aware code coverage, diff coverage, annotated source, and in-Studio test runs.
+
+## GUIDES
+
+- [Example Projects](https://doc.expresso-ts.com/docs/guides/example-projects): Fifteen runnable ExpressoTS v4 examples on GitHub, each mapped to a guide or feature doc.
+- [File Upload](https://doc.expresso-ts.com/docs/guides/file-upload): Learn how to handle file uploads in ExpressoTS.
+- [Micro API](https://doc.expresso-ts.com/docs/guides/micro-api): Build lightweight, production-ready microservices with ExpressoTS Micro API.
+- [The micro runtime](https://doc.expresso-ts.com/docs/guides/micro-runtime): @expressots/micro, the fetch-native runtime: one application for Node, Cloudflare Workers, Vercel Edge, Deno and Bun.
+- [Authentication](https://doc.expresso-ts.com/docs/guides/authentication): Wire JWT authentication into an ExpressoTS v4 app using the framework's AuthProvider and guards.
+- [Database Integration](https://doc.expresso-ts.com/docs/guides/database-integration): Integrate databases with ExpressoTS v4 using the provider lifecycle and the built-in InMemoryDBProvider.
+- [Deployment](https://doc.expresso-ts.com/docs/guides/deployment): Deploy an ExpressoTS app with Docker, Docker Compose, or Kubernetes.
+- [Container Development](https://doc.expresso-ts.com/docs/guides/container-development): Develop your ExpressoTS app inside Docker containers with hot reload.
+- [Provider Ecosystem](https://doc.expresso-ts.com/docs/guides/provider-ecosystem): Explore ExpressoTS providers for databases, authentication, observability, and more.
+- [Building a Provider Package](https://doc.expresso-ts.com/docs/guides/provider-package): Scaffold, build, test, and publish a reusable @expressots/* provider package using the v4 provider template.
+
+## ERRORS
+
+- [Error responses](https://doc.expresso-ts.com/docs/errors/index): The shape of an ExpressoTS error response (an RFC 9457 problem document), the problem types the framework sends, and the codes it prints.
+- [Bad request](https://doc.expresso-ts.com/docs/errors/bad-request): The bad-request problem type in an ExpressoTS error response: when it is sent and what to do about it.
+- [Conflict](https://doc.expresso-ts.com/docs/errors/conflict): The conflict problem type in an ExpressoTS error response: when it is sent and what to do about it.
+- [Forbidden](https://doc.expresso-ts.com/docs/errors/forbidden): The forbidden problem type in an ExpressoTS error response: when it is sent and what to do about it.
+- [Internal server error](https://doc.expresso-ts.com/docs/errors/internal-server-error): The internal-server-error problem type in an ExpressoTS error response: when it is sent and what to do about it.
+- [Not found](https://doc.expresso-ts.com/docs/errors/not-found): The not-found problem type in an ExpressoTS error response: when it is sent and what to do about it.
+- [Unauthorized](https://doc.expresso-ts.com/docs/errors/unauthorized): The unauthorized problem type in an ExpressoTS error response: when it is sent and what to do about it.
+- [Unsupported media type](https://doc.expresso-ts.com/docs/errors/unsupported-media-type): The unsupported-media-type problem type in an ExpressoTS error response: when it is sent and what to do about it.
+- [Validation failed](https://doc.expresso-ts.com/docs/errors/validation-failed): The validation-failed problem type in an ExpressoTS error response: when it is sent and what to do about it.
+
+### Framework codes
+
+- [EXP1001: Dependency is not bound](https://doc.expresso-ts.com/docs/errors/codes/exp1001): ExpressoTS framework code EXP1001: dependency is not bound. What it means and how to fix it.
+- [EXP1002: Dependencies of a class cannot be read](https://doc.expresso-ts.com/docs/errors/codes/exp1002): ExpressoTS framework code EXP1002: dependencies of a class cannot be read. What it means and how to fix it.
+- [EXP1003: Singleton injects a request-scoped provider](https://doc.expresso-ts.com/docs/errors/codes/exp1003): ExpressoTS framework code EXP1003: singleton injects a request-scoped provider. What it means and how to fix it.
+- [EXP1004: Dependency cycle](https://doc.expresso-ts.com/docs/errors/codes/exp1004): ExpressoTS framework code EXP1004: dependency cycle. What it means and how to fix it.
+- [EXP1005: inject() called outside the application](https://doc.expresso-ts.com/docs/errors/codes/exp1005): ExpressoTS framework code EXP1005: inject() called outside the application. What it means and how to fix it.
+- [EXP1006: Provider listed twice](https://doc.expresso-ts.com/docs/errors/codes/exp1006): ExpressoTS framework code EXP1006: provider listed twice. What it means and how to fix it.
+- [EXP1007: Guarded route with no authenticator](https://doc.expresso-ts.com/docs/errors/codes/exp1007): ExpressoTS framework code EXP1007: a guarded route, and no authenticate that createApp() can use. What it means and how to fix it.
+- [EXP1008: Event handler made per request](https://doc.expresso-ts.com/docs/errors/codes/exp1008): ExpressoTS framework code EXP1008: event handler made per request. What it means and how to fix it.
+- [EXP1009: Two routes answer the same request](https://doc.expresso-ts.com/docs/errors/codes/exp1009): ExpressoTS framework code EXP1009: two routes answer the same request. What it means and how to fix it.
+- [EXP1010: Controller field shared between requests](https://doc.expresso-ts.com/docs/errors/codes/exp1010): ExpressoTS framework code EXP1010: controller field shared between requests. What it means and how to fix it.
+- [EXP1011: Sign-in is not configured](https://doc.expresso-ts.com/docs/errors/codes/exp1011): ExpressoTS framework code EXP1011: sign-in is not configured. What it means and how to fix it.
+- [EXP1013: More than one binding matches](https://doc.expresso-ts.com/docs/errors/codes/exp1013): ExpressoTS framework code EXP1013: more than one binding matches. What it means and how to fix it.
+- [EXP2001: Request body was not parsed](https://doc.expresso-ts.com/docs/errors/codes/exp2001): ExpressoTS framework code EXP2001: request body was not parsed. What it means and how to fix it.
+- [EXP2002: Unhandled error in a request handler](https://doc.expresso-ts.com/docs/errors/codes/exp2002): ExpressoTS framework code EXP2002: unhandled error in a request handler. What it means and how to fix it.
+- [EXP2003: Route not found](https://doc.expresso-ts.com/docs/errors/codes/exp2003): ExpressoTS framework code EXP2003: route not found. What it means and how to fix it.
+- [EXP2004: Unsupported media type](https://doc.expresso-ts.com/docs/errors/codes/exp2004): ExpressoTS framework code EXP2004: unsupported media type. What it means and how to fix it.
+- [EXP2005: No authenticated caller](https://doc.expresso-ts.com/docs/errors/codes/exp2005): ExpressoTS framework code EXP2005: no authenticated caller. What it means and how to fix it.
+- [EXP2006: Caller not allowed](https://doc.expresso-ts.com/docs/errors/codes/exp2006): ExpressoTS framework code EXP2006: caller not allowed. What it means and how to fix it.
+- [EXP2007: Sign-in refused](https://doc.expresso-ts.com/docs/errors/codes/exp2007): ExpressoTS framework code EXP2007: sign-in refused. What it means and how to fix it.
+- [EXP2008: Sign-in provider failed](https://doc.expresso-ts.com/docs/errors/codes/exp2008): ExpressoTS framework code EXP2008: sign-in provider failed. What it means and how to fix it.
+- [EXP3001: Parameter is not validated](https://doc.expresso-ts.com/docs/errors/codes/exp3001): ExpressoTS framework code EXP3001: parameter is not validated. What it means and how to fix it.
+- [EXP3002: Validation package is not available](https://doc.expresso-ts.com/docs/errors/codes/exp3002): ExpressoTS framework code EXP3002: validation package is not available. What it means and how to fix it.
+- [EXP3003: Request failed validation](https://doc.expresso-ts.com/docs/errors/codes/exp3003): ExpressoTS framework code EXP3003: request failed validation. What it means and how to fix it.
+- [EXP3004: No validator can apply the schema](https://doc.expresso-ts.com/docs/errors/codes/exp3004): ExpressoTS framework code EXP3004: no validator can apply the schema. What it means and how to fix it.
+- [EXP4001: Port is in use](https://doc.expresso-ts.com/docs/errors/codes/exp4001): ExpressoTS framework code EXP4001: port is in use. What it means and how to fix it.
+- [EXP4002: Controller is in no module](https://doc.expresso-ts.com/docs/errors/codes/exp4002): ExpressoTS framework code EXP4002: controller is in no module. What it means and how to fix it.
+- [EXP4003: Application did not start](https://doc.expresso-ts.com/docs/errors/codes/exp4003): ExpressoTS framework code EXP4003: application did not start. What it means and how to fix it.
+- [EXP4004: Guarded route without authorization set up](https://doc.expresso-ts.com/docs/errors/codes/exp4004): ExpressoTS framework code EXP4004: guarded route without authorization set up. What it means and how to fix it.
+- [EXP4005: CORS allows credentials for any origin](https://doc.expresso-ts.com/docs/errors/codes/exp4005): ExpressoTS framework code EXP4005: CORS allows credentials for any origin. What it means and how to fix it.
+- [EXP4006: Option is not valid](https://doc.expresso-ts.com/docs/errors/codes/exp4006): ExpressoTS framework code EXP4006: option is not valid. What it means and how to fix it.
+- [EXP4007: Not possible on a v5 test application](https://doc.expresso-ts.com/docs/errors/codes/exp4007): ExpressoTS framework code EXP4007: not possible on a v5 test application. What it means and how to fix it.
+- [EXP4008: Environment is not valid](https://doc.expresso-ts.com/docs/errors/codes/exp4008): ExpressoTS framework code EXP4008: environment is not valid. What it means and how to fix it.
+- [EXP4009: Class registered twice](https://doc.expresso-ts.com/docs/errors/codes/exp4009): ExpressoTS framework code EXP4009: class registered twice. What it means and how to fix it.
+- [EXP4010: Preset overrides drop security settings](https://doc.expresso-ts.com/docs/errors/codes/exp4010): ExpressoTS framework code EXP4010: preset overrides drop security settings. What it means and how to fix it.
+- [EXP4011: Package of a security middleware is not installed](https://doc.expresso-ts.com/docs/errors/codes/exp4011): ExpressoTS framework code EXP4011: package of a security middleware is not installed. What it means and how to fix it.
+- [EXP4012: The csrf option does nothing](https://doc.expresso-ts.com/docs/errors/codes/exp4012): ExpressoTS framework code EXP4012: the csrf option does nothing. What it means and how to fix it.
+- [EXP4013: Custom scope is shared by the application](https://doc.expresso-ts.com/docs/errors/codes/exp4013): ExpressoTS framework code EXP4013: custom scope is shared by the application. What it means and how to fix it.
+- [EXP4014: Middleware path fits no route](https://doc.expresso-ts.com/docs/errors/codes/exp4014): ExpressoTS framework code EXP4014: middleware path fits no route. What it means and how to fix it.
+- [EXP4015: createTestApp() cannot do what an option asks](https://doc.expresso-ts.com/docs/errors/codes/exp4015): ExpressoTS framework code EXP4015: createTestApp() cannot do what an option asks. What it means and how to fix it.
+- [EXP4016: Authenticator gave an error or an object without details](https://doc.expresso-ts.com/docs/errors/codes/exp4016): ExpressoTS framework code EXP4016: authenticator gave an error or an object without details. What it means and how to fix it.
+- [EXP4017: Interceptor does not run as written](https://doc.expresso-ts.com/docs/errors/codes/exp4017): ExpressoTS framework code EXP4017: interceptor does not run as written. What it means and how to fix it.
+
+## COMPARISON
+
+- [Framework Comparison](https://doc.expresso-ts.com/docs/why-expressots/overview): A feature-by-feature comparison of ExpressoTS v4 against Spring Boot, ASP.NET Core, NestJS, Django, and Laravel.
+
+## Optional
+
+- [Everything in one file](https://doc.expresso-ts.com/llms-full.txt): all 145 pages as plain markdown
+- [GitHub repository](https://github.com/expressots/expressots)
+- [Release notes](https://github.com/expressots/expressots/releases)
