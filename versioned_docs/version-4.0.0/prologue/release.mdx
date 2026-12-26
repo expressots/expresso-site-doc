@@ -11,6 +11,19 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
+## 4.6.2 {#462}
+
+Corrections to 4.6.1. Read [Upgrading from 4.6.1 to 4.6.2](./upgrade_guide.mdx#upgrading-from-461-to-462) first: it lists what can change for your application, also with [Express 5.3.0](./upgrade_guide.mdx#express-530-what-a-v4-application-sees-differently) and [`router` 2.3.0](./upgrade_guide.mdx#router-230). The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.2).
+
+- **Yarn 2 and later** work with [`expressots new`](../cli/new.mdx#yarn), and in the [images](../cli/containerize.mdx#what-is-in-the-image) and [pipelines](../cli/cicd.mdx#what-a-pipeline-runs) that the CLI writes.
+- **[`containerize`](../cli/containerize.mdx#names-from-your-project)** copies the `outDir` of your tsconfig, and writes a [`securityContext`](../cli/containerize.mdx#the-user-in-kubernetes) with every preset.
+- **[`expressots upgrade`](../v5-preview/migrate-to-v5.mdx#behind-a-proxy) moves `setTrustProxy()`** to `serve()`, and names where [guards and interceptors](../v5-preview/migrate-to-v5.mdx#the-order-of-guards-and-interceptors) run in another order.
+- **A start that fails early** [prints what the application had written](../core/bootstrap.mdx#lifecycle-hook-errors), and then the error.
+- **Error answers** are always sent [as JSON](../features/exception-filters.mdx#anatomy-of-a-filter), and [`cloudflareAdapter()` and `awsLambdaAdapter()`](../guides/micro-api.mdx#content-type-of-an-answer) keep the content type a handler sets.
+- **[`PerformanceInterceptor`](../features/interceptors.mdx#built-in-interceptors)** records in the service you bind, also after the setup.
+- **Studio** says why it does not record [a response in pieces or bytes that are not text](../studio/features/replay.mdx#bodies-that-are-not-recorded), shows the full path of routes on a router you mounted by hand, and says next to the refresh button when a new scan fails.
+- **v5 preview:** [every guard a route lists runs](../v5-preview/guards.mdx#where-guards-go-and-their-order), and a validation answer lists [at most 100 errors](../v5-preview/routes.mdx#the-validation-error).
+
 ## 4.6.1 (2026-12-25) {#461}
 
 Corrections to 4.6.0, and commands that fit a project better. Read [Upgrading from 4.6.0 to 4.6.1](./upgrade_guide.mdx#upgrading-from-460-to-461) first: it lists what can change for your application, its clients, its tests and its pipelines, and what to do. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.1).
@@ -270,7 +283,7 @@ describe("UserController", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App, { autoCleanup: false });
+        testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
     });
 
     afterAll(async () => {

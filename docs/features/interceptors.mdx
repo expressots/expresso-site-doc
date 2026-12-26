@@ -334,6 +334,8 @@ export class App extends AppExpress {
 
 A singleton binding of your own for `PerformanceInterceptorService`, also made in `configureServices()`, does the same. Without one of the two, the container gives a new, empty service, and `getMetrics()` answers `{}` without an error.
 
+From 4.6.2, `PerformanceInterceptor` records in the service you bind also when you bind it after `setupInterceptorsForExpress()`, up to the first request that runs it. A subclass that the setup creates keeps the service it was created with, so bind yours before the setup for that.
+
 For a time limit, use `new TimeoutInterceptor({ timeout })` on the route:
 
 ```typescript title="report.controller.ts"

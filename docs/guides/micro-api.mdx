@@ -516,6 +516,18 @@ export const handler = awsLambdaAdapter(app, {
 
 Make sure your API Gateway or Function URL configuration **also** lists these types as binary media types, otherwise the gateway will mangle the response.
 
+#### Content type of an answer
+
+From 4.6.2, `awsLambdaAdapter()` and [`cloudflareAdapter()`](#cloudflare-workers) keep the content type a handler sets:
+
+| Sent with | Type set by the handler | Without one |
+| --- | --- | --- |
+| `send()` of a string | Kept: `res.type("text/plain").send(text)` | `text/html` |
+| `send()` of a `Buffer` | Kept | `application/octet-stream` |
+| `json()`, or `send()` of an object | A JSON type is kept, such as `application/problem+json`. Any other becomes `application/json` | `application/json` |
+
+On Lambda, a `Buffer` without a type goes out as text when its bytes are valid UTF-8, and otherwise as base64.
+
 #### Lambda-only fields
 
 Each request handler receives the original Lambda event and context attached to `req`:
@@ -720,6 +732,8 @@ Read parsed data from `req.body` instead.
 :::
 
 ##### What behaves the same as Node
+
+From 4.6.2, the [content type a handler sets](#content-type-of-an-answer) is kept.
 
 `app.setErrorHandler()` and the RFC-7807 404 body with route suggestions both apply on Workers: `micro()` finalizes its middleware stack on the first request rather than inside `listen()`, so how the app is hosted makes no difference. Multiple `Set-Cookie` headers, direct `res.statusCode` assignment, and empty-body statuses (204/205/304) all behave as they do on Node.
 

@@ -130,11 +130,17 @@ home(): Response {
 }
 ```
 
-Throw `new AppError(message, StatusCode.NotFound)` to answer with an error, as in v4; its message is sent to the caller. Anything else thrown is a 500 with no detail in production. Every error is a problem document with a code.
+Throw `new AppError(message, StatusCode.NotFound)` to answer with an error, as in v4; its message is sent to the caller. Every error is a problem document.
+
+In production, only a message meant for the client is sent: that of an `HttpError`, an `AppError`, or an error with a status and `expose: true`. From 4.6.2, any other error keeps its 4xx or 5xx status, or is a 500 without one, and is logged; its message is not sent. The error of an HTTP client has the status another server answered. To tell the caller more, throw your own:
+
+```ts
+if (error.status === 404) throw new AppError("No such order", StatusCode.NotFound);
+```
 
 ## Cookies
 
-`cookies` in the handler's object holds the request's cookies. To send one, put `cookie()` in a `set-cookie` header:
+`cookies` in the handler's object holds the request's cookies. From 4.6.2, a cookie's name is read exactly as the browser sent it. To send one, put `cookie()` in a `set-cookie` header:
 
 ```ts
 import { cookie } from "@expressots/core/next";
@@ -172,6 +178,8 @@ A request that breaks a route's schema is answered with 400 before the handler r
 ```
 
 It is the shape a v4 application answers, plus `in`: which part of the request was wrong. A submitted value is never sent back.
+
+From 4.6.2, an answer lists at most 100 errors, for all parts of the request together. With more, `detail` is `More than 100 validation errors`. The schema still reads the whole body, so a smaller [`maxBodySize`](#body-size-and-uploads) on a route keeps that work small.
 
 ## Without decorators
 

@@ -45,6 +45,12 @@ The toolbar displays a color-coded legend for all artifact types and warning cat
 - **Controller** (blue), **Service** (green), **Provider** (purple), **Middleware** (amber)
 - **Cycle** (red): circular dependency, **Hub** (orange): high fan-in node
 
+## Routes and new scans
+
+From 4.6.2, a route on a router that you mounted by hand shows with its full path, and a route outside the global prefix shows without it. `app.get(["/a", "/b"])` shows as one route for each path.
+
+If a new scan of the project fails, Studio says so next to the refresh button in the header, until a scan works again.
+
 ## Health Strip
 
 Visible on all lenses, the health strip shows architectural warnings at a glance: circular dependencies, orphan artifacts (unreferenced services/providers), and hub nodes with high fan-in. Clicking a pill navigates to the Explore lens filtered to those nodes.

@@ -436,6 +436,8 @@ export class App extends AppExpress {
 }
 ```
 
+From 4.6.2, a start that fails this early, in a field initializer, the constructor or `globalConfiguration()`, prints what the application had written until then, in order, and then the error. It does so also when the caller of `bootstrap()` catches the error, and when the application calls `process.exit()` during its start.
+
 **Example - configureServices() error:**
 
 ```typescript
@@ -491,6 +493,8 @@ Common bootstrap option errors and how to handle them:
 bootstrap(App, { port: -1 });
 // ❌ Error: Port must be between 0 and 65535
 ```
+
+**A port that cannot be opened**, for example because another process took it: `listen()` rejects. From 4.6.2, the start ends there: `postServerInitialization()` and the providers' `bootstrap()` do not run, and no banner is printed. See [Port Already in Use](#port-already-in-use).
 
 **Missing required environment variables:**
 

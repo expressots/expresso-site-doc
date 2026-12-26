@@ -118,7 +118,7 @@ export class App extends AppExpress {
 | `EXPRESSOTS_STUDIO_DEBUG`      | `(unset)`            | Set to `true` to print verbose `[Studio] ...` startup logs.                  |
 | `EXPRESSOTS_STUDIO_HOST`       | `127.0.0.1`          | Interface the agent binds to. Any other value makes a token mandatory.       |
 | `EXPRESSOTS_STUDIO_TOKEN`      | `(unset)`            | Token a client must present to connect. Optional on `127.0.0.1`.             |
-| `EXPRESSOTS_STUDIO_ALLOWED_ORIGINS` | `(unset)`       | Comma-separated browser origins allowed besides `localhost`.                 |
+| `EXPRESSOTS_STUDIO_ALLOWED_ORIGINS` | `(unset)`       | Comma-separated origins allowed besides `localhost`, each with scheme and port, such as `http://studio.test:3333`. See [Network access](#network-access-and-recorded-data). |
 | `EXPRESSOTS_STUDIO_REDACT`     | `true`               | Set to `false` to record credentials as sent.                                |
 | `EXPRESSOTS_STUDIO_UI_HOST`    | `127.0.0.1`          | Interface the Studio UI server binds to.                                     |
 
@@ -129,11 +129,20 @@ Available from 4.3.1.
 Studio is a local tool, so by default nothing outside your machine can reach it.
 
 - **Local only.** The agent and the Studio UI both listen on `127.0.0.1`.
-- **Browser origins.** The agent accepts browser connections from `localhost`, `127.0.0.1` and `[::1]`. List any other origin in `EXPRESSOTS_STUDIO_ALLOWED_ORIGINS`.
+- **Browser origins.** The agent accepts browser connections from `localhost`, `127.0.0.1` and `[::1]`. List any other origin in `EXPRESSOTS_STUDIO_ALLOWED_ORIGINS`, with its scheme and port, such as `http://studio.test:3333`.
+- **Names.** From 4.6.2, without a token the agent answers only when it is called `localhost`, `127.0.0.1` or `[::1]`, on any port. To call it by another name, such as one from your hosts file or of a forwarded address, add an origin with that name to `EXPRESSOTS_STUDIO_ALLOWED_ORIGINS`, or set a token: then every name is answered. A refused request gets a `403` that says what to add, and the application logs that once for each name.
 - **Token.** Set `EXPRESSOTS_STUDIO_TOKEN` to require a token. In Studio, add it to the agent URL in **Settings**: `ws://localhost:3334?token=<value>`.
 - **Containers and VMs.** To reach an agent across a container or VM boundary, set `EXPRESSOTS_STUDIO_HOST=0.0.0.0`. A token is then required. If you do not set one, the agent generates one and prints it at start-up.
 - **Redaction.** Before a request is recorded, credentials are replaced with `[REDACTED]`: see [What is redacted](#what-is-redacted). Recordings made by earlier versions are cleaned the first time the agent starts.
 - **Replay.** A replayed request is sent without the redacted headers and query parameters, so replaying an authenticated request reaches your app unauthenticated. Set `EXPRESSOTS_STUDIO_REDACT=false` if you need to replay with credentials.
+
+### Personal data in recordings
+
+Only credentials are redacted. Personal data, such as names, addresses and card numbers, is recorded as it is.
+
+- **Where recordings lie.** In `.studio/studio.db` in the project folder, not encrypted.
+- **Delete them** with "Clear all recorded requests" in Studio, or with [`npx expressots-studio clean`](#cli-commands).
+- **Turn recording off** with the pause button in Studio's header, until the application starts again. `EXPRESSOTS_STUDIO=false` starts the application without the agent. An agent you create yourself takes `enableRecording: false`.
 
 ### What is redacted
 
@@ -175,7 +184,7 @@ npx expressots-studio [command] [options]
 | -------------- | -------------------------------------------------------------------- |
 | `start`        | Default (alias `s`). Starts the UI and probes the agent.             |
 | `info`         | Prints discovered routes and project structure from your `src/`.     |
-| `clean`        | Deletes the SQLite recording.                                        |
+| `clean`        | Deletes the whole folder of `--db-path`, `.studio/` by default, with everything in it, also a `coverage.json` of yours. |
 | `emit-openapi` | Generates an OpenAPI 3.1 document from a static scan of your `src/`. |
 
 ### Common options (`start`)
@@ -191,7 +200,7 @@ npx expressots-studio [command] [options]
 
 ## .gitignore
 
-The agent writes a SQLite file and a security cache under `.studio/`. Add the folder to your `.gitignore`:
+The agent writes a SQLite file and a security cache under `.studio/`, and a `.gitignore` in that folder that keeps all of it out of git. To commit a [`.studio/coverage.json`](./features/coverage.mdx#configuration), add it with `git add -f`. If you moved the recording to another folder with `EXPRESSOTS_STUDIO_DB`, add that folder to your own `.gitignore`. An entry for `.studio/` does no harm:
 
 ```text
 # ExpressoTS Studio (local-only)

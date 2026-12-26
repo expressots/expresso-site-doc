@@ -55,7 +55,7 @@ Earlier versions write every file again, edited ones too, and so does their `dev
 | -------------- | ------------------------------------------------------------------------------------- |
 | `standard`     | (default) Multi-stage build on an Alpine image, non-root user, health check.          |
 | `minimal`      | Node alone in one layer, and dependencies without type declarations and source maps.  |
-| `secure`       | Files the application cannot change. Compose and Kubernetes let it write to `/tmp` alone and take its capabilities. |
+| `secure`       | Files the application cannot change. Compose and Kubernetes let it write to `/tmp` alone, and Compose takes its capabilities, as [Kubernetes does with every preset](#the-user-in-kubernetes). |
 | `fast-startup` | The dependencies are compiled already. It needs Node 22 or newer: for a project that keeps to an older version, the command prints a warning. |
 | `multi-arch`   | ARM64 and x86_64, with the `docker buildx` command it prints. The GitHub pipeline builds both. |
 | `dev`          | For local development: a Debian image and a single stage that runs as root, with no health check. |
@@ -70,6 +70,9 @@ Since 4.6.1:
 - **No npm, Yarn or Corepack in production images**, with every preset. The application starts with `node`, and a weakness in those tools is not one of your image. `docker run <image> npm run …` does not work: run the file with `node`, or run the script in the pipeline.
 - **pnpm at your version.** The build installs the pnpm that `packageManager` in `package.json` names, or one that reads your lockfile. This also works on Node 25 and later, which have no Corepack.
 - **Yarn** is installed by the build where the Node image has none, as from Node 26 on.
+- **Yarn 2 and later**, from 4.6.2: the build uses the version that `packageManager` names, or the file that `yarnPath` in `.yarnrc.yml` names. The repository needs no `.yarn` folder otherwise. Set `nodeLinker: node-modules` in `.yarnrc.yml`, because the image runs from `node_modules`.
+- **The `outDir` of your tsconfig**, from 4.6.2, not always `dist`. See [Names from your project](#names-from-your-project).
+- **Nothing of Studio:** from 4.6.2, `.dockerignore` lists `.studio/`.
 
 A Dockerfile that you generated earlier [stays as it is](#files-that-exist-already) until you run the command with `--force`.
 
@@ -148,6 +151,19 @@ docker compose exec db psql -U postgres -c "ALTER USER postgres PASSWORD 'the ne
 ### Health check
 
 Since 4.6.1, the health check asks the project's own health route, such as `GET /api/health`, which the command reads from the source with the global prefix. When there is none, when it has guards, or when the prefix is worked out at run time, the check only sees whether the port is open. The command says which one it wrote.
+
+### The user in Kubernetes
+
+From 4.6.2, the Deployment has a `securityContext` with every preset: the application runs as user 1001, the one of the generated image, without capabilities and with the seccomp profile `RuntimeDefault`. It cannot gain more rights.
+
+- The image of the preset `dev` runs as root, so its Deployment names no user.
+- When the Dockerfile is not from the CLI, a comment in the manifest says what to add.
+
+[`migrate`](./migrate.mdx) from Docker Compose to Kubernetes does the same.
+
+### Names from your project
+
+From 4.6.2, `outDir`, env files and workspace folders may have spaces and letters of any language in their names. A name with a quote, a line break or a `$` cannot be written into the files. The command then stops before the first file, and says which value it is, which file has it and what to change. An env file with such a name is left out, with a warning.
 
 ### Tests in the pipeline
 

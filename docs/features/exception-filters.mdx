@@ -33,11 +33,13 @@ Once enabled, the framework auto-discovers every imported class decorated with `
 | `AppErrorFilter` | `AppError` (and subclasses not caught above) | `appError.statusCode` | `appError.toProblemDetails()` |
 | `GlobalExceptionFilter` | everything else | `500` | problem details (`type`, `title`, `status`, `instance`, `timestamp`); stack included when `NODE_ENV` is `development` or `test` |
 
-All of them respond through `BaseExceptionFilter.sendErrorResponse`, which sets `Content-Type: application/problem+json` unless the filter set its own Content-Type first.
+All of them respond through `BaseExceptionFilter.sendErrorResponse`, which sends `Content-Type: application/problem+json`, unless a JSON type is set already. From 4.6.2, any other type that the handler had set for its answer does not count.
 
 This means **you can ship a v4 app without writing a single filter**: once exception filters are enabled, every `throw new AppError(...)` or `throw new ValidationErrorClass(...)` becomes a structured response automatically.
 
 With `problemJson: true` as well, a request that middleware refuses keeps its status: broken JSON in a body is a 400. Without it, that is a 500.
+
+With `problemJson: true` and no exception filters, the message of an error with a 4xx status reaches the caller. [What reaches the client](../errors/index.mdx#what-reaches-the-client) says how to keep it private.
 
 ## Anatomy of a filter
 
@@ -89,7 +91,7 @@ export class DatabaseErrorFilter extends BaseExceptionFilter {
 …and exposes two protected methods:
 
 - `logError(exception, context)`: logs the error with controller/handler context, suggestions, and an optional stack trace
-- `sendErrorResponse(context, statusCode, body)`: safely writes the response (skips if headers are already sent) and tags it `Content-Type: application/problem+json`, unless you set a Content-Type on the response yourself before calling it
+- `sendErrorResponse(context, statusCode, body)`: safely writes the response (skips if headers are already sent). It sends `application/problem+json` when no content type is set, and keeps a JSON type you set before calling it, such as `application/vnd.api+json`. From 4.6.2, it replaces any other type with `application/json`
 
 ## Activating a filter
 

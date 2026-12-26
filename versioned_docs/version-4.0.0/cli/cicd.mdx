@@ -113,8 +113,9 @@ In the GitHub pipelines, every action that is not GitHub's own (`actions/*`) is 
 
 - The command says which of the lint job and the coverage step it left out, and how to get it.
 - Commit the lockfile: the pipeline installs from it. The command says so when there is none, or when `.gitignore` lists it.
-- Audits and scans of the dependencies, and uploads of reports, do not stop the pipeline. A comment in the file says so. With Yarn Classic the audit is `yarn audit`, and in a project with a `.yarnrc.yml` it is `yarn npm audit`.
+- Audits and scans of the dependencies, and uploads of reports, do not stop the pipeline. A comment in the file says so. With Yarn 1 the audit is `yarn audit`, and with Yarn 2 or later `yarn npm audit`, from 4.6.2 for every workspace and the dependencies of dependencies.
 - Each job installs pnpm or bun before its first use. pnpm has the version that `packageManager` names, or one that reads the lockfile.
+- **Yarn 2 and later**, from 4.6.2: each job enables Corepack before it calls Yarn, and installs with `yarn install --immutable`. With `yarnPath` in `.yarnrc.yml`, it runs that Yarn without Corepack. The version in `packageManager` decides which Yarn it is. Without one, a `.yarnrc.yml` means Yarn 2 or later.
 
 ### Image scan
 
@@ -125,6 +126,8 @@ When the scan stops for a file in `usr/local/lib/node_modules`, your Dockerfile 
 ### Deployment
 
 Kubernetes and Cloud Run get the image that the run pushed. On Azure, the manifest has to name the image `$(dockerRegistry)/$(imageName)`.
+
+**CircleCI needs `KUBE_CONFIG` to deploy to Kubernetes**, from 4.6.2: an environment variable of the project with the kubeconfig in base64. Without it, the job stops and names it.
 
 These targets build or choose their own image:
 

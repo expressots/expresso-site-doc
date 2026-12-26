@@ -165,7 +165,7 @@ try {
 
 `upgrade` cannot see a call after `next.handle()` that fails by itself, such as an awaited save, or a helper that changes the value. v4 drops that error, and has sent the answer before the change. v5 sends both.
 
-v4 runs interceptors before the guards, v5 after them. `upgrade` does not name this: on a route with a guard, a caller the guard refuses no longer reaches the interceptor.
+v4 runs interceptors before the guards, v5 after them: a caller the guard refuses no longer reaches the interceptor. From 4.6.2, `express-interceptor` names each such route as `changed`. See [The order of guards and interceptors](../v5-preview/migrate-to-v5.mdx#the-order-of-guards-and-interceptors).
 
 **Order.** v4 always counts a `priority` field of the class. It counts `@Interceptor({ priority })` only where the project calls `setupInterceptorsForExpress()`. If the code does not say whether that call runs, and the order depends on it, `express-interceptor` blocks and gives both orders. Call it without a condition, or write the priority as a field.
 
@@ -223,10 +223,10 @@ Each rule links to its fix.
 | [`error-shape`](../v5-preview/migrate-to-v5.mdx#error-shape) | changed | Always reported. Errors become problem documents; with `problemJson: true` they lose the members `code` and `error` |
 | [`event-options`](../v5-preview/migrate-to-v5.mdx#event-options) | blocked | Events use what v5 does not have: `@When()`, `@OnEvents()`, an option other than `priority`, a method other than `emit()` |
 | [`express-guard`](../v5-preview/migrate-to-v5.mdx#express-guard) | blocked | A guard reads Express's request, refuses with an error of its own, or returns `any`. v5 lets a request through only on `true`, v4 also on `1` or a `GuardResult` that allows. Return `details.isStaff === true` |
-| [`express-interceptor`](../v5-preview/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or would [answer differently in v5](#interceptors), or its order is not clear. `changed` when it catches errors and throws them again |
+| [`express-interceptor`](../v5-preview/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or would [answer differently in v5](#interceptors), or its order is not clear. `changed` when it catches errors and throws them again, or no longer sees the callers a guard refuses |
 | [`express-middleware`](../v5-preview/migrate-to-v5.mdx#express-middleware) | blocked, changed | Express middleware on a route or the application, which v5 does not run. **If it counts as authentication, as that of a package `upgrade` does not know does, v5 needs an `Authenticator` in its place.** `changed` for helmet and CORS turned on by a preset or `security()`, which `upgrade` replaces |
 | [`express-response`](../v5-preview/migrate-to-v5.mdx#express-response) | blocked | A handler takes `@request()`, `@response()`, `@next()`, or a parameter with no decorator. The fix writes out the `Response` that keeps its headers, cookies or redirect |
-| [`guard-status`](../v5-preview/migrate-to-v5.mdx#guard-status) | changed | An anonymous caller got 403 and will get 401, or a guard throws |
+| [`guard-status`](../v5-preview/migrate-to-v5.mdx#guard-status) | changed | An anonymous caller got 403 and will get 401, a guard throws, or a route's guard ran before one of the controller |
 | [`legacy-decorators`](../v5-preview/migrate-to-v5.mdx#legacy-decorators) | changed | Decorators of v4 or of another library keep `experimentalDecorators` in `tsconfig.json` |
 | [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped) | changed | What goes: compression, request logging, the start banner, and what `--without` accepted. Names what v5 has to add instead, the routes that lose a middleware you added, **those that are open**, and those that stay on v4 for want of an `Authenticator` |
 | [`mixed-state`](../v5-preview/migrate-to-v5.mdx#mixed-state) | changed | Some modules stay on v4, behind the v5 application. Says what differs until they move |
@@ -238,8 +238,9 @@ Each rule links to its fix.
 | [`shutdown-signal`](../v5-preview/migrate-to-v5.mdx#shutdown-signal) | changed | `shutdown()` reads the signal. v5 passes none |
 | [`string-html`](../v5-preview/migrate-to-v5.mdx#string-html) | changed | A route returns a string. v4 sends it as `text/html`, v5 as `text/plain`. If it is HTML, return a [`Response`](../v5-preview/routes.mdx#what-a-handler-returns). Or it returns a `Buffer`, which gets no `content-type` in v5 |
 | [`string-token`](../v5-preview/migrate-to-v5.mdx#string-token) | blocked | A string or symbol token. Use a class, also in place of a token v4 binds itself |
+| [`trust-proxy`](../v5-preview/migrate-to-v5.mdx#trust-proxy) | blocked, changed | `setTrustProxy()` cannot move to `serve()` as it is written, or Express's own `trust proxy` is set |
 | [`type-error`](../v5-preview/migrate-to-v5.mdx#type-error) | blocked | The module, or a test of it, does not compile as rewritten. Gives the v4 line and TypeScript's message |
-| [`unknown-code`](../v5-preview/migrate-to-v5.mdx#unknown-code) | blocked | Code `upgrade` cannot read, such as a module list or a route path computed at run time, a decorator of your own on a route, a base class with v4 decorators, or an `import "./env"` below that of `./app`. It does not guess. A helper that puts a guard on a class its call does not name, as `all.forEach(lock)`, blocks every module |
+| [`unknown-code`](../v5-preview/migrate-to-v5.mdx#unknown-code) | blocked | Code `upgrade` cannot read, such as a module list or a route path computed at run time, a decorator of your own on a route, a base class with v4 decorators, an `import "./env"` below that of `./app`, or a guard's priority that decides an order. It does not guess. A helper that puts a guard on a class its call does not name, as `all.forEach(lock)`, blocks every module |
 | [`unlisted-controller`](../v5-preview/migrate-to-v5.mdx#unlisted-controller) | blocked | No module lists the controller, so v4 does not serve it. Upgrading must not open a route |
 | [`unresolved-import`](../v5-preview/migrate-to-v5.mdx#unresolved-import) | blocked | An import leads nowhere, so its types are missing and a problem could be missed. Blocks every module |
 | [`unvalidated-body`](../v5-preview/migrate-to-v5.mdx#unvalidated-body) | blocked | `@body()` with a type nothing checks. Use `@validatedBody(schema)`; the fix often gives a zod schema that fits |
