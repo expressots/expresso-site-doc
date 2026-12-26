@@ -55,7 +55,7 @@ Earlier versions write every file again, edited ones too, and so does their `dev
 | -------------- | ------------------------------------------------------------------------------------- |
 | `standard`     | (default) Multi-stage build on an Alpine image, non-root user, health check.          |
 | `minimal`      | Node alone in one layer, and dependencies without type declarations and source maps.  |
-| `secure`       | Files the application cannot change. Compose and Kubernetes let it write to `/tmp` alone, and Compose takes its capabilities, as [Kubernetes does with every preset](#the-user-in-kubernetes). |
+| `secure`       | Files the application cannot change. Compose and Kubernetes let it write to `/tmp` alone, and Compose takes its capabilities, as [Kubernetes does with every preset](#the-user-in-kubernetes) from 4.6.2. |
 | `fast-startup` | The dependencies are compiled already. It needs Node 22 or newer: for a project that keeps to an older version, the command prints a warning. |
 | `multi-arch`   | ARM64 and x86_64, with the `docker buildx` command it prints. The GitHub pipeline builds both. |
 | `dev`          | For local development: a Debian image and a single stage that runs as root, with no health check. |

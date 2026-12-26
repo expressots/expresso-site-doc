@@ -112,7 +112,7 @@ Guards in `createApp` apply to every route except one marked `public: true`. `de
 2. `@controller("/admin", { guards })`. Its handlers see `Principal | undefined` unless their own route names a guard.
 3. The route's own.
 
-The first refusal answers. Every guard a route lists runs. Only the same object or class, listed again, runs once: `requireAuth()` always gives the same guard, so a route that repeats the application's to type its principal does not check the caller twice. From 4.6.2, two guards that are only equal, such as `requireRoles("admin")` written in the controller and in the route, both run.
+The first refusal answers. From 4.6.2, every guard a route lists runs. Only the same object or class, listed again, runs once: `requireAuth()` always gives the same guard, so a route that repeats the application's to type its principal does not check the caller twice. From 4.6.2, two guards that are only equal, such as `requireRoles("admin")` written in the controller and in the route, both run.
 
 ## Refusals
 

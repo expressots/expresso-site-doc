@@ -111,7 +111,7 @@ From 4.6.2, `expressots upgrade` names what changes:
 - **[`guard-status`](#guard-status)** names each route guard that ran before one of the controller. To keep v4's order, move the controller's guard to every one of its routes, in the order the finding gives. **A route without it is open**, so check each one, and those you add later. The order among the guards of one route is kept.
 - **[`unknown-code`](#unknown-code)** stops where a priority that matters can't be read from the code: the class sets it in code, or a decorator on the field may. Write `priority = 10` in the class without a decorator, or `@Guard({ priority: 10 })` on the class, and remove what else sets it.
 
-If `upgrade` says that two changes meet on a line, run your formatter on that file and start it again.
+If `upgrade` says, from 4.6.2, that two changes meet on a line, run your formatter on that file and start it again.
 
 ## Behind a proxy
 
@@ -131,7 +131,7 @@ Any other call stops with [`trust-proxy`](#trust-proxy), which names every use. 
 2. Run `upgrade` again.
 3. Once no module is left on v4, write the expression into `trustProxy` of `serve()` by hand, and make sure that the variable has its final value before `serve()` runs.
 
-**While some modules stay on v4**, keep `setTrustProxy()` and `trustProxy` the same; `upgrade` stops where they differ. If only `serve()` has `trustProxy`, `upgrade` leaves it as it is, and it counts for every module that moves.
+**While some modules stay on v4**, keep `setTrustProxy()` and `trustProxy` the same; from 4.6.2, `upgrade` stops where they differ. If only `serve()` has `trustProxy`, `upgrade` leaves it as it is, and it counts for every module that moves.
 
 **Express's own `app.set("trust proxy", …)`** is not converted. Write `setTrustProxy()` with the number of proxies in front, or all their addresses; `disable` is `false`, and `true` has no counterpart. The two differ where an entry of `X-Forwarded-For` has a port or is no address, and where there are fewer entries than proxies. Compare `req.ip` on v4 before and after the switch. Take Express's line out once `setTrustProxy()` has the value: beside it, the call stays blocked.
 
