@@ -13,7 +13,7 @@ There are four middleware:
 | [`cors()`](#cors) | `@expressots/micro/middleware` | Says which sites may read an answer |
 | [`secureHeaders()`](#secureheaders) | `@expressots/micro/middleware` | Sends security headers |
 | [`requestLog()`](#request-log) | `@expressots/micro/middleware` | Writes a line for each answered request |
-| [`rateLimit()`](#rate-limit) | `@expressots/micro/node` | Limits how often one client may call. Node only |
+| [`rateLimit()`](#rate-limit) | `@expressots/micro/node` | Limits how often one client may call. Needs `serve()`: on Node, Bun and Deno |
 
 ## CORS and security headers
 
@@ -138,7 +138,8 @@ Without it every client has the proxy's address, so all of them share one limit.
 - **An IPv6 client** is counted by its /64, since one subscriber has that many addresses.
 - **Memory is bounded:** at most 100,000 clients for each of two windows, about 14 MiB, or 30 with IPv6. Past that the client seen first is forgotten.
 - **In a [test](./testing.mdx#the-client-address)** with `createTestApp(app)`, every request comes from `127.0.0.1`, so they share one limit. A test that calls `app.handler()` itself gives no address: those requests share one limit too, and a warning says so.
-- **On Workers**, use Cloudflare's own rate limiting: a Worker's memory is not shared between its instances.
+- **On Bun and Deno**, start the application with `serve()`. An exported handler knows no client address, so all requests share one limit, and a warning says so.
+- **On Workers**, use Cloudflare's own rate limiting: no client address is known there, and a Worker's memory is not shared between its instances.
 
 The routes of `@expressots/auth`, which is not on npm yet, need [a middleware around it](./sign-in.mdx#limit-the-rate-of-sign-ins).
 

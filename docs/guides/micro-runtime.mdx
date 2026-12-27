@@ -8,7 +8,7 @@ description: "@expressots/micro, the fetch-native runtime: one application for N
 
 `@expressots/micro` is a router built on the Fetch API. A handler takes a `Request` and returns a `Response` or a value, so the same application runs on Node, Cloudflare Workers, Bun and Deno, where its test suite runs, and is written for any runtime with the Fetch API, such as Vercel Edge. The package imports nothing from Node outside its Node adapter: a Worker built with it needs no `nodejs_compat` flag and is about 8 KiB gzipped.
 
-It is what `expressots new <name> -p npm --compat --template micro --target cloudflare` builds on. `micro()` from `@expressots/adapter-express`, described in the [Micro API](../compat/guides/micro-api.mdx) guide, stays the way to run a micro application on Node with Express middleware and Studio.
+It is what `expressots new <name> -p npm --compat --template micro --target cloudflare` builds on. `micro()` from `@expressots/adapter-express`, described in the [Micro API](../compat/guides/micro-api.mdx) guide, stays the way to run a micro application on Node with Express middleware.
 
 ```bash
 npm install @expressots/micro
@@ -44,7 +44,8 @@ What a handler returns is the response. The status does not depend on the method
 | a `Response` | sent as it is, so a status, headers or a stream are yours to set. On Node, [a few headers are checked](#requests-and-answers-on-node) |
 | a string | `text/plain; charset=utf-8` |
 | `undefined` | 204 No Content |
-| a `ReadableStream`, `Blob`, `ArrayBuffer` or typed array | the body, streamed |
+| a `ReadableStream`, `ArrayBuffer` or typed array | the body, as `application/octet-stream` |
+| a `Blob` or `File` | the body, with its own type, or `application/octet-stream` without one |
 | anything else | JSON |
 
 A string is text, so one made from what a caller sent cannot run a script in a browser. To send HTML, return a `Response` with its own content type:
@@ -66,7 +67,7 @@ The second argument, `ctx`, holds what the request does not:
 | `ctx.waitUntil(promise)` | Keeps work running after the response, where the runtime allows it |
 | `ctx.body()` | Reads the body once and parses it by its `Content-Type`: JSON, a form (an object; a repeated field becomes an array; a file a `File`), text, or bytes (`Uint8Array`). `undefined` when there is no body. You can keep its promise and await something else first: a body that cannot be read is answered when you await it |
 | `ctx.state` | Values a middleware leaves for the handlers after it |
-| `ctx.clientAddress` | The caller's IP address on Node, `undefined` elsewhere. Behind a proxy, set [`trustProxy`](#behind-a-proxy) |
+| `ctx.clientAddress` | The caller's IP address where [`serve()`](#running-it) runs the application: on Node, Bun and Deno. `undefined` in an exported handler and on Workers. Behind a proxy, set [`trustProxy`](#behind-a-proxy) |
 
 Malformed JSON is answered with 400. A body over 1 MiB is answered with 413: from its declared length before a byte is read, and as it streams when it declares none. `micro({ maxBodySize })` changes the limit, and `0` turns it off.
 
@@ -119,7 +120,12 @@ import { rateLimit } from "@expressots/micro/node";
 app.post("/sign-in", rateLimit({ windowMs: 60_000, max: 10 }), signIn);
 ```
 
-For all routes under a path, `app.use("/auth", rateLimit())` matches as the routes do. Write the whole path: `globalPrefix` is not added. Each process counts for itself. Behind a proxy, set [`trustProxy`](#behind-a-proxy), or all clients share one limit. On Workers, use Cloudflare's rate limiting. [Rate limit](../framework/middleware.mdx#rate-limit) has the details.
+For all routes under a path, `app.use("/auth", rateLimit())` matches as the routes do. Write the whole path: `globalPrefix` is not added. Each process counts for itself. Behind a proxy, set [`trustProxy`](#behind-a-proxy), or all clients share one limit. [Rate limit](../framework/middleware.mdx#rate-limit) has the details.
+
+It needs the client's address. Without one, all requests share one limit, and a warning says so:
+
+- **On Bun and Deno,** start the application with [`serve()`](#serve-on-bun-and-deno). An exported handler knows no address.
+- **On Workers,** use Cloudflare's own rate limiting. No address is known there, and a Worker's memory is not shared between its instances.
 
 ### Request log
 
@@ -151,7 +157,7 @@ What the package logs in production is one line of JSON for each entry: unexpect
 
 ## Running it
 
-**Cloudflare Workers, Deno, Bun, Vercel Edge:** export the handler.
+**Cloudflare Workers, Deno, Bun, Vercel Edge:** export the handler. On Bun and Deno, start with [`serve()`](#serve-on-bun-and-deno) instead if you use `rateLimit()` or `ctx.clientAddress`.
 
 ```typescript
 export default { fetch: app.handler };
@@ -209,6 +215,10 @@ A target that is a full address, as in `GET http://host/orders`, is treated as i
 
 When the client closes the connection before its body was read, `ctx.body()`, `request.text()` and reading `request.body` reject, so the code after them runs. Put what must always run, such as releasing a connection, in a `finally`.
 
+**You need not read a request's body.** On Node, up to 256 KiB of it is dropped, and the connection is kept. With more left, also after a 413, the client gets its answer and the connection closes.
+
+**A stream you began to read is yours after the answer, too.** Cancel it when you need no more: with over 256 KiB left, it holds up the connection's next request.
+
 For an answer:
 
 - **The length is set for you** when you return a string or a value that becomes JSON.
@@ -230,7 +240,15 @@ With a number too high, a client can choose its address. [Behind a proxy](../fra
 
 ### `serve()` on Bun and Deno
 
-micro's behaviour and middleware suites, and those of `serve()`, run on Bun 1.5.0 and Deno 2.9.9.
+micro's behaviour and middleware suites, and those of `serve()`, run on Bun 1.5.0 and Deno 2.9.9. Start the application the same way as on Node:
+
+```typescript
+import { serve } from "@expressots/micro/node";
+
+await serve(app, { port: 3000 });
+```
+
+Do not export the handler as well.
 
 On Node and Deno, pass `request.clone()` to `fetch()`, not the request a handler was given: `fetch()` refuses that one.
 
@@ -252,6 +270,12 @@ The listener gets Node's own request with its body unread. This application's mi
 
 `serve()` stops a v4 application given as `fallback: await v4.getRequestListener()`. Any other listener is yours to stop, and `toNodeHandler()` stops nothing. [Move from v4 route by route](../prologue/beside-v4.mdx) has the details: the paths that are never handed over, errors, CORS and Studio.
 
+### Studio
+
+`serve()` starts the [Studio](../studio/overview.mdx) agent by itself only where the environment is `development` and `@expressots/studio-agent` is installed. [The environment](#errors) is `micro({ environment })`, else `NODE_ENV`, else production.
+
+`serve(app, { studio: true })` starts it in any environment. `serve(app, { studio: false })`, or `EXPRESSOTS_STUDIO=false`, keeps it off. An exported handler starts none.
+
 ## Compared with `micro()` on Express
 
 | | `@expressots/micro` | `micro()` from `@expressots/adapter-express` |
@@ -262,4 +286,5 @@ The listener gets Node's own request with its body unread. This application's mi
 | Streaming | yes | not on serverless adapters |
 | Express middleware | no | yes |
 | `validateBody(schema)` | no: validate in the handler or a middleware | yes |
-| Studio, `expressots check`, `expressots inspect` | no | yes |
+| Studio | with `serve()` | yes |
+| `expressots inspect` | yes | yes |

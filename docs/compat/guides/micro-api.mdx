@@ -27,7 +27,7 @@ Micro API is a radically simplified template for building microservices with min
 | Auto-response | Return a string, object, or array; the framework calls `res.send` / `res.json` for you |
 | Auto JSON parsing | On by default |
 | Express middleware | Drop in any `RequestHandler` |
-| Studio Agent | Auto-enabled in development when the package is installed |
+| Studio Agent | Starts by itself when `@expressots/studio-agent` is installed and `NODE_ENV` is `development` or not set. `studio: { enabled: false }` or `EXPRESSOTS_STUDIO=false` keeps it off, `studio: { enabled: true }` starts it in any environment |
 | Opt-in service mesh | `CircuitBreaker`, `ServiceClient`, `ServiceDiscovery`, `ServiceProxy` (separate imports) |
 
 ## Getting Started
@@ -545,7 +545,7 @@ Make sure your API Gateway or Function URL configuration **also** lists these ty
 
 #### Content type of an answer
 
-From 4.6.2, `awsLambdaAdapter()` and [`cloudflareAdapter()`](#cloudflare-workers) keep the content type a handler sets:
+`awsLambdaAdapter()` and [`cloudflareAdapter()`](#cloudflare-workers) keep the content type a handler sets:
 
 | Sent with | Type set by the handler | Without one |
 | --- | --- | --- |
@@ -553,7 +553,7 @@ From 4.6.2, `awsLambdaAdapter()` and [`cloudflareAdapter()`](#cloudflare-workers
 | `send()` of a `Buffer` | Kept | `application/octet-stream` |
 | `json()`, or `send()` of an object | A JSON type is kept, such as `application/problem+json`. Any other becomes `application/json` | `application/json` |
 
-On Lambda, from 4.6.2, a `Buffer` without a type goes out as text when its bytes are valid UTF-8, and otherwise as base64.
+On Lambda, a `Buffer` without a type goes out as text when its bytes are valid UTF-8, and otherwise as base64.
 
 #### Lambda-only fields
 
@@ -603,7 +603,7 @@ Scaffold a Worker project directly:
 expressots new edge-api --package-manager pnpm --compat --template micro --target cloudflare
 ```
 
-Since 4.5 the Worker is built on [`@expressots/micro`](../../guides/micro-runtime.mdx), the fetch-native runtime: handlers take the Fetch `Request` and a context, and return the response. It uses only the Web APIs workerd provides, so it needs no `nodejs_compat` flag, and it builds to about **6 KiB gzipped**. The entrypoint:
+The Worker is built on [`@expressots/micro`](../../guides/micro-runtime.mdx), the fetch-native runtime: handlers take the Fetch `Request` and a context, and return the response. It uses only the Web APIs workerd provides, so it needs no `nodejs_compat` flag, and it builds to about **8 KiB gzipped**. The entrypoint:
 
 ```typescript
 import { micro } from "@expressots/micro";
@@ -688,7 +688,7 @@ Workers is not a small Node server — several of its limits change how you writ
 | --- | --- | --- | --- |
 | **Startup time** | 1 second | 1 second | The whole module scope must parse and execute in 1s — and on this target that is `micro()`, every `app.get(...)` registration, and `cloudflareAdapter()`. A scaffolded app uses a small fraction of it, but this is the budget that route registration and any top-level work draw down. Move expensive setup into a handler, or behind a lazy singleton. |
 | **Memory** | 128 MB | 128 MB | Per isolate, shared by the JS heap and any WebAssembly. This is why request bodies are capped at 1 MiB by default: Cloudflare will accept a body far larger than the isolate can hold. |
-| **Worker size** | 3 MB | 10 MB | Compressed. A Worker scaffolded since 4.5, on `@expressots/micro`, is about **6 KiB gzipped**; one on `micro()` from `@expressots/adapter-express` is about **200 KiB**, almost all of it Express. Check it with `wrangler deploy --dry-run` before adding heavy dependencies. |
+| **Worker size** | 3 MB | 10 MB | Compressed. A Worker on `@expressots/micro` is about **8 KiB gzipped**; one on `micro()` from `@expressots/adapter-express` is about **200 KiB**, almost all of it Express. Check it with `wrangler deploy --dry-run` before adding heavy dependencies. |
 | **CPU time per request** | 10 ms | 5 min (default 30 s) | Wall-clock time spent waiting on I/O does not count — only CPU. On the free plan, 10 ms is not much, so measure before assuming. |
 | **Request body** | 100 MB | 100 MB–500 MB by plan | Cloudflare's cap, not the Worker's. The framework's own `maxBodySize` (1 MiB) sits far below it deliberately; raising it toward the platform limit risks the 128 MB isolate. |
 | **Subrequests per request** | 50 | 10,000 | Every outbound `fetch()` counts. Fan-out patterns that are fine on Node will hit this. |
@@ -701,7 +701,7 @@ Two behavioural constraints have no number attached and catch people out more of
 
 #### Projects on `micro()` from `@expressots/adapter-express`
 
-Projects created before 4.5 run `micro()` from `@expressots/adapter-express` through `cloudflareAdapter`, and keep working unchanged through 4.x:
+Projects created before 4.5 run `micro()` from `@expressots/adapter-express` through `cloudflareAdapter`, and keep working with `@expressots/compat`:
 
 ```typescript
 import { micro, cloudflareAdapter } from "@expressots/adapter-express";
@@ -760,7 +760,7 @@ Read parsed data from `req.body` instead.
 
 ##### What behaves the same as Node
 
-From 4.6.2, the [content type a handler sets](#content-type-of-an-answer) is kept.
+The [content type a handler sets](#content-type-of-an-answer) is kept.
 
 `app.setErrorHandler()` and the RFC-7807 404 body with route suggestions both apply on Workers: `micro()` finalizes its middleware stack on the first request rather than inside `listen()`, so how the app is hosted makes no difference. Multiple `Set-Cookie` headers, direct `res.statusCode` assignment, and empty-body statuses (204/205/304) all behave as they do on Node.
 
