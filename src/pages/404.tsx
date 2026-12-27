@@ -3,12 +3,13 @@ import Link from "@docusaurus/Link";
 import Layout from "@theme/Layout";
 import { translate } from "@docusaurus/Translate";
 
+import { v5IsOut } from "../release";
 import styles from "./404.module.css";
 
 const suggestions: Array<{ label: string; to: string; description: string }> = [
     {
         label: "Get started",
-        to: "/docs/core/first-steps",
+        to: v5IsOut ? "/docs/intro" : "/docs/core/first-steps",
         description: "Install, run, and explore the framework",
     },
     {
@@ -22,7 +23,7 @@ const suggestions: Array<{ label: string; to: string; description: string }> = [
         description: "Local developer experience platform",
     },
     {
-        label: "What's new in v4",
+        label: v5IsOut ? "What's new in v5" : "What's new in v4",
         to: "/docs/prologue/release",
         description: "Release notes and migration guide",
     },

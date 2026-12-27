@@ -1,10 +1,11 @@
 import React from "react";
 import Link from "@docusaurus/Link";
+import { v5IsOut } from "../../release";
 import styles from "./styles.module.css";
 
 const groups = [
-    { title: "BUILD", links: [{ label: "Getting started", to: "/docs/core/first-steps" }, { label: "Documentation", to: "/" }, { label: "CLI", to: "/docs/cli/overview" }, { label: "Studio", to: "/docs/studio/overview" }] },
-    { title: "EXPLORE", links: [{ label: "For AI agents", to: "https://doc.expresso-ts.com/llms.txt" }, { label: "Framework", to: "/docs/prologue/intro" }, { label: "Release notes", to: "/docs/prologue/release" }, { label: "Upgrade guide", to: "/docs/prologue/upgrade_guide" }] },
+    { title: "BUILD", links: [{ label: "Getting started", to: v5IsOut ? "/docs/intro" : "/docs/core/first-steps" }, { label: "Documentation", to: "/" }, { label: "CLI", to: "/docs/cli/overview" }, { label: "Studio", to: "/docs/studio/overview" }] },
+    { title: "EXPLORE", links: [{ label: "For AI agents", to: "https://doc.expresso-ts.com/llms.txt" }, { label: "Framework", to: v5IsOut ? "/docs/framework/overview" : "/docs/prologue/intro" }, { label: "Release notes", to: "/docs/prologue/release" }, { label: "Upgrade guide", to: v5IsOut ? "/docs/prologue/upgrade_to_v5" : "/docs/prologue/upgrade_guide" }] },
     { title: "ECOSYSTEM", links: [{ label: "GroundZero", to: "https://gzer0.app/" }, { label: "Fieldvane", to: "https://fieldvane.tech/" }, { label: "GitHub", to: "https://github.com/expressots/expressots" }, { label: "Discord", to: "https://discord.com/invite/PyPJfGK" }] },
 ];
 

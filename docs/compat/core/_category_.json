@@ -1,5 +1,6 @@
 {
     "label": "Core",
+    "key": "compat-core",
     "position": 1,
     "link": {
         "type": "generated-index",
