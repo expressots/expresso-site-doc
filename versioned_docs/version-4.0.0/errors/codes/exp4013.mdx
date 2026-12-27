@@ -20,15 +20,20 @@ A scope given in a module, by `ProviderManager` or with `inScope()` on a binding
 
 ## Fix
 
-Keep no user's or customer's data in the provider, and pass the id in each call. `@provideSingleton()` is the same without the warning:
+Keep no user's or customer's data in the provider without its id, and pass the id in each call. This example keeps one map for each tenant. `@provideSingleton()` is the same without the warning:
 
 ```typescript
 @provideSingleton(TenantCache)
 export class TenantCache {
-    private readonly entries = new Map<string, string>();
+    private readonly tenants = new Map<string, Map<string, string>>();
 
     get(tenantId: string, key: string): string | undefined {
-        return this.entries.get(`${tenantId}:${key}`);
+        return this.tenants.get(tenantId)?.get(key);
+    }
+
+    set(tenantId: string, key: string, value: string): void {
+        const entries = this.tenants.get(tenantId) ?? new Map<string, string>();
+        this.tenants.set(tenantId, entries.set(key, value));
     }
 }
 ```
