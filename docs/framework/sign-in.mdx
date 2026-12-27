@@ -148,13 +148,15 @@ Google's `params: { hd: "example.com" }` changes only the page Google shows. To 
 A route then reads who signed in, as with any [guard](./guards.mdx):
 
 ```ts title="src/users/me.controller.ts"
-import { GET, controller, requireAuth, type Principal } from "@expressots/core";
+import { GET, controller, requireAuth, type Input } from "@expressots/core";
 import type { Account } from "../auth/account.sign-in";
+
+const Me = { guards: [requireAuth<Account>()] };
 
 @controller("/me")
 export class MeController {
-  @GET("/", { guards: [requireAuth<Account>()] })
-  me({ principal }: { principal: Principal<Account> }): Account {
+  @GET("/", Me)
+  me({ principal }: Input<typeof Me>): Account {
     return principal.details;
   }
 }

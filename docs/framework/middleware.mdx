@@ -109,15 +109,21 @@ The others are `crossOriginEmbedderPolicy`, `crossOriginOpenerPolicy`, `originAg
 `rateLimit()` from `@expressots/micro/node` answers a client past 100 requests a minute with 429, a problem document with `Retry-After`. It runs before guards, schemas and the handler. Put it on the routes that need it, such as sign-in, not on the whole application: people behind one address share a limit.
 
 ```ts
-import { POST, controller, inject } from "@expressots/core";
+import { POST, controller, inject, type Input } from "@expressots/core";
 import { rateLimit } from "@expressots/micro/node";
+
+const SignIn = {
+  public: true,
+  body: SignInSchema,
+  middleware: [rateLimit({ windowMs: 60_000, max: 10 })],
+};
 
 @controller("/sessions")
 export class SessionController {
   private readonly openSession = inject(OpenSessionUseCase);
 
-  @POST("/", { public: true, body: SignInSchema, middleware: [rateLimit({ windowMs: 60_000, max: 10 })] })
-  signIn({ body }: { body: SignInDTO }): Promise<Session> {
+  @POST("/", SignIn)
+  signIn({ body }: Input<typeof SignIn>): Promise<Session> {
     return this.openSession.execute(body);
   }
 }

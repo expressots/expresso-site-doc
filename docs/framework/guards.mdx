@@ -15,7 +15,7 @@ description: Authentication, guards in route options, the typed principal, deny 
 ```ts title="src/app.ts"
 import {
   controller, createApp, createModule, GET, inject, provideSingleton, requireAuth,
-  type Authenticator, type Identity, type Principal,
+  type Authenticator, type Identity, type Input,
 } from "@expressots/core";
 
 interface Account {
@@ -43,10 +43,12 @@ export class KeyAuth implements Authenticator<Account> {
   }
 }
 
+const Me = { guards: [requireAuth<Account>()] };
+
 @controller("/users")
 export class UserController {
-  @GET("/me", { guards: [requireAuth<Account>()] })
-  me({ principal }: { principal: Principal<Account> }): Account {
+  @GET("/me", Me)
+  me({ principal }: Input<typeof Me>): Account {
     return principal.details;
   }
 }
@@ -78,25 +80,30 @@ v4's `AuthProvider.getUser()` returns an anonymous principal for a caller who is
 ## Guards
 
 ```ts
-@GET("/me", { guards: [requireAuth<Account>()] })
-me({ principal }: { principal: Principal<Account> }): Account {
+const Me = { guards: [requireAuth<Account>()] };
+const Remove = { params: UserParamsSchema, guards: [requireRoles("admin")] };
+
+@GET("/me", Me)
+me({ principal }: Input<typeof Me>): Account {
   return principal.details;
 }
 
-@DELETE("/:id", { params: UserParamsSchema, guards: [requireRoles("admin")] })
-remove({ params }: { params: UserParamsDTO }): void {}
+@DELETE("/:id", Remove)
+remove({ params }: Input<typeof Remove>): void {}
 ```
+
+`Input<typeof Me>` is [the handler's type](./routes.mdx#the-handlers-type), made from the route's options.
 
 | Guard | Lets through |
 | ----- | ------------ |
 | `requireAuth<T>()` | Any authenticated caller |
-| `requireRoles(...roles)` | A caller holding one of the roles, as v4's `RequireRoles` |
+| `requireRoles<T>(...roles)` | A caller holding one of the roles, as v4's `RequireRoles` |
 | `combineGuards(...guards)` | A request every guard lets through, as in v4 |
 | `anyGuards(...guards)` | A request some guard lets through |
 
 ## The principal is typed by the guard
 
-On a route with guards in its options, the handler's `principal` is `Principal<T>` and always present. With several guards, each one's type is kept: an untyped guard beside `requireAuth<Account>()` leaves `Principal<Account>`. Without them, it is `Principal | undefined`. A handler that asks for `Principal<Account>` on a route with no guard does not compile, so a forgotten guard is caught by the compiler, not in production.
+On a route with guards in its options, the handler's `principal` is `Principal<T>` and always present. With two guards in a `const`, each names the type: `[requireAuth<Account>(), requireRoles<Account>("admin")]`. Without guards, it is `Principal | undefined`. A handler that asks for `Principal<Account>` on a route with no guard does not compile, so a forgotten guard is caught by the compiler, not in production.
 
 The principal is plain data:
 
@@ -190,8 +197,10 @@ v4's `canActivate()` may return a `GuardResult`. In v5 that is an object like an
 Whether a caller owns a resource is checked in the use case, after the route's schemas have checked the identifier:
 
 ```ts
-@DELETE("/:id", { params: OrderParamsSchema, guards: [requireAuth<Account>()] })
-remove({ params, principal }: { params: OrderParamsDTO; principal: Principal<Account> }): Promise<void> {
+const Remove = { params: OrderParamsSchema, guards: [requireAuth<Account>()] };
+
+@DELETE("/:id", Remove)
+remove({ params, principal }: Input<typeof Remove>): Promise<void> {
   return this.deleteOrder.execute(params.id, principal.details.id);
 }
 

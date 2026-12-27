@@ -59,7 +59,7 @@ expressots g s order-list get
 src/order/
 ├── create/
 │   ├── create.controller.ts   # @controller("/order/create") + @POST("/", { body, status: 201 })
-│   └── create.dto.ts          # CreateRequestSchema (zod), CreateRequestDTO, CreateResponseDTO
+│   └── create.dto.ts          # CreateRequestSchema (zod), CreateResponseDTO
 ├── list/
 │   └── …                      # @controller("/order/list") + @GET("/")
 └── order.module.ts            # createModule([CreateController, ListController])
@@ -69,24 +69,26 @@ src/app.ts                     # createApp([..., OrderModule], …)
 The first command writes the module. The next ones add their controller to it.
 
 ```ts title="src/order/create/create.controller.ts"
-import { POST, StatusCode, controller } from "@expressots/core";
+import { POST, StatusCode, controller, type Input } from "@expressots/core";
 import {
     CreateRequestSchema,
-    type CreateRequestDTO,
     type CreateResponseDTO,
 } from "./create.dto";
 
+const Route = { body: CreateRequestSchema, status: StatusCode.Created };
+
 @controller("/order/create")
 export class CreateController {
-    @POST("/", { body: CreateRequestSchema, status: StatusCode.Created })
-    execute({ body }: { body: CreateRequestDTO }): CreateResponseDTO {
+    @POST("/", Route)
+    execute({ body }: Input<typeof Route>): CreateResponseDTO {
         return { message: "Create", ...body };
     }
 }
 ```
 
+- **`Input<typeof Route>`** is [the handler's type](../framework/routes.mdx#the-handlers-type), made from the options in `Route`.
 - `put` and `patch` write `/:id` with a params schema and a body. `delete` writes `/:id` and answers 204.
-- **The route is behind the application's guards.** In a new project that is `requireAuth()`, so it answers 401 without a caller. Add `{ public: true }` to its options to open it.
+- **The route is behind the application's guards.** In a new project that is `requireAuth()`, so it answers 401 without a caller. To open it, add `public: true` to `Route`, or write `@GET("/", { public: true })` for a `get`.
 - **The route has the folders and the name:** `billing/invoice` gets `/billing/invoice`. If the project already answers it with the same method, the command writes nothing and prints one that works, because the application would not start with both ([EXP1009](../errors/codes/exp1009.mdx)).
 - **A route that another one would take** is listed before it, such as `/order/list` before `/order/:id`. If that needs another order of the modules, the command writes nothing and names what to change in `createApp()`.
 - **The CLI edits `app.ts` and a module file only when it can read them.** If not, it writes the new files and prints the lines to add.
@@ -115,6 +117,12 @@ Give `execute()` the parameters it needs, and call it from the controller:
 
 ```ts title="src/order/create/create.controller.ts"
 private readonly create = inject(CreateUseCase);
+```
+
+If it takes the body, export the body's type from the DTO file:
+
+```ts title="src/order/create/create.dto.ts"
+export type CreateRequestDTO = z.infer<typeof CreateRequestSchema>;
 ```
 
 ## Path forms

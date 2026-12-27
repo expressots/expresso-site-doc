@@ -39,16 +39,16 @@ npx expressots generate service hello get
 This writes a controller, its DTO and its module in `src/hello/`, and adds the module to `src/app.ts`. Change the controller to this:
 
 ```ts title="src/hello/hello.controller.ts"
-import { GET, controller } from "@expressots/core";
+import { GET, controller, type Input } from "@expressots/core";
 import { z } from "zod";
 import type { HelloResponseDTO } from "./hello.dto";
 
-const HelloParams = z.object({ name: z.string().min(2) });
+const Greet = { params: z.object({ name: z.string().min(2) }), public: true };
 
 @controller("/hello")
 export class HelloController {
-    @GET("/:name", { params: HelloParams, public: true })
-    greet({ params }: { params: z.infer<typeof HelloParams> }): HelloResponseDTO {
+    @GET("/:name", Greet)
+    greet({ params }: Input<typeof Greet>): HelloResponseDTO {
         return { message: `Hello, ${params.name}` };
     }
 }
@@ -59,29 +59,30 @@ curl http://localhost:3000/api/hello/Ada   # {"message":"Hello, Ada"}
 curl http://localhost:3000/api/hello/A     # 400: the answer names the field and the reason
 ```
 
-The handler takes one object. Each part of it, such as `params` or `body`, is checked by the schema in the route's options. What the handler returns is the response.
+The handler takes one object. Each part of it, such as `params` or `body`, is checked by the schema in the route's options, and [`Input<typeof Greet>`](./framework/routes.mdx#the-handlers-type) takes the handler's type from there. What the handler returns is the response.
 
 ## A guarded route
 
 `src/app.ts` has `guards: [requireAuth()]`, so every route needs a caller. `public: true` opened the one above. Add a route that knows who is calling:
 
 ```ts title="src/hello/hello.controller.ts"
-import { GET, controller, requireAuth, type Principal } from "@expressots/core";
+import { GET, controller, requireAuth, type Input } from "@expressots/core";
 import { z } from "zod";
 import type { Account } from "../auth/token.authenticator";
 import type { HelloResponseDTO } from "./hello.dto";
 
-const HelloParams = z.object({ name: z.string().min(2) });
+const Me = { guards: [requireAuth<Account>()] };
+const Greet = { params: z.object({ name: z.string().min(2) }), public: true };
 
 @controller("/hello")
 export class HelloController {
-    @GET("/", { guards: [requireAuth<Account>()] })
-    me({ principal }: { principal: Principal<Account> }): HelloResponseDTO {
+    @GET("/", Me)
+    me({ principal }: Input<typeof Me>): HelloResponseDTO {
         return { message: `Hello, ${principal.details.name}` };
     }
 
-    @GET("/:name", { params: HelloParams, public: true })
-    greet({ params }: { params: z.infer<typeof HelloParams> }): HelloResponseDTO {
+    @GET("/:name", Greet)
+    greet({ params }: Input<typeof Greet>): HelloResponseDTO {
         return { message: `Hello, ${params.name}` };
     }
 }
