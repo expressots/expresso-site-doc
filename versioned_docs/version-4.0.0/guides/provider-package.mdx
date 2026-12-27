@@ -233,16 +233,19 @@ export class App extends AppExpress {
 If your provider talks to a network resource, implement [`IHealthCheck`](../features/health-monitoring.mdx#b-ihealthcheck-providers) so consuming apps can include it in their `/health` endpoint for free:
 
 ```typescript
-import { IHealthCheck, HealthCheckResult } from "@expressots/core";
+import { IHealthCheck, HealthCheckResult, Logger } from "@expressots/core";
 
 export class CacheProvider implements IHealthCheck {
+    private readonly logger = new Logger();
+
     async healthCheck(): Promise<HealthCheckResult> {
         const start = Date.now();
         try {
             await this.client.ping();
             return { status: "healthy", latency: Date.now() - start };
         } catch (err) {
-            return { status: "unhealthy", message: (err as Error).message };
+            this.logger.error("Cache check failed", "CacheProvider", err);
+            return { status: "unhealthy", message: "The cache cannot be reached" };
         }
     }
 }
