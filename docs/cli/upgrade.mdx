@@ -142,7 +142,7 @@ What the code becomes:
 
 - **A PUT, PATCH or DELETE route without `@Http()`** gets `status: 204` if it may return a value, because v4 dropped that value. The report lists these routes. See [PUT, PATCH and DELETE](../prologue/migrate-to-v5.mdx#put-patch-and-delete).
 - **A route marked `@Http(204)`** gets `status: 204` too, and its answer stays empty, whatever the handler returns.
-- **Path parameters and query values** get a schema where the project has zod 3.24 or later: `id: number` becomes `z.coerce.number()`, so `/abc` answers 400.
+- **Path parameters and query values** get a schema where the project has zod 3.24 or later: `id: number` becomes `z.coerce.number()`, so `/abc` answers 400. A query value is optional in its schema and in its type, so a handler that does not allow for a missing one is blocked until it does.
 - **A guard class** moves if it reads only the caller and the path. One that reads the caller refuses an anonymous one first, with 401. For an interceptor class, see [Interceptors](#interceptors).
 - **Callers.** v4 refused whom `principal.isAuthenticated()` refused. v5 signs in every caller `authenticate()` returns, so return `undefined` for every caller `isAuthenticated()` answered no for. [`auth-provider`](../prologue/migrate-to-v5.mdx#auth-provider) reminds you of this until the guarded routes are written.
 - **In a guard, `await context.principal.isAuthenticated()`** becomes `context.principal !== undefined`. If your v4 method asks more, for example whether the account is locked, the guard is blocked. Ask that in `getUser()` and return the anonymous principal for such a caller, and run `upgrade` again. A question you move into `getUser()` belongs in `authenticate()` too, as does the look at the id: `upgrade` cannot check that.
@@ -193,7 +193,7 @@ On v4 and v5: 12 files written. It compiles, and both halves pass expressots che
 - **It moves the modules that are ready.** The others stay on v4, and the report says what blocks each.
 - **Some findings hold back every file:** one on the application itself, such as Express middleware in `configureServices()`, and [`unlisted-controller`](../prologue/migrate-to-v5.mdx#unlisted-controller).
 - **Commit first.** git must have every file it changes, as it is now. A file that is a link is refused.
-- **`expressots check` must pass before the change,** and for both halves after it. If that fails, a write fails or you press Ctrl+C, every file goes back byte for byte. A file someone saved in the meantime is left alone and named.
+- **`expressots check` must pass before the change,** and for both halves after it. `check` and `inspect` cover both while modules stay on v4, and the JSON marks v4's with `v4`. If that fails, a write fails or you press Ctrl+C, every file goes back byte for byte. A file someone saved in the meantime is left alone and named.
 - **If the machine stops midway,** run `git restore .`, and delete `src/env.ts` if it is new.
 - **It never installs.** After each `--write`, run the install command that it prints under `Next:`, then your tests. `git diff` shows every change.
 - **`@expressots/micro` must be installed.** If the command says it is not, install it at the version of `@expressots/core`, commit, and run it again.

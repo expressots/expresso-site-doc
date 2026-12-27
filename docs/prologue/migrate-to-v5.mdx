@@ -58,7 +58,7 @@ The routes that only this middleware kept closed stay on v4 until there is an `A
 - **Its name or its package says so,** such as `requireLogin`, `passport` or `express-jwt`.
 - **Its code answers 401 or 403.** `upgrade` reads the code of your project, not that of packages.
 - **It is of a package `upgrade` does not know,** such as `doorman()`: it may refuse callers. Packages that ask nobody who they are do not count, such as `compression`, `morgan`, `helmet`, `cors`, `cookie-parser`, `body-parser`, `multer` and `express-rate-limit`.
-- **It is a function of your project that can end a request without passing it on,** and so may keep callers out: with a 404, a redirect or an error, or where it does not call `next()`. Code that `upgrade` cannot read, such as `handlers[0]`, counts too.
+- **It is a function of your project that can end a request without passing it on,** and so may keep callers out: with a 404, a redirect or an error, also one that a function it calls throws, or where it does not call `next()`. Code that `upgrade` cannot read, such as `handlers[0]`, counts too.
 
 The last two hold back ordinary middleware as well: one of a package that only sets a header, a health answer, a maintenance page, a redirect to HTTPS, a cache, or a rate limit or CORS written by hand. A function that always calls `next()` and sends nothing, such as a logger, does not count.
 
@@ -101,13 +101,13 @@ A route marked `@Http(204)` gets `status: 204` too, and is not listed.
 
 v4 sorted the guards of a controller and its route together by `priority`, with `@RequireRoles()` and `@RequireAuthentication()` at 100. v5 asks for the caller, then runs the controller's guards, then the route's. The same callers get in, but a guard may run for callers it did not see before, or no longer see some.
 
-From 4.6.2, `expressots upgrade` names what changes:
+`expressots upgrade` names what changes:
 
 - **[`express-interceptor`](#express-interceptor)** names the interceptors on routes with guards.
 - **[`guard-status`](#guard-status)** names each route guard that ran before one of the controller. To keep v4's order, move the controller's guard to every one of its routes, in the order the finding gives. **A route without it is open**, so check each one, and those you add later. The order among the guards of one route is kept.
 - **[`unknown-code`](#unknown-code)** stops where a priority that matters can't be read from the code: the class sets it in code, or a decorator on the field may. Write `priority = 10` in the class without a decorator, or `@Guard({ priority: 10 })` on the class, and remove what else sets it.
 
-If `upgrade` says, from 4.6.2, that two changes meet on a line, run your formatter on that file and start it again.
+If `upgrade` says that two changes meet on a line, run your formatter on that file and start it again.
 
 ## Behind a proxy
 
@@ -117,7 +117,7 @@ v4's `this.setTrustProxy(1);` becomes an option of `serve()`:
 void serve(app, { port, trustProxy: 1 });
 ```
 
-From 4.6.2, `expressots upgrade` moves it if it is the only `setTrustProxy` in the project and a plain statement directly in `globalConfiguration()` or `configureServices()`, with nothing before it that can return, throw, wait or call your own code. The value has to be fixed in the source: a number, `false`, a list of strings written in place, or a `const` that is such a number or `false`.
+`expressots upgrade` moves it if it is the only `setTrustProxy` in the project and a plain statement directly in `globalConfiguration()` or `configureServices()`, with nothing before it that can return, throw, wait or call your own code. The value has to be fixed in the source: a number, `false`, a list of strings written in place, or a `const` that is such a number or `false`.
 
 Any other call stops with [`trust-proxy`](#trust-proxy), which names every use. Do that step first: leave one plain statement with the value v4 ends up with, then run `upgrade` again. v4 counts the last call that runs. Where it ran no call, Express's own `trust proxy` counts if you set it, and else the value is `false`. `upgrade` suggests no value, because a wrong one lets clients choose their own address.
 
@@ -127,7 +127,7 @@ Any other call stops with [`trust-proxy`](#trust-proxy), which names every use. 
 2. Run `upgrade` again.
 3. Once no module is left on v4, write the expression into `trustProxy` of `serve()` by hand, and make sure that the variable has its final value before `serve()` runs.
 
-**While some modules stay on v4**, keep `setTrustProxy()` and `trustProxy` the same; from 4.6.2, `upgrade` stops where they differ. If only `serve()` has `trustProxy`, `upgrade` leaves it as it is, and it counts for every module that moves.
+**While some modules stay on v4**, keep `setTrustProxy()` and `trustProxy` the same: `upgrade` stops where they differ. If only `serve()` has `trustProxy`, `upgrade` leaves it as it is, and it counts for every module that moves.
 
 **Express's own `app.set("trust proxy", …)`** is not converted. Write `setTrustProxy()` with the number of proxies in front, or all their addresses; `disable` is `false`, and `true` has no counterpart. The two differ where an entry of `X-Forwarded-For` has a port or is no address, and where there are fewer entries than proxies. Compare `req.ip` on v4 before and after the switch. Take Express's line out once `setTrustProxy()` has the value: beside it, the call stays blocked.
 
@@ -163,11 +163,14 @@ With an authenticator, the application gets `guards: [requireAuth()]`, and each 
 These answers change in every project, and no finding names them:
 
 - **A body that is broken JSON** answers 400 with a problem document. v4 answered 500 where `setErrorHandler()` is called without `problemJson: true`, or with `enableExceptionFilters: true`. Where it is not called, v4 answered 400, in production with an HTML page.
+- **The JSON body `null`** still answers 400, now as a validation error, [EXP3003](../errors/codes/exp3003.mdx). v4 said that the body could not be parsed.
+- **A body over 1 MB** answers 413 where v4 was not told to read bodies, as in the two application templates. v4 answered 400 there, to a body of any size.
 - **The `content-type` of a JSON answer** has no `charset=utf-8`. JSON is always UTF-8.
 - **`OPTIONS` that is no preflight,** such as one without an `Origin`, answers 200 with `Allow` once no module is on v4. v4 with CORS answered 204. A preflight still gets 204.
 - **The message of an `AppError`** is in `detail`, and `title` has the name of the status, also where an exception filter of v4 had the message in `title`.
 - **A redirect** written as a `Response` has no body. Express sent a line of text.
-- **`ETag` goes,** so `If-None-Match` gets the whole answer again, not 304. `X-Powered-By` goes too.
+- **`ETag` goes,** so `If-None-Match` gets the whole answer again, not 304.
+- **`X-Powered-By` goes.** No answer has it.
 
 ## Findings
 
@@ -175,7 +178,7 @@ A finding that is blocked keeps its module on v4. One that is changed does not. 
 
 ### agents-file
 
-Changed. `AGENTS.md` teaches v4. Take the one of the [v5 template](https://github.com/expressots/expressots/blob/main/templates/v5-preview/AGENTS.md).
+Changed. `AGENTS.md` teaches v4. Take the two files of the v5 template: [`AGENTS.md`](https://github.com/expressots/expressots/blob/main/templates/v5-preview/AGENTS.md), and [`docs/agents.md`](https://github.com/expressots/expressots/blob/main/templates/v5-preview/docs/agents.md) for what only some changes need.
 
 ### app-hook
 
@@ -230,7 +233,7 @@ Changed. v4 made a controller per request; v5 makes one per application. A contr
 
 ### empty-get
 
-Blocked. A `GET` can return `undefined` or `null`. v4 answers 404. v5 answers 204, or 200 with `null`, unless the route has `@Http(204)`. Throw instead: `throw new AppError("No such user", StatusCode.NotFound)`.
+Blocked. A `GET` can return `undefined` or `null`. v4 answers 404. v5 answers 204, or 200 with `null`, unless the route has `@Http(204)`. Throw instead: `throw new AppError("No such user", StatusCode.NotFound)`. This includes a handler that returns the promise of a library, such as Prisma's `findUnique()`, which gives `null` where it finds nothing.
 
 Changed, not blocked, where the handler returns `any`: declare its return type.
 
@@ -252,7 +255,7 @@ Changed, for every application. Without `problemJson: true`, errors were `{ code
 
 ### event-options
 
-Blocked. v5's events have only `priority`, and only `emit()`. Retry inside `handle()` or use a queue, test a condition in `handle()`, and write one handler per event.
+Blocked. v5's events have only `priority`, and only `emit()`. Retry inside `handle()` or use a queue, test a condition in `handle()`, and write one handler per event. v5 has no `EventRecorder`: in a test, replace a handler or a provider and look at its calls.
 
 ### express-guard
 
@@ -268,7 +271,7 @@ Blocked too where the order of a route's interceptors depends on a call `upgrade
 
 Changed where it catches the handler's errors and throws them again: check that its code may run for each of them.
 
-Changed too, from 4.6.2, on a route with guards: the interceptor no longer sees the callers they refuse. See [The order of guards and interceptors](#the-order-of-guards-and-interceptors).
+Changed too on a route with guards: the interceptor no longer sees the callers they refuse. See [The order of guards and interceptors](#the-order-of-guards-and-interceptors).
 
 ### express-middleware
 
@@ -279,6 +282,7 @@ v5 does not run this middleware. **If it [counts as authentication](#what-counts
 **For the whole application,** blocked for middleware `upgrade` does not replace. Accept the loss by the name the finding gives, such as `--without rate-limit`. Then:
 
 - **A rate limit:** once upgraded, put [`rateLimit()`](../framework/middleware.mdx#rate-limit) on single routes such as sign-in: `@POST("/sign-in", { middleware: [rateLimit()] })`. Behind a proxy, set [`trustProxy`](../framework/middleware.mdx#behind-a-proxy) in `serve()`, or all clients share one limit.
+- **A rate limit, a session or lusca whose package is missing:** if `package.json` does not name the package either, v4 ran without it. The finding is then changed, not blocked, and says what to write in v5 to have one. If `package.json` names it and it is not installed, the finding is blocked: install the packages and run `upgrade` again.
 - **`morgan` or `pino-http`:** once upgraded, add [`requestLog()`](../framework/middleware.mdx#request-log) to the `middleware` of `createApp()`.
 - **Exception filters or an error handler** in `setErrorHandler()`: v5 has no place for them. Throw `new AppError(message, status)` where one chose the answer, then take them out.
 - **Anything else:** do it in your proxy, or write `(request, ctx, next)` middleware.
@@ -309,7 +313,7 @@ A rate limit on a single route can stay until the v5 route has its own:
 - `secureHeaders()` sends four headers. Give it a value for others, such as `contentSecurityPolicy: {}` for helmet's policy.
 - Where v4 named no origin, `upgrade` writes no `cors()`. If a page of another website calls your API, name it in `cors({ origin })`.
 - `cors({ origin: "*" })` lets every website read the answers, without cookies. Name your own websites, unless the API is public. If your pages send cookies, use `cors({ origin: "https://app.example.com", credentials: true })`.
-- `cors()` is left out if the `cors` package is not installed, since v4 sent no header either.
+- `cors()` is left out if the `cors` package is not installed, since v4 sent no header either. Without `helmet`, v4 sent none of its headers, and the finding says so.
 - A `createApp()` you already have must have them in its `middleware`. If it does not, the finding is blocked: add what it names.
 
 ### express-response
@@ -320,11 +324,11 @@ To keep headers, a file name, a cookie or a redirect, return `new Response(body,
 
 ### guard-status
 
-Changed. An anonymous caller whom a guard refused with 403 gets 401. So does one who reached a handler that takes the caller, on a route whose guards do not ask for one.
+Changed. An anonymous caller whom a guard refused with 403 gets 401. So does one who reached a handler that takes the caller, on a route whose guards do not ask for one. The finding says which callers got 403 with 4.x, and which with `@expressots/compat` 5.
 
 A guard that throws answered 403 for any error. v5 answers an `AppError` with its own status, and any other error with 500. Return `false` to refuse.
 
-From 4.6.2, it also names each route guard that ran before one of the controller. See [The order of guards and interceptors](#the-order-of-guards-and-interceptors).
+It also names each route guard that ran before one of the controller. See [The order of guards and interceptors](#the-order-of-guards-and-interceptors).
 
 ### legacy-decorators
 
@@ -411,7 +415,7 @@ Changed. `shutdown(signal)` gets no argument in v5. Do the same for every signal
 
 ### string-html
 
-Changed. A returned string was sent as `text/html` and becomes `text/plain`. For HTML, return `new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })`. A returned `Buffer` was sent as `application/octet-stream` and gets no `content-type`: return a `Response` that has it.
+Changed. A returned string was sent as `text/html` and becomes `text/plain`. For HTML, return `new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })`. A returned `Buffer` is sent as `application/octet-stream`, as in v4.
 
 ### string-token
 
@@ -421,7 +425,7 @@ A token v4 binds itself, such as `"IPermissionService"`, has no class in your pr
 
 ### trust-proxy
 
-New in 4.6.2. Blocked where `setTrustProxy()` cannot become the `trustProxy` of `serve()`, or where the two differ. The finding names every use. [Behind a proxy](#behind-a-proxy) says what moves and what to write.
+Blocked where `setTrustProxy()` cannot become the `trustProxy` of `serve()`, or where the two differ. The finding names every use. [Behind a proxy](#behind-a-proxy) says what moves and what to write.
 
 Changed where only code outside the application class's file sets Express's own `trust proxy`: `upgrade` does not convert it, so check whether v5 needs a `trustProxy`.
 
@@ -443,9 +447,9 @@ Blocked. `upgrade` does not know this shape and does not guess. The finding name
 
 **An import that comes too late.** An `import "./env"` below that of `./app` in `main.ts` loads `.env` after v5 has built the application. Make it the first import, with an empty line after it.
 
-**A priority that cannot be read,** from 4.6.2, where it decides the order of a route's guards. Write it [as a number](#the-order-of-guards-and-interceptors).
+**A priority that cannot be read,** where it decides the order of a route's guards. Write it [as a number](#the-order-of-guards-and-interceptors).
 
-**Two changes that meet on a line,** from 4.6.2. Run your formatter on that file and start `upgrade` again.
+**Two changes that meet on a line.** Run your formatter on that file and start `upgrade` again.
 
 It also reports a `createApp()` it cannot add to: `app` and `App` must both be in `src/app.ts`, with the same prefix.
 
@@ -467,11 +471,15 @@ Changed. While modules stay on v4, `createTestApp(App)` starts v4's half alone, 
 
 [`createTestApp(app)`](../framework/testing.mdx) keeps the assertions. Update those on an answer another finding names, and replace providers with `createTestApp(app, { mockProviders })`.
 
+**Tests that stay on v4's helpers.** `upgrade` writes them for core 5, and takes out what it has no place for: `setupExpressoTSMatchers()` where no test uses a matcher, `autoCleanup: false` and `shutdown: true`. A test that uses more, or reads `container` or `port` of `createTestApp()`, stays as it is and keeps `@expressots/compat` in the project. The finding says what to write instead.
+
 **Tests that pass `env`.** `app.ts` builds the v5 application when it is imported, before `createTestApp()` sets `env`. Set those variables at the top of `jest.config.ts`, below its imports, as [Testing](../framework/testing.mdx#set-variables) does. This works for v4's half and v5's. The finding writes the lines for you:
 
 ```ts title="jest.config.ts"
 process.env.API_KEY = "abc";
 ```
+
+If a test makes a value itself, such as a random secret, make it there too, and let the test read it from `process.env`.
 
 Where the config is JSON, or Vitest's, the finding names a file for `setupFiles` instead.
 

@@ -14,7 +14,7 @@ A v4 application does not have to switch to v5 in one step. On Node, `serve()` t
 | No v5 route matches | The fallback |
 | No v5 route matches, and there is no `fallback` | v5, with the 404 problem document |
 
-`fallback` is new in 4.6. It works on Node only: Workers and the other Fetch runtimes have no Node request to pass on.
+`fallback` works on Node only: Workers and the other Fetch runtimes have no Node request to pass on.
 
 ## Let `upgrade` write it
 
@@ -147,7 +147,7 @@ import { loadEnvSync } from "@expressots/core";
 loadEnvSync();
 ```
 
-`main.ts` starts the v4 application with `getRequestListener()`, new in 4.6.0, and gives `serve()` the listener it returns:
+`main.ts` starts the v4 application with `getRequestListener()` and gives `serve()` the listener it returns:
 
 ```ts title="src/main.ts"
 import "./env"; // loads .env before app.ts builds the application
@@ -194,7 +194,7 @@ Methods move one at a time: v5 can answer `GET /api/users/:id` while v4 still an
 
 ## What the fallback receives
 
-Node's own `IncomingMessage` and `ServerResponse`, with the URL and headers as they were sent and the body unread. From 4.6.2, a request whose target is a full address, such as `GET http://host/orders`, arrives as its path, `/orders`. v4's body parsers, uploads and streams work unchanged.
+Node's own `IncomingMessage` and `ServerResponse`, with the URL and headers as they were sent and the body unread. A request whose target is a full address, such as `GET http://host/orders`, arrives as its path, `/orders`. v4's body parsers, uploads and streams work unchanged.
 
 - **v5 middleware runs first, for every request,** and can refuse one before v4 sees it.
 - **It must not read the body** of a request it lets through to v4: that request is answered with a 500 whose message says so. Read the body in a handler or in a route's own middleware.
@@ -245,7 +245,7 @@ Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4'
 
 ## Studio
 
-`serve()` starts the Studio agent in development, and the v4 application starts none, so `setStudio()` has no effect in it. The agent's map shows v5's routes alone. Since 4.6.1 it also records what the v4 application answers, when that is given as `fallback: await v4.getRequestListener()`. Any other listener needs the agent's middleware.
+`serve()` starts the Studio agent in development, and the v4 application starts none, so `setStudio()` has no effect in it. The agent's map shows v5's routes alone. It also records what the v4 application answers, when that is given as `fallback: await v4.getRequestListener()`. Any other listener needs the agent's middleware.
 
 `serve(app, { studio: false })` or `EXPRESSOTS_STUDIO=false` turns it off.
 

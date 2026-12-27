@@ -52,7 +52,9 @@ my-api/
 ```
 
 - **It needs Node.js 22.9 or later.**
-- **`new` writes `.env`** with a random `ADMIN_TOKEN` and `MEMBER_TOKEN`, so `npm run dev` starts at once. These are the two tokens the demo sign-in accepts. The application does not start while one is missing or shorter than 32 bytes. In production, set both in the environment.
+- **`new` writes `.env`** with the tokens of two demo users: `ADMIN_TOKEN` for Ada, an admin, and `MEMBER_TOKEN` for Bo, a member. Both are random, so `npm run dev` starts at once. The application does not start while one is missing or shorter than 32 bytes. In production, set both in the environment.
+- **`npm run studio`,** in a second terminal, opens [Studio](../studio/overview.mdx) at `http://localhost:3333` while `npm run dev` runs.
+- **`npm run prod` reads `.env`.** On Node.js, [`expressots prod`](./running.mdx) does not: set the variables in the environment.
 - **`.env` is in `.gitignore`,** and on Linux and macOS only you can read it.
 - **[`expressots generate`](./generate.mdx) writes v5 code** in this project.
 - **`npm test` runs [`expressots check`](./check.mdx) first,** then the tests.
