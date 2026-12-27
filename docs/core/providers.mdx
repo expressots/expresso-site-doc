@@ -192,6 +192,7 @@ import {
     IProvider,
     IHealthCheck,
     HealthCheckResult,
+    Logger,
 } from "@expressots/core";
 import nodemailer from "nodemailer";
 import type Transporter from "nodemailer/lib/mailer";
@@ -202,6 +203,7 @@ export class EmailProvider implements IProvider, IHealthCheck {
     readonly version = "1.0.0";
     readonly description = "SMTP email delivery";
 
+    private readonly logger = new Logger();
     private transporter: Transporter;
 
     constructor() {
@@ -230,10 +232,11 @@ export class EmailProvider implements IProvider, IHealthCheck {
             await this.transporter.verify();
             return { status: "healthy", latency: Date.now() - started };
         } catch (error) {
+            this.logger.error("SMTP check failed", "EmailProvider", error);
             return {
                 status: "unhealthy",
                 latency: Date.now() - started,
-                message: error instanceof Error ? error.message : String(error),
+                message: "The mail server cannot be reached",
             };
         }
     }

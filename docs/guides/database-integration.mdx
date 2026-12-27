@@ -255,7 +255,7 @@ import type { HealthCheckResult, IHealthCheck } from "@expressots/core";
 
 @provideSingleton(PostgresProvider)
 export class PostgresProvider implements IBootstrap, IShutdown, IHealthCheck {
-    // ...bootstrap / shutdown...
+    // ...pool, logger, bootstrap / shutdown...
 
     async healthCheck(): Promise<HealthCheckResult> {
         const start = Date.now();
@@ -263,7 +263,8 @@ export class PostgresProvider implements IBootstrap, IShutdown, IHealthCheck {
             await this.pool.query("SELECT 1");
             return { status: "healthy", latency: Date.now() - start };
         } catch (err) {
-            return { status: "unhealthy", message: (err as Error).message };
+            this.logger.error("Postgres check failed", "PostgresProvider", err);
+            return { status: "unhealthy", message: "Postgres cannot be reached" };
         }
     }
 }

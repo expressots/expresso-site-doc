@@ -59,18 +59,17 @@ import { DatabaseError } from "../errors/database-error";
 @Catch(DatabaseError)
 export class DatabaseErrorFilter extends BaseExceptionFilter {
     catch(exception: DatabaseError, context: ExceptionContext): void {
+        // The exception's message is for the log, not for the caller.
         this.logError(exception, context);
 
-        const status =
-            exception.code === "DUPLICATE_KEY"
-                ? StatusCode.Conflict
-                : StatusCode.InternalServerError;
+        const duplicate = exception.code === "DUPLICATE_KEY";
+        const status = duplicate ? StatusCode.Conflict : StatusCode.InternalServerError;
 
         this.sendErrorResponse(context, status, {
             type: "https://api.example.com/errors/database",
             title: "Database error",
             status,
-            detail: exception.message,
+            detail: duplicate ? "This record already exists" : "Something went wrong",
             instance: context.request.path,
             code: exception.code,
         });
@@ -209,9 +208,7 @@ export class FallbackFilter extends BaseExceptionFilter {
             type: "https://api.example.com/errors/internal",
             title: "Internal server error",
             status: StatusCode.InternalServerError,
-            detail: process.env.NODE_ENV === "production"
-                ? "Something went wrong"
-                : error.message,
+            detail: "Something went wrong",
             instance: context.request.path,
         });
     }
