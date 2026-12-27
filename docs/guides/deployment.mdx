@@ -57,10 +57,13 @@ This emits, in your project root:
   `node_modules`.
 - `docker-compose.yml`: orchestrates your app and (when detected)
   Postgres / Redis services.
-- `.dockerignore`: keeps `node_modules/`, `dist/`, IDE metadata and the
-  `.env` files of the project folder out of the build. The development
-  image has rules of its own: see
-  [Variables and env files](#variables-and-env-files).
+- `.dockerignore`: keeps `node_modules/`, `dist/` and IDE metadata out of
+  the build, and the env files, `.dev.vars`, `*.pem` and `*.key` of every
+  folder. The development image has rules of its own: see
+  [Variables and env files](#variables-and-env-files). A certificate that
+  the application reads
+  [needs a line of its own](../cli/containerize.mdx#what-is-in-the-image),
+  `!certs/ca.pem`.
 
 The CLI **detects your package manager** (npm / pnpm / yarn / bun)
 from your lock file and uses the right install/build/dev commands
@@ -254,16 +257,16 @@ bootstrap(App, {
 | Image | Without `envFileConfig` | With `envFileConfig` |
 | --- | --- | --- |
 | Production and staging | None | None |
-| Development | `.env.example`, and those in subfolders | Also `.env`, `.env.local`, and the file of development with its `.local` |
+| Development | `.env.example` | Also `.env`, `.env.local`, and the file of development with its `.local` |
 
 - **Production and staging** get only the build output, `node_modules`
   and `package.json` from the build stage.
-- **Subfolders:** the patterns `.env` and `.env.*` in the ignore files
-  apply to the project folder alone. A file such as `config/.env.local`
-  is in the development image.
-- **Files of other environments:** `Dockerfile.development.dockerignore`
-  keeps those that `bootstrap()` names out of the development image, also
-  in a subfolder.
+- **Subfolders:** the patterns for `.env` and `.env.*` in the ignore files
+  apply to every folder. `config/.env.local` is in no image, unless
+  `bootstrap()` names it for development.
+- **Other names:** a file such as `config/dev.env` stays out of the
+  development image only when `bootstrap()` names it for another
+  environment. Otherwise, add a line for it.
 - **`skipFileLoading: true`**, written exactly so in `main.ts`, counts as
   without `envFileConfig`. The command does not evaluate an expression
   such as the one above.
@@ -275,11 +278,12 @@ For the development image:
 1. With `envFileConfig`, write `skipFileLoading: true` in `main.ts`. It
    applies outside the container too, so set the variables in your shell
    there.
-2. If the Docker files exist already, delete
-   `Dockerfile.development.dockerignore` and run `expressots containerize`
-   again for that environment, with `--force`. Docker reads that
-   file in place of `.dockerignore`, and the command does not remove it.
-3. Add this as the last line of `.dockerignore`:
+2. If the Docker files exist already, write them again:
+   `expressots containerize docker development --force`. This also removes
+   `Dockerfile.development.dockerignore`, which Docker would read in place
+   of `.dockerignore`. Your changes in the files are lost.
+3. To keep `.env.example` out too, add this as the last line of
+   `.dockerignore`:
 
    ```text title=".dockerignore"
    **/.env*
@@ -302,10 +306,9 @@ The CLI has done this automatically since v4.
 **`cicd init` or `containerize` does not change my file**: they keep a
 file that exists. Add `--force` to have it written anew.
 
-**The container runs as root**: only the development image and the
-`dev` preset do. The other presets use a user without root's rights. A
-Dockerfile from an earlier version stays as it is until you write it
-again with `--force`.
+**The container runs as root**: every image that the command writes uses
+a user without root's rights. A Dockerfile from an earlier version stays
+as it is until you write it again with `--force`.
 
 **Image is huge**: use `--preset minimal`, which leaves out npm, type
 declarations and source maps.
