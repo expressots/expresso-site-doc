@@ -1,0 +1,522 @@
+---
+sidebar_position: 1
+title: Interceptors
+description: Run code around a route's handler in ExpressoTS v4 for logging, timing and response headers, and where to put caching, error answers and response shaping.
+---
+
+# Interceptors
+
+An interceptor is a class that runs when a request reaches a route, before the route's guards and its handler. Use it for what many routes share: logging, timing, response headers.
+
+## What an interceptor can do
+
+In v4 the route sends its answer itself, and the interceptor does not hold it:
+
+- **`await next.handle()` gives `undefined`, and what an interceptor returns is not sent.** Shape the answer in the handler or in a service.
+- **Something must answer the request.** An interceptor calls `next.handle()`, throws an error, or answers with `context.getResponse()`. If it does none of these, the caller waits for an answer that never comes.
+- **It runs before the guards of the route.** An answer it sends itself goes to every caller, whatever the guards would decide. Do that only on routes without guards.
+- **It does not see what the handler throws.** `next.handle()` does not reject: the error goes to the [exception filters](./exception-filters.mdx).
+- **`next.handle()` does not say when the answer is ready.** It is done when the guards and the handler are, on every route since 5.0. By then the answer is already sent, and setting a header throws. Set headers before you call it, and use the response's `finish` event for what comes after the answer.
+
+| You want to | Put it in |
+|---|---|
+| Log or measure requests | An interceptor, with the response's [`finish` event](#1-create-an-interceptor) |
+| Set a response header | An interceptor, [before the answer is sent](#response-headers) |
+| Refuse a request for what it contains | An interceptor that [throws an `AppError`](#refusing-a-request), or [validation](./dto-validator.mdx) |
+| Decide who may call a route | A [guard](./guards.mdx) |
+| Limit the number of requests | The [rate limiter middleware](./middleware.mdx) |
+| Give every answer the same shape | The [handler or a service](#shaping-the-answer) |
+| Cache | A [service](#caching) |
+| Answer errors your own way | An [exception filter](./exception-filters.mdx) |
+
+In the [v5 preview](../../framework/interceptors-events.mdx) this is different: the route sends what its interceptors return, they see what the handler throws, and they run after the guards.
+
+---
+
+## Quick Start
+
+### 1. Create an Interceptor
+
+This one logs each request when its answer is sent, with the status and the time. It works on routes with and without guards, and logs refused requests and errors as well:
+
+```typescript title="logging.interceptor.ts"
+import { inject, Interceptor, Logger, provide } from "@expressots/core";
+import type { CallHandler, ExecutionContext, IInterceptor } from "@expressots/core";
+
+@Interceptor({ priority: 5 })
+@provide(RequestLogInterceptor)
+export class RequestLogInterceptor implements IInterceptor {
+    constructor(@inject(Logger) private logger: Logger) {}
+
+    async intercept<T>(context: ExecutionContext, next: CallHandler<T>): Promise<T> {
+        const { method, path } = context.getRequest();
+        const response = context.getResponse();
+        const started = Date.now();
+
+        response.once("finish", () => {
+            const duration = Date.now() - started;
+            this.logger.info(`${method} ${path} ${response.statusCode} (${duration}ms)`, "requests");
+        });
+
+        return next.handle();
+    }
+}
+```
+
+### 2. Register It
+
+```typescript title="app.ts"
+import { AppExpress, setupInterceptorsForExpress } from "@expressots/adapter-express";
+import { RequestLogInterceptor } from "./interceptors/logging.interceptor";
+
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        setupInterceptorsForExpress(this.container.Container, {
+            customInterceptors: [RequestLogInterceptor]
+        });
+    }
+}
+```
+
+This lets the container create the interceptor, with what it injects. It does **not** apply it to any route.
+
+### 3. Apply It to Routes
+
+```typescript title="user.controller.ts"
+import { controller, Get } from "@expressots/adapter-express";
+import { UseInterceptors } from "@expressots/core";
+
+@controller("/users")
+@UseInterceptors(RequestLogInterceptor) // Every route of the controller
+export class UserController {
+    @Get("/:id")
+    @UseInterceptors(TimingInterceptor) // This route as well
+    getUser() {
+        return { id: 1, name: "John" };
+    }
+}
+```
+
+---
+
+## Execution Context
+
+`ExecutionContext` gives the request, the response and the route:
+
+```typescript
+async intercept<T>(context: ExecutionContext, next: CallHandler<T>): Promise<T> {
+    const request = context.getRequest(); // Express's request: method, path, headers, query, params, body
+    const response = context.getResponse(); // Express's response
+    const controller = context.getClass().name; // "UserController"
+    const handler = context.getHandler(); // "getUser"
+
+    return next.handle();
+}
+```
+
+---
+
+## Execution Order
+
+Interceptors run by priority, the lowest number first. Each one's `next.handle()` starts the next, and the last one's starts the guards and the handler:
+
+```typescript
+@Interceptor({ priority: 5 }) // Runs first
+@Interceptor({ priority: 10 }) // Runs second
+```
+
+For an instance that you make with `new`, you can also give the number in a `priority` field. The field counts before the number in `@Interceptor()`:
+
+```typescript
+export class TenantInterceptor implements IInterceptor {
+    priority = 5;
+    // ...
+}
+```
+
+Since 5.0, the number in `@Interceptor()` always counts. In 4.x it was sometimes not read, so check the order when you upgrade. Without a number, an interceptor runs as 100.
+
+The code after `await next.handle()` runs in the opposite order, when the guards and the handler are done:
+
+```
+Request → before (5) → before (10) → guards → handler, answer sent → after (10) → after (5)
+```
+
+---
+
+## Examples
+
+### Response Headers
+
+Set a header before you call `next.handle()`:
+
+```typescript
+async intercept<T>(context: ExecutionContext, next: CallHandler<T>): Promise<T> {
+    context.getResponse().setHeader("Cache-Control", "no-store");
+
+    return next.handle();
+}
+```
+
+The time a request took is known only when the answer is ready. Node calls the response's `writeHead()` at that moment, so set the header there:
+
+```typescript title="timing.interceptor.ts"
+import { Interceptor, provide } from "@expressots/core";
+import type { CallHandler, ExecutionContext, IInterceptor } from "@expressots/core";
+
+@Interceptor({ priority: 1 })
+@provide(TimingInterceptor)
+export class TimingInterceptor implements IInterceptor {
+    async intercept<T>(context: ExecutionContext, next: CallHandler<T>): Promise<T> {
+        const response = context.getResponse();
+        const started = Date.now();
+        const writeHead = response.writeHead;
+
+        response.writeHead = ((...args: Parameters<typeof writeHead>) => {
+            response.setHeader("X-Response-Time", `${Date.now() - started}ms`);
+            return writeHead.apply(response, args);
+        }) as typeof writeHead;
+
+        return next.handle();
+    }
+}
+```
+
+### Refusing a Request
+
+Throw an [`AppError`](./error-handling.mdx) before `next.handle()`. The guards and the handler do not run, and the error is answered like any other:
+
+```typescript title="tenant.interceptor.ts"
+import { AppError, Interceptor, provide, StatusCode } from "@expressots/core";
+import type { CallHandler, ExecutionContext, IInterceptor } from "@expressots/core";
+
+@Interceptor({ priority: 10 })
+@provide(TenantInterceptor)
+export class TenantInterceptor implements IInterceptor {
+    async intercept<T>(context: ExecutionContext, next: CallHandler<T>): Promise<T> {
+        if (!context.getRequest().headers["x-tenant-id"]) {
+            throw new AppError("Send the X-Tenant-Id header", StatusCode.BadRequest);
+        }
+
+        return next.handle();
+    }
+}
+```
+
+### Shaping the Answer
+
+The handler returns the shape the caller gets. A function keeps it the same on every route:
+
+```typescript title="user.controller.ts"
+import { controller, Get } from "@expressots/adapter-express";
+
+export function success<T>(data: T) {
+    return { success: true, data, timestamp: new Date().toISOString() };
+}
+
+@controller("/users")
+export class UserController {
+    @Get("/:id")
+    getUser() {
+        return success({ id: 1, name: "John" });
+        // {"success":true,"data":{"id":1,"name":"John"},"timestamp":"2026-01-10T10:30:45.123Z"}
+    }
+}
+```
+
+### Caching
+
+Cache in the service that loads the data. The guards of the route then run for every request:
+
+```typescript title="product.service.ts"
+import { provideSingleton } from "@expressots/core";
+
+export interface Product {
+    id: string;
+    name: string;
+}
+
+@provideSingleton(ProductService)
+export class ProductService {
+    private readonly cache = new Map<string, { product: Product; expires: number }>();
+    private readonly ttl = 5000; // 5 seconds
+
+    async findById(id: string): Promise<Product> {
+        const cached = this.cache.get(id);
+        if (cached && cached.expires > Date.now()) return cached.product;
+
+        const product = await this.load(id);
+        this.cache.set(id, { product, expires: Date.now() + this.ttl });
+        return product;
+    }
+
+    private async load(id: string): Promise<Product> {
+        return { id, name: "Desk" }; // Read it from your database
+    }
+}
+```
+
+If the data depends on the caller, make the caller part of the key.
+
+---
+
+## Applying Interceptors
+
+`@UseInterceptors()` takes classes and instances, on a controller or on a method. A route runs those of its controller and its own, together in priority order.
+
+Four helpers combine them where you apply them:
+
+| Helper | Purpose |
+| --- | --- |
+| `whenInterceptor(cond, i)` | Run `i` only when `cond(context)` is `true`. |
+| `unlessInterceptor(cond, i)` | Run `i` only when `cond(context)` is `false`. |
+| `pipeInterceptors(...i)` | Apply several interceptors as one. |
+| `combineInterceptors(...i)` | The same as `pipeInterceptors`. |
+
+```typescript
+import { controller, Get } from "@expressots/adapter-express";
+import { pipeInterceptors, unlessInterceptor, UseInterceptors, whenInterceptor } from "@expressots/core";
+
+const observed = pipeInterceptors(RequestLogInterceptor, TimingInterceptor);
+
+@controller("/orders")
+export class OrderController {
+    @Get("/")
+    @UseInterceptors(observed)
+    list() {
+        return [];
+    }
+
+    @Get("/:id")
+    @UseInterceptors(
+        whenInterceptor((context) => context.getRequest().headers["x-debug"] === "true", TimingInterceptor),
+        unlessInterceptor((context) => context.getRequest().headers["x-health-check"] === "true", RequestLogInterceptor)
+    )
+    get() {
+        return { id: 1 };
+    }
+}
+```
+
+The condition runs on each request and can be async. Interceptors in `pipeInterceptors` and `combineInterceptors` run one after the other by priority, not in the order you write them. `isComposedInterceptor(x)` and `isConditionalInterceptor(x)` tell what a helper returned.
+
+---
+
+## Built-In Interceptors
+
+| Interceptor | What it does |
+| --- | --- |
+| `LoggingInterceptor` | Logs the start, the end and the time at debug level |
+| `PerformanceInterceptor` | Records the time [per route](#performance-interceptor) in `PerformanceInterceptorService`, and warns above 1000 ms |
+| `TimeoutInterceptor` | Answers 408 when the guards and the handler together take longer than `timeout` (30000 ms) |
+
+Since 5.0, all three also work on routes with guards, and the time of the guards counts. After a 408 the handler still runs to its end: the timeout ends the wait, not the work.
+
+Since 4.6.1, it is enough to name one on the route or the controller. Before, `LoggingInterceptor` and `PerformanceInterceptor` also needed `builtIn: { performance: true, logging: true }` in `setupInterceptorsForExpress()`.
+
+To read the metrics, also call `setupInterceptorsForExpress()` in `configureServices()`. It does not need `builtIn.performance`:
+
+```typescript title="app.ts"
+import { AppExpress, setupInterceptorsForExpress } from "@expressots/adapter-express";
+
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        setupInterceptorsForExpress(this.container.Container, {});
+    }
+}
+```
+
+A singleton binding of your own for `PerformanceInterceptorService`, also made in `configureServices()`, does the same. Without one of the two, the container gives a new, empty service, and `getMetrics()` answers `{}` without an error.
+
+From 4.6.2, `PerformanceInterceptor` records in the service you bind also when you bind it after `setupInterceptorsForExpress()`, up to the first request that runs it. A subclass that the setup creates keeps the service it was created with, so bind yours before the setup for that.
+
+For a time limit, use `new TimeoutInterceptor({ timeout })` on the route:
+
+```typescript title="report.controller.ts"
+import { controller, Get } from "@expressots/adapter-express";
+import {
+    inject,
+    LoggingInterceptor,
+    PerformanceInterceptor,
+    PerformanceInterceptorService,
+    TimeoutInterceptor,
+    UseInterceptors
+} from "@expressots/core";
+
+@controller("/reports")
+export class ReportController {
+    constructor(
+        @inject(PerformanceInterceptorService) private performance: PerformanceInterceptorService
+    ) {}
+
+    @Get("/daily")
+    @UseInterceptors(PerformanceInterceptor, LoggingInterceptor, new TimeoutInterceptor({ timeout: 5000 }))
+    daily() {
+        return { sold: 12 };
+    }
+
+    @Get("/metrics")
+    metrics() {
+        return this.performance.getMetrics();
+        // {"GET /reports/daily":{"avgTime":2,"maxTime":2,"minTime":2,"callCount":1,"slowCalls":0,"lastTime":2,"lastCall":"…"}}
+    }
+}
+```
+
+Three options never had an effect, and 5.0 removed them:
+
+| Option | Instead |
+| --- | --- |
+| `builtIn.timeout.defaultTimeout` of `setupInterceptorsForExpress()` | `new TimeoutInterceptor({ timeout })` on each route that needs the limit |
+| `logSlowCalls` of `PerformanceInterceptor` | Slow calls are always logged. `slowThreshold` says which calls are slow, and `Infinity` logs none |
+| `logAllCalls` of `PerformanceInterceptor` | `LoggingInterceptor` on the route |
+
+### Replace a built-in interceptor
+
+Your own binding of a built-in interceptor is the one that runs. When `builtIn` names it, use `rebind()`, here with a `MyLogging` that implements `IInterceptor`:
+
+```typescript title="app.ts"
+async configureServices(): Promise<void> {
+    const container = this.container.Container;
+    setupInterceptorsForExpress(container, { builtIn: { logging: true } });
+    container.rebind<IInterceptor>(LoggingInterceptor).to(MyLogging);
+}
+```
+
+When `builtIn` does not name it, use `bind()`: `rebind()` throws when there is no binding yet.
+
+Since 4.6.1, the binding counts until the first request that runs the interceptor, also in `postServerInitialization()`. One with a condition, such as `.when()`, counts only where the condition does.
+
+### Performance interceptor
+
+The numbers stand per route. The key is the method and the route's path as you declared it, with the version and without the global prefix:
+
+```typescript
+const metrics = this.performance.getMetrics();
+metrics["GET /items/:id"]; // { avgTime, maxTime, minTime, callCount, slowCalls, … } of all items
+```
+
+`/items`, `/items/` and `/Items` count in the same entry. `HEAD` has its own entry, and a route with `@All()` has one for each method that was called. The warning about a slow call names the address that was called.
+
+Without a matched Express route, the key is the controller and its handler: `ItemsController.findOne`. If you call `recordCall(key, …)` yourself, pass the route's pattern.
+
+---
+
+## Testing Interceptors
+
+### Unit Testing
+
+An `EventEmitter` can stand in for the response:
+
+```typescript title="logging.interceptor.spec.ts"
+import { EventEmitter } from "node:events";
+import type { ExecutionContext, Logger } from "@expressots/core";
+import { RequestLogInterceptor } from "./logging.interceptor";
+
+describe("RequestLogInterceptor", () => {
+    it("should log a request when its answer is sent", async () => {
+        const logger = { info: jest.fn() };
+        const response = Object.assign(new EventEmitter(), { statusCode: 200 });
+        const context = {
+            getRequest: () => ({ method: "GET", path: "/users" }),
+            getResponse: () => response
+        } as unknown as ExecutionContext;
+        const next = { handle: jest.fn().mockResolvedValue(undefined) };
+
+        await new RequestLogInterceptor(logger as unknown as Logger).intercept(context, next);
+
+        expect(next.handle).toHaveBeenCalledTimes(1);
+        expect(logger.info).not.toHaveBeenCalled();
+
+        response.emit("finish");
+
+        expect(logger.info).toHaveBeenCalledWith(
+            expect.stringMatching(/^GET \/users 200 \(\d+ms\)$/),
+            "requests"
+        );
+    });
+});
+```
+
+### E2E Testing
+
+A mocked `next.handle()` can return a value or reject, and the one of a real route does neither. Test what the caller gets in an application:
+
+```typescript title="interceptors.spec.ts"
+import { bootstrap } from "@expressots/core";
+import { App } from "./app";
+
+describe("Interceptors E2E", () => {
+    let app: Awaited<ReturnType<typeof bootstrap>>;
+    let port: number;
+
+    beforeAll(async () => {
+        app = await bootstrap(App, { port: 0 });
+        port = await app.getPort();
+    });
+
+    afterAll(async () => {
+        const httpServer = await app.getHttpServer();
+        await new Promise<void>((resolve) => {
+            httpServer.close(() => resolve());
+        });
+    });
+
+    it("should send the timing header with the answer", async () => {
+        const response = await fetch(`http://localhost:${port}/users/1`);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get("X-Response-Time")).toMatch(/^\d+ms$/);
+        expect(await response.json()).toHaveProperty("id", 1);
+    });
+});
+```
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The request gets no answer | The interceptor returns without calling `next.handle()` | Call it, throw an `AppError`, or answer with `context.getResponse()` |
+| The caller does not get what the interceptor returns | The route sends the handler's value | [Shape the answer](#shaping-the-answer) in the handler |
+| `ERR_HTTP_HEADERS_SENT` in the log | A header is set after `await next.handle()` | [Set it before the answer is sent](#response-headers) |
+| The start stops with [EXP4017](../../errors/codes/exp4017.mdx) | A route names something that is no interceptor, or an import that is `undefined` | Pass a class or an instance with `intercept()`, and break the circular import |
+| The interceptor does not run | No route names it | Add `@UseInterceptors()` to the controller or the method |
+| What the interceptor injects is `undefined`, and the start logs [EXP4017](../../errors/codes/exp4017.mdx) | The container does not have the class | With `@injectable()` on the class, add `customInterceptors: [X]` to `setupInterceptorsForExpress()` in `configureServices()`. Without `@injectable()`, add `@provide(X)` to the class. If `undefined` is meant, add `@optional()` to the parameter |
+| No interceptor runs, and the start says why | `Logger` is bound a second time | Replace the framework's with `container.rebind(Logger)` |
+
+---
+
+## API Reference
+
+```typescript
+interface IInterceptor<T = unknown> {
+    intercept(context: ExecutionContext, next: CallHandler<T>): Promise<T>;
+    priority?: number; // Counts before the one in @Interceptor()
+}
+
+interface CallHandler<T = unknown> {
+    handle(): Promise<T>;
+}
+
+interface ExecutionContext {
+    getRequest(): Request;
+    getResponse(): Response;
+    getContainer(): Container;
+    getScoped<T>(identifier: interfaces.ServiceIdentifier<T>, scopeName?: string): T;
+    getClass(): NewableFunction;
+    getHandler(): string;
+    getRoute(): { path: string; method: string; params: Record<string, unknown>; query: Record<string, unknown> };
+    getData<T>(key: string): T | undefined; // Shared by the interceptors of a request
+    setData<T>(key: string, value: T): void;
+}
+```
+
+`setupInterceptorsForExpress(container, options)` takes `builtIn` (`performance`, `logging`, `timeout`) and `customInterceptors`, and returns the `registry`, the `executor` and `interceptorsRegistered`.
+
+---
+
+## Support the Project
+
+ExpressoTS is MIT-licensed open source. See the **[support guide](../../support-us.mdx)** to contribute.

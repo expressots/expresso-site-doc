@@ -130,11 +130,11 @@ A preset is the middleware that `src/app.ts` starts with. `new` installs its pac
 | `microservice` | `applyPreset("microservice")`: for calls between services | `compression` |
 | `minimal` | `parse()` alone | none |
 
-[Middleware](../features/middleware.mdx) describes each one. Sessions need `express-session`, which you install yourself.
+[Middleware](../compat/features/middleware.mdx) describes each one. Sessions need `express-session`, which you install yourself.
 
 ### Events
 
-`-e` adds an event and its handler in `src/events/`, and `src/app.ts` calls `setupEventSystemForExpress()`. See [Event System](../features/events.mdx).
+`-e` adds an event and its handler in `src/events/`, and `src/app.ts` calls `setupEventSystemForExpress()`. See [Event System](../compat/features/events.mdx).
 
 ### Deployment targets
 
@@ -145,7 +145,7 @@ A preset is the middleware that `src/app.ts` starts with. `new` installs its pac
 - The scripts `dev`, `build`, `deploy` and `types` call Wrangler. The tests run in Vitest, inside the Workers runtime.
 - There is no `expressots.config.ts` and no `@expressots/cli` in the project.
 
-A v5 application runs on Workers too: see [Workers](../v5-preview/overview.mdx#workers).
+A v5 application runs on Workers too: see [Workers](../framework/overview.mdx#workers).
 
 :::caution npm 10.9 on Node.js 22
 With `-p npm`, the install of the Cloudflare project fails there with `Cannot read properties of null (reading 'edgesOut')`. This is a fault of npm. npm 11 does not have it: `npm install -g npm@11`.

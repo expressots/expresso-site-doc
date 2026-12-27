@@ -56,7 +56,7 @@ The code at the end has its own page: see [Framework codes](../errors/index.mdx#
 - The file must export the application, for example `export const app = createApp(...)`. `--app <file>` names another file. A file that exports none, or two, is refused with a message saying which.
 - Code at the top level of that file and of what it imports runs, as it does for `dev`.
 - It reads the project's `.env`, the one beside `expressots.config.ts`, as [`dev`](./running.mdx#env-files) does. A variable already set in the shell wins. With Bun, run from the project folder, Bun also reads `.env.local` and its mode-specific files.
-- An application that calls [`defineEnv()`](../v5-preview/environment.mdx) needs its variables here too: a missing or wrong one fails the check with [EXP4008](../errors/codes/exp4008.mdx). In CI, set a value for each one with no default.
+- An application that calls [`defineEnv()`](../framework/environment.mdx) needs its variables here too: a missing or wrong one fails the check with [EXP4008](../errors/codes/exp4008.mdx). In CI, set a value for each one with no default.
 - The CLI loads the file with the project's `tsx`, or with Bun and `--runtime bun`.
 
 ### Wiring mistakes
@@ -67,7 +67,7 @@ The code at the end has its own page: see [Framework codes](../errors/index.mdx#
 | --- | --- |
 | A listed class with routes and no `@controller()` | [EXP1016](../errors/codes/exp1016.mdx) |
 | A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | [EXP1016](../errors/codes/exp1016.mdx) |
-| A constructor that asks for something: v5 gives it `undefined`. Use [`inject()`](../v5-preview/application.mdx) | [EXP1002](../errors/codes/exp1002.mdx) |
+| A constructor that asks for something: v5 gives it `undefined`. Use [`inject()`](../framework/application.mdx) | [EXP1002](../errors/codes/exp1002.mdx) |
 | A `status` of a route that is not from 200 to 599 | [EXP4006](../errors/codes/exp4006.mdx) |
 | `@expressots/compat` installed in the place of `@expressots/core`, as an install can leave it after [an upgrade](./upgrade.mdx#which-core-the-project-gets). The message has the command that corrects it | [EXP4022](../errors/codes/exp4022.mdx) |
 

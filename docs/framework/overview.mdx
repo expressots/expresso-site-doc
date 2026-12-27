@@ -1,0 +1,155 @@
+---
+sidebar_position: 1
+title: Overview
+description: The v5 API of ExpressoTS as a preview in 4.6, what changes from v4 and how to try it.
+---
+
+# The v5 preview
+
+ExpressoTS 4.6 ships the v5 API as a preview, imported from `@expressots/core/next`. Your v4 code keeps working unchanged: the preview sits beside it.
+
+:::caution Preview
+Until 5.0, the preview can change between minor releases. Pin the exact version of `@expressots/core` in a project that uses it.
+
+To start a project, run [`expressots new my-app`](#try-the-template).
+:::
+
+## What changes
+
+- **v4's names, with v4's meanings.** Controllers, use cases, providers, DTOs, `createModule`, `@provide`, `@onEvent`, `AppError`: a v4 developer knows every file. A v4 habit either works the same or fails to compile.
+- **An application is data.** Its routes, modules, providers and who needs whom are plain values. Decorators only record them, and `app.describe()` lists them for tools, Studio and agents.
+- **Standard decorators**, the ones TypeScript compiles by default, with no `reflect-metadata`. Legacy `experimentalDecorators` work too, so a v4 project can [move one route at a time](../prologue/beside-v4.mdx).
+- **Wiring mistakes stop the start** with a code and a fix, before a port opens.
+- **A handler receives one object** (`body`, `params`, `query`, `headers`, `cookies`, `request`, `principal`, `env`), each part checked against the route's schema and typed by it. Standard decorators have no parameter decorators, so this object replaces `@body()`, `@param()` and the rest, with the same names.
+- **Guards in a route's options type the caller.** Reading the principal on a route without a guard does not compile.
+- **It runs on Node and on Cloudflare Workers**, on the fetch-native runtime `@expressots/micro`.
+- **Studio reads it as data.** Served with `serve()` in development, an application shows in ExpressoTS Studio with its routes, guards and interceptors, recorded requests, and a map drawn from `describe()`.
+
+## Requirements
+
+TypeScript 5.0 or later and Node.js 22 or later, for a new project 22.9. Standard decorators need no compiler option: leave `experimentalDecorators` off. A v4 project that keeps it on can use the preview too, one controller at a time.
+
+## Try the template
+
+`expressots new` writes a complete application this way: use cases and a repository, DTOs, modules per feature, deny-by-default guards, an authenticator, typed roles, an event handler run after the response, an interceptor, [tests](./testing.mdx), and ExpressoTS Studio.
+
+```bash
+expressots new my-api -p npm
+cd my-api
+npm run dev                                 # http://localhost:3000/api
+```
+
+`new` writes the project's `.env` with a random `ADMIN_TOKEN` and `MEMBER_TOKEN`, the two Bearer tokens the template's demo authenticator accepts. The application refuses to start while one is missing or too short ([EXP4008](../errors/codes/exp4008.mdx)). In a second terminal:
+
+```bash
+. ./.env
+curl localhost:3000/api/health                                              # 200: public
+curl -i localhost:3000/api/users                                            # 401: every other route needs a caller
+curl localhost:3000/api/users -H "authorization: Bearer $MEMBER_TOKEN"      # 200
+```
+
+`npm run build`, then `npm run prod`, runs it with `NODE_ENV=production`, so without the Studio agent. Started another way, such as `node dist/main.js`, it is in production too when `NODE_ENV` is not set. `npm run prod` reads `.env`. [`expressots prod`](../cli/running.mdx#env-files) starts the same file and, on Node, reads no `.env`.
+
+`npm test` runs `expressots check` first, then the tests. A wiring mistake prints its EXP code and its fix, and no test runs. In CI, set the variables of `src/env.ts`: see [Tests in CI](../cli/cicd.mdx#tests-in-ci). With Bun, use `bun run test`: `bun test` skips the script, and with it the check.
+
+[`expressots generate`](../cli/generate.mdx#v5-preview-projects) writes v5 code: `expressots g s order-create post` adds a route with its DTO, and lists it in the order module. When a route does more than one thing, `expressots g usecase order-create` writes a use case for it.
+
+## Workers
+
+The template's `src/` runs on Cloudflare Workers as it is, without `nodejs_compat`. Add `worker.ts` and `wrangler.toml` from the [template's README](https://github.com/expressots/expressots/blob/main/templates/v5-preview/README.md#on-cloudflare-workers), then:
+
+```bash
+cp .env .dev.vars       # wrangler's .env; never commit it
+npx wrangler dev        # http://localhost:8787/api, with Node.js 22 or later
+```
+
+- **`worker.ts`** gives `src/env.ts` the Worker's bindings, then imports the application. A missing or short variable stops the start with [EXP4008](../errors/codes/exp4008.mdx).
+- **Do not import `@expressots/micro/node`** (`serve()`, `rateLimit()`) in what `src/app.ts` loads.
+- **Memory is not shared** between a Worker's instances: keep data in D1 or KV.
+
+## Try it before a release
+
+To try what is on the framework's `main` branch and in no release yet, create an application from a checkout. You need Node.js 22.9 or later, pnpm 10 and git:
+
+```bash
+git clone https://github.com/expressots/expressots.git
+cd expressots
+pnpm try-v5 ../my-v5-app              # --pm npm (default) | pnpm | yarn | bun
+cd ../my-v5-app && npm run dev
+```
+
+It builds the framework, scaffolds the same application as `expressots new my-v5-app`, `.env` included, and installs it from tarballs of that build. Nothing is published. The folder must be new and outside the checkout. After `git pull` or a change of your own, run `pnpm pack:local --link ../my-v5-app` in the checkout to rebuild and reinstall.
+
+## Names
+
+What you call is camelCase, as v4's `@controller` and `@provide` are: `createModule`, `requireAuth()`, `@onEvent`. Types are PascalCase with no `I` prefix: `Guard`, `EventHandler`, `Bootstrap`. HTTP methods are spelled as HTTP spells them, `@GET` to `@DELETE`, because `delete` cannot name a function.
+
+## A first application
+
+```ts
+import { GET, controller, createApp, createModule, inject, provideSingleton } from "@expressots/core/next";
+import { serve } from "@expressots/micro/node";
+import { z } from "zod";
+
+@provideSingleton()
+class GreetUseCase {
+  execute(name: string): string {
+    return `Hello, ${name}`;
+  }
+}
+
+@controller("/hello")
+class HelloController {
+  private readonly greet = inject(GreetUseCase);
+
+  @GET("/:name", { params: z.object({ name: z.string().min(1) }) })
+  hello({ params }: { params: { name: string } }): { text: string } {
+    return { text: this.greet.execute(params.name) };
+  }
+}
+
+export const app = createApp([createModule([HelloController])], { prefix: "/api" });
+await serve(app, { port: 3000 });
+```
+
+`GET /api/hello/Ada` answers `{"text":"Hello, Ada"}`. On Workers, export the application instead of serving it: `export default app`.
+
+## From v4 to v5
+
+| v4 | v5 preview |
+| -- | ---------- |
+| `class App extends AppExpress`, `bootstrap(App)` | `createApp([modules], options)`, then `serve(app)` |
+| `CreateModule([...])` | `createModule([...])`: controllers, event handlers and values |
+| `@provide(X)`, `@provideSingleton(X)`, `@provideTransient(X)` | The same, with no argument: `@provide()`. Still no module lists them |
+| `@controller("/users")`, `@Get`, `@Post` | `@controller("/users")`, `@GET`, `@POST` |
+| `constructor(@inject(X) private x: X)` | `private readonly x = inject(X)` |
+| `@body()`, `@param()`, `@query()`, `@headers()`, `@cookies()`, `@validatedBody(schema)` | The route's options and the handler's one object |
+| `@UseGuards`, `@RequireRoles`, `@principal()` | `guards` in the route's options: `requireAuth()`, `requireRoles()`; `principal` in the handler's object, typed |
+| `@UseInterceptors` | `interceptors` in options |
+| `@OnEvent(E)` with `IEventHandler` | `@onEvent(E)` with `EventHandler`, listed in a module |
+| `IBootstrap`, `IShutdown` | `Bootstrap`, `Shutdown`: the same `bootstrap()` and `shutdown()` |
+| `AppError(message, status)`, `StatusCode` | The same |
+| Express middleware | micro middleware [`(request, ctx, next)`](./middleware.mdx#errors-in-middleware) |
+| `process.env`, `loadEnvSync()` | [`defineEnv()`](./environment.mdx), checked and typed |
+| `this.Middleware.logger()` | [`requestLog()`](./middleware.mdx#request-log) |
+| helmet and CORS, from a middleware preset | [`secureHeaders()` and `cors({ origin })`](./middleware.mdx) |
+| `createTestApp(App)` | [`createTestApp(app)`](./testing.mdx) |
+
+[`expressots upgrade`](../cli/upgrade.mdx) shows what a v4 project becomes and what blocks it, and with `--write` moves the modules that are ready. See [Migrate to v5](../prologue/migrate-to-v5.mdx).
+
+## What the preview does not have yet
+
+- v4's permission, attribute-based and conditional guards.
+
+## Read on
+
+- [The application](./application.mdx): modules, providers, the container and the life cycle.
+- [Environment variables](./environment.mdx): checked and typed when the application loads.
+- [Routes](./routes.mdx): controllers, schemas, the handler's object and the validation error.
+- [Guards and the principal](./guards.mdx).
+- [Sign in with Google, GitHub and OpenID Connect](./sign-in.mdx).
+- [Interceptors and events](./interceptors-events.mdx).
+- [Middleware](./middleware.mdx): CORS, security headers, a rate limit, a request log, and the logs in production.
+- [Testing](./testing.mdx).
+- [Migrate to v5](../prologue/migrate-to-v5.mdx): `expressots upgrade`, and the fix of each finding.
+- [Move from v4 route by route](../prologue/beside-v4.mdx): a v4 application behind a v5 one, on one port.

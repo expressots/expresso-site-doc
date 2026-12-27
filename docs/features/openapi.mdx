@@ -26,8 +26,8 @@ npx expressots openapi --fail-on-drift openapi.json    # in CI: exits 1 when the
 - **A body with a file among its fields** (`z.file()`), or a list of them, is described as `multipart/form-data`; any other as `application/json`.
 - **`"x-incomplete"`** marks what JSON Schema cannot say, such as a `refine()`, and the command lists each one. The checks valibot runs after a `transform()` are not marked.
 - **`"x-guarded": true`** marks a route with guards, and `security: []` one open to anyone. Role names are never written.
-- **How callers sign in** is written: `security` on guarded routes, and one entry in `components.securitySchemes`, from the authenticator's [`scheme`](../v5-preview/guards.mdx#refusals), or `bearer`. A scheme that is not registered at IANA, such as `Cookie`, is not written. Add it to the document, or to a copy: writing the document again replaces the file.
-- **Response bodies are not described**, since v5 does not declare them. The statuses are, with the problem documents of 400, 401 and 403. A POST, PUT, PATCH or DELETE lists 400 also without a `body` schema, for malformed JSON. Every route that reads a body lists 413 too: these four, and a GET with a `body` schema. The [limit](../v5-preview/routes.mdx#body-size-and-uploads) is 1 MiB where you set none. With `maxBodySize: 0` on the application, only a route with a limit of its own lists 413.
+- **How callers sign in** is written: `security` on guarded routes, and one entry in `components.securitySchemes`, from the authenticator's [`scheme`](../framework/guards.mdx#refusals), or `bearer`. A scheme that is not registered at IANA, such as `Cookie`, is not written. Add it to the document, or to a copy: writing the document again replaces the file.
+- **Response bodies are not described**, since v5 does not declare them. The statuses are, with the problem documents of 400, 401 and 403. A POST, PUT, PATCH or DELETE lists 400 also without a `body` schema, for malformed JSON. Every route that reads a body lists 413 too: these four, and a GET with a `body` schema. The [limit](../framework/routes.mdx#body-size-and-uploads) is 1 MiB where you set none. With `maxBodySize: 0` on the application, only a route with a limit of its own lists 413.
 - **A schema that holds a secret from the environment stops the command.** It names the route and the variable, never the value.
 - **While some modules are still on v4,** the document misses their routes, though it looks complete. After [`expressots upgrade --write`](../cli/upgrade.mdx#while-a-module-stays-on-v4) the command says so on stderr, also when `--fail-on-drift` passes or fails. Its exit status does not change.
 - **`--src`, `--global-prefix` and `--api-version`** have no use here, and are refused.
@@ -42,7 +42,7 @@ openapi.json does not match the application:
 
 It ignores `info`, the formatting, and servers or security schemes added by hand. It also reports a security scheme that the command wrote and the application no longer names. So give a scheme of your own another name than the command's.
 
-[`app.describe({ schemas: jsonSchemaOf })`](../v5-preview/application.mdx#the-schemas-of-the-routes) gives the same schemas in code.
+[`app.describe({ schemas: jsonSchemaOf })`](../framework/application.mdx#the-schemas-of-the-routes) gives the same schemas in code.
 
 ## Generate a client
 
@@ -196,6 +196,6 @@ The generator focuses on the common case and intentionally defers some things:
 
 ## See also
 
-- **[API Versioning](./api-versioning.mdx)**: how `@Version` shapes the generated paths.
-- **[DTO Validator](./dto-validator.mdx)**: validating request bodies with Zod, Yup, or class-validator.
-- **[Validation](./validation.mdx)**: the pluggable validation layer behind `schemaToJsonSchema`.
+- **[API Versioning](../compat/features/api-versioning.mdx)**: how `@Version` shapes the generated paths.
+- **[DTO Validator](../compat/features/dto-validator.mdx)**: validating request bodies with Zod, Yup, or class-validator.
+- **[Validation](../compat/features/validation.mdx)**: the pluggable validation layer behind `schemaToJsonSchema`.

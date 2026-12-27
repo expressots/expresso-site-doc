@@ -37,6 +37,6 @@ UserController needs CreateUserUseCase, but nothing provides it.
   Code: EXP1001
 ```
 
-As in v4, a class is provided by marking it: `@provideSingleton()` for one per application, `@provide()` for one per request. No module has to list it. A value under a token is listed in a module: `createModule([{ provide: API_KEY, useValue }])`. See [The application](../../v5-preview/application.mdx).
+As in v4, a class is provided by marking it: `@provideSingleton()` for one per application, `@provide()` for one per request. No module has to list it. A value under a token is listed in a module: `createModule([{ provide: API_KEY, useValue }])`. See [The application](../../framework/application.mdx).
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

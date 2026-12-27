@@ -175,11 +175,11 @@ In a v5 project:
 - **A variable that is already set in the shell wins.** A missing file is no error.
 - **`dev` keeps a `NODE_ENV` in the file.** Without one it sets `development`.
 - **A change of `.env` does not restart the application.** Press Enter in the terminal of `dev`. With Bun, stop it and start it again.
-- **To try a build on your machine,** use `npm run prod`: it reads the file. `expressots prod` stops with [EXP4008](../errors/codes/exp4008.mdx) when a variable is missing that [`defineEnv()`](../v5-preview/environment.mdx) asks for.
+- **To try a build on your machine,** use `npm run prod`: it reads the file. `expressots prod` stops with [EXP4008](../errors/codes/exp4008.mdx) when a variable is missing that [`defineEnv()`](../framework/environment.mdx) asks for.
 
 Node.js 22.0 to 22.8 need the file to exist. From 22.9 it may be missing.
 
-**In a v4 project,** also one with a part on v5, `dev` and `prod` read no file. The application does, when it calls [`loadEnvSync()`](../core/bootstrap.mdx#loadenvsync), as a new `application` project does in `src/env.ts`. The `micro` template does not.
+**In a v4 project,** also one with a part on v5, `dev` and `prod` read no file. The application does, when it calls [`loadEnvSync()`](../compat/core/bootstrap.mdx#loadenvsync), as a new `application` project does in `src/env.ts`. The `micro` template does not.
 
 - **`NODE_ENV` chooses the file.** `.env` is loaded, then `.env.local`, then `.env.development.local` and `.env.development` under `dev`, or `.env.production.local` and `.env.production` under `prod`. The last file that sets a variable wins.
 - **A value in these files wins over the same variable of the shell or the server,** except `NODE_ENV`. Keep `.env` off production servers.

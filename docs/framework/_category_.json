@@ -1,0 +1,9 @@
+{
+    "label": "FRAMEWORK",
+    "position": 1,
+    "link": {
+        "type": "generated-index",
+        "slug": "/category/framework",
+        "description": "ExpressoTS 5: an application as data, controllers and routes, guards that type the caller, and tests with no port."
+    }
+}

@@ -1,0 +1,202 @@
+---
+sidebar_position: 2
+title: Routes
+description: Controllers, route options and schemas, the handler's one object, body size and uploads, what a handler returns, cookies and the validation error.
+---
+
+# Routes
+
+```ts
+// users/user.dto.ts
+export const UserParamsSchema = z.object({ id: z.coerce.number().int().positive() });
+export type UserParamsDTO = z.infer<typeof UserParamsSchema>;
+export const CreateUserRequestSchema = z.strictObject({ name: z.string().min(1), email: z.email() });
+export type CreateUserRequestDTO = z.infer<typeof CreateUserRequestSchema>;
+
+// users/user.controller.ts
+@controller("/users")
+export class UserController {
+  private readonly findUser = inject(FindUserUseCase);
+  private readonly createUser = inject(CreateUserUseCase);
+
+  @GET("/:id", { params: UserParamsSchema })
+  get({ params }: { params: UserParamsDTO }): User {
+    return this.findUser.execute(params.id);
+  }
+
+  @POST("/", { body: CreateUserRequestSchema, status: StatusCode.Created })
+  create({ body }: { body: CreateUserRequestDTO }): Promise<User> {
+    return this.createUser.execute(body);
+  }
+}
+```
+
+A controller has the MVC pattern above, several routes calling use cases, or v4's SOLID pattern, one route and one use case per controller. Both work.
+
+A controller keeps no state: one instance answers every request, unless it is made per request. See [Scopes and controllers](./application.mdx#scopes-and-controllers).
+
+## Route options
+
+| Option | What it does |
+| ------ | ------------ |
+| `body`, `params`, `query`, `headers` | A schema from any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The part is checked before the handler runs, and typed by the schema. Header names are lower case |
+| `status` | The status of everything the handler returns but a `Response`, which has its own: `StatusCode.Created`, for example. Without it: 200, for a `@POST` too, or 204 when nothing is returned. With 204, 205 or 304 the value is dropped |
+| `maxBodySize` | The largest body this route reads, in bytes. See [Body size and uploads](#body-size-and-uploads) |
+| `guards` | Who may call the route. See [Guards](./guards.mdx) |
+| `interceptors` | Code around the handler. See [Interceptors](./interceptors-events.mdx) |
+| `public` | The application's guards do not apply to this route |
+| `middleware` | micro middleware for this route alone, such as [`rateLimit()`](./middleware.mdx#rate-limit) |
+
+### A misspelled option
+
+A route takes only the options listed here. A name that is not one of them does not compile, and if nothing checks your types (`npm run dev` and `expressots check` do not), the application does not start:
+
+```text
+DELETE /invoice/:id (Invoices.remove) has no option "guard".
+  Requested by: DELETE /invoice/:id (Invoices.remove)
+  Fix: Did you mean guards? The options are body, params, query, headers, status, middleware, maxBodySize, guards, interceptors, public.
+  Code: EXP4006
+```
+
+A route's options can be kept in a const or spread in: they are checked too, and type the handler as if written in place.
+
+The start also refuses a wrong name in `@controller()`, `defineController()` and `createApp()`, with [EXP4006](../errors/codes/exp4006.mdx#an-option-that-does-not-exist). Written in place, it does not compile there either. In a const or a spread that has right names too, it compiles, and only the start refuses it.
+
+A function of your own that is generic over a route's options, and passes them on, does not compile. Take `RouteOptions`, or call the decorator directly:
+
+```ts
+const list = <O extends RouteOptions>(options: O) => GET("/", options); // does not compile
+const list = (options: RouteOptions) => GET("/", options);              // compiles
+```
+
+## The handler's object
+
+Standard decorators have no parameter decorators, so v4's `@body()`, `@param()` and the rest become members of one object, with the same names:
+
+| Member | What it is | v4 |
+| ------ | ---------- | -- |
+| `body` | Checked by the `body` schema, or the parsed body (`unknown`) without one | `@body()`, `@validatedBody(schema)` |
+| `params`, `query` | Checked by their schemas, or strings without one | `@param()`, `@query()`, `@validatedParam()`, `@validatedQuery()` |
+| `headers` | Checked by the `headers` schema, or every header by its lower-case name | `@headers()`, `@validatedHeaders()` |
+| `cookies` | The cookies by name; the first of a name wins. To send one, see [Cookies](#cookies) | `@cookies()` |
+| `principal` | The caller, typed by the route's guards | `@principal()` |
+| `request` | The Fetch `Request` | `@request()` |
+| `env` | The runtime's bindings: a Worker's `env` | |
+
+Headers and cookies are read only when a handler asks for them. There is no `@response()` or `@next()`: a handler returns its response, and code around it is an interceptor.
+
+A handler whose type does not fit its route's options does not compile. TypeScript reports `TS1241` and then the two types:
+
+```ts
+@GET("/:id", { params: UserParamsSchema })
+get({ params }: { params: { id: string } }) {} // TS1241: the schema makes id a number
+```
+
+## Body size and uploads
+
+A route reads a body of up to 1 MiB, or `createApp()`'s `maxBodySize`. Give a route its own limit, larger or smaller:
+
+```ts
+@POST("/avatar", { maxBodySize: 5 * 1024 * 1024, guards: [requireAuth()] })
+upload({ body }: { body: unknown }) {
+  const { file } = body as { file: File }; // a multipart form field
+  return { size: file.size };
+}
+```
+
+A body over the limit is answered with 413. Guards run first, so a refused caller is answered with no byte of the body read. The body is held in memory whole: for large files, let the client upload to your storage with a signed URL.
+
+From 4.6.3, on Node, when the client closes the connection before its body was read, [reading it rejects](../guides/micro-runtime.mdx#requests-and-answers-on-node).
+
+A route's limit is a whole number of bytes above 0. The application's may also be `0`, which means no limit. Anything else stops the start with [EXP4006](../errors/codes/exp4006.mdx), such as the `NaN` that `Number(process.env.MAX_BODY)` gives when the variable is unset.
+
+An application middleware that reads the body does so under the application's limit. A body over that is refused on every route, and a route's smaller limit is applied after. A route's own middleware has the route's limit but runs before the guards: do not read the body there on a guarded upload.
+
+## What a handler returns
+
+| Returned | Sent |
+| -------- | ---- |
+| A value | JSON, with the route's `status` |
+| A `Response` | As it is |
+| `undefined` | No body, with the route's `status`, or 204 without one |
+| A string | `text/plain; charset=utf-8`, with the route's `status` |
+| Bytes, a `Blob` or a stream | The body, with the route's `status` |
+| Anything but a `Response`, on a route with `status: 204`, `205` or `304` | That status with no body: the value is dropped |
+
+A string is text, not HTML, so one that quotes the request cannot run a script in a browser. To send HTML, return a `Response` with its own content type:
+
+```ts
+@GET("/", { public: true })
+home(): Response {
+  return new Response("<h1>Hello</h1>", { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+```
+
+Throw `new AppError(message, StatusCode.NotFound)` to answer with an error, as in v4; its message is sent to the caller. Every error is a problem document.
+
+From 4.6.2, in production only a message meant for the client is sent: that of an `HttpError`, an `AppError`, or an error with a status and `expose: true`. Any other error keeps its 4xx or 5xx status, or is a 500 without one, and is logged; its message is not sent. The error of an HTTP client has the status another server answered. To tell the caller more, throw your own:
+
+```ts
+if (error.status === 404) throw new AppError("No such order", StatusCode.NotFound);
+```
+
+## Cookies
+
+`cookies` in the handler's object holds the request's cookies. From 4.6.2, a cookie's name is read exactly as the browser sent it. To send one, put `cookie()` in a `set-cookie` header:
+
+```ts
+import { cookie } from "@expressots/core/next";
+
+return Response.json(user, {
+  headers: { "set-cookie": cookie("theme", "dark", { maxAge: 86400 }) },
+});
+```
+
+For two, give the headers as pairs: `headers: [["set-cookie", cookie("a", "1")], ["set-cookie", cookie("b", "2")]]`. To remove one: `cookie("theme", "", { maxAge: 0 })`, with the path and domain it was set with.
+
+The cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` unless you say otherwise. Options: `maxAge` (seconds), `path`, `domain`, `httpOnly`, `secure`, `sameSite` (`"strict"`, `"lax"`, `"none"`), `partitioned`. What a browser would drop, such as `sameSite: "none"` with `secure: false`, throws [EXP4006](../errors/codes/exp4006.mdx).
+
+`cookie()` does not sign or encrypt: whoever has the cookie can read and change it. For a session, send only a random id and keep the rest on the server, or use [`@expressots/auth`](./sign-in.mdx) once it is on npm.
+
+**On `http://localhost`**, Chrome and Firefox accept a `Secure` cookie; Safari may not. Develop over HTTPS, or add `COOKIE_SECURE: z.stringbool().default(true)` to the schema you give [`defineEnv()`](./environment.mdx), set `COOKIE_SECURE=false` in your own `.env`, and pass `{ secure: env.COOKIE_SECURE }`. Nothing turns it off by itself.
+
+## The validation error
+
+A request that breaks a route's schema is answered with 400 before the handler runs:
+
+```json
+{
+  "type": "https://doc.expresso-ts.com/docs/errors/validation-failed",
+  "title": "Validation Failed",
+  "status": 400,
+  "detail": "2 validation errors in fields: name, role",
+  "instance": "/api/users",
+  "errorCode": "EXP3003",
+  "errors": [
+    { "in": "body", "field": "name", "message": "Too small: expected string to have >=1 characters", "code": "too_small" },
+    { "in": "body", "field": "role", "message": "Unrecognized key: \"role\"", "code": "unrecognized_keys" }
+  ]
+}
+```
+
+It is the shape a v4 application answers, plus `in`: which part of the request was wrong. A submitted value is never sent back.
+
+From 4.6.2, an answer lists at most 100 errors, for all parts of the request together. With more, `detail` is `More than 100 validation errors`. The schema still reads the whole body, so a smaller [`maxBodySize`](#body-size-and-uploads) on a route keeps that work small.
+
+From 4.6.3, in each error `field` is cut to 200 characters and `message` to 500, also a message you wrote in the schema.
+
+## Without decorators
+
+The same controller as data runs with no compiler, under Node's type stripping:
+
+```ts
+export const UserController = defineController("/users", {
+  name: "UserController",
+  deps: { findUser: FindUserUseCase },
+  routes: (route) => ({
+    get: route.GET("/:id", { params: UserParamsSchema }, ({ params }, { findUser }) => findUser.execute(params.id)),
+  }),
+});
+```
+
+Decorators are the taught style; the data style is there for generated code, tools and runtimes without a compiler. The two mix in one module.

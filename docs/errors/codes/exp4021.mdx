@@ -50,7 +50,7 @@ The preset's headers and its rate limit stay.
 
 With `applyPreset()`, the presets `development`, `microservice` and `minimal` do not warn: `development` accepts every origin, and the other two set up no CORS. `production` allows no other origin on purpose, so it does not warn either.
 
-CORS decides which websites may read an answer. It does not stop a simple request, such as a form post, from arriving. A login with cookies still needs [`SameSite`](../../features/middleware.mdx#cors-origins).
+CORS decides which websites may read an answer. It does not stop a simple request, such as a form post, from arriving. A login with cookies still needs [`SameSite`](../../compat/features/middleware.mdx#cors-origins).
 
 [`expressots check`](../../cli/check.mdx) lists this warning with its code, and does not fail because of it.
 

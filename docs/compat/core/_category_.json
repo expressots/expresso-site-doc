@@ -1,0 +1,9 @@
+{
+    "label": "Core",
+    "position": 1,
+    "link": {
+        "type": "generated-index",
+        "slug": "/category/compat-core",
+        "description": "The building blocks of v4's API: bootstrap, container, controllers, modules, providers and life cycle."
+    }
+}

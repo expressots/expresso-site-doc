@@ -8,7 +8,7 @@ description: "@expressots/micro, the fetch-native runtime: one application for N
 
 `@expressots/micro` is a router built on the Fetch API. A handler takes a `Request` and returns a `Response` or a value, so the same application runs on Node, Cloudflare Workers, Bun and Deno, where its test suite runs, and is written for any runtime with the Fetch API, such as Vercel Edge. The package imports nothing from Node outside its Node adapter: a Worker built with it needs no `nodejs_compat` flag and is about 6 KiB gzipped, or about 8 KiB from 4.6.
 
-It is new in 4.5, and it is what `expressots new <name> -p npm --compat --template micro --target cloudflare` builds on. `micro()` from `@expressots/adapter-express`, described in the [Micro API](./micro-api.mdx) guide, is unchanged and stays the way to run a micro application on Node with Express middleware and Studio.
+It is new in 4.5, and it is what `expressots new <name> -p npm --compat --template micro --target cloudflare` builds on. `micro()` from `@expressots/adapter-express`, described in the [Micro API](../compat/guides/micro-api.mdx) guide, is unchanged and stays the way to run a micro application on Node with Express middleware and Studio.
 
 ```bash
 npm install @expressots/micro
@@ -107,7 +107,7 @@ import { cors, secureHeaders } from "@expressots/micro/middleware";
 app.use(secureHeaders(), cors({ origin: "https://app.example.com" }));
 ```
 
-`origin` is required, and `cors()` answers preflight requests itself. `secureHeaders()` sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Cross-Origin-Resource-Policy`; HSTS and a content security policy are sent when you give them a value. A wrong option stops the start with [`EXP4006`](../errors/codes/exp4006.mdx). [Middleware](../v5-preview/middleware.mdx) lists every option.
+`origin` is required, and `cors()` answers preflight requests itself. `secureHeaders()` sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Cross-Origin-Resource-Policy`; HSTS and a content security policy are sent when you give them a value. A wrong option stops the start with [`EXP4006`](../errors/codes/exp4006.mdx). [Middleware](../framework/middleware.mdx) lists every option.
 
 ### Rate limit
 
@@ -119,7 +119,7 @@ import { rateLimit } from "@expressots/micro/node";
 app.post("/sign-in", rateLimit({ windowMs: 60_000, max: 10 }), signIn);
 ```
 
-For all routes under a path, `app.use("/auth", rateLimit())` matches as the routes do. Write the whole path: `globalPrefix` is not added. Each process counts for itself. Behind a proxy, set [`trustProxy`](#behind-a-proxy), or all clients share one limit. On Workers, use Cloudflare's rate limiting. [Rate limit](../v5-preview/middleware.mdx#rate-limit) has the details.
+For all routes under a path, `app.use("/auth", rateLimit())` matches as the routes do. Write the whole path: `globalPrefix` is not added. Each process counts for itself. Behind a proxy, set [`trustProxy`](#behind-a-proxy), or all clients share one limit. On Workers, use Cloudflare's rate limiting. [Rate limit](../framework/middleware.mdx#rate-limit) has the details.
 
 ### Request log
 
@@ -143,11 +143,11 @@ Every error is answered with a problem document (RFC 9457, `application/problem+
 
 `app.setErrorHandler((error, request, ctx) => ...)` answers errors your way; when it returns nothing, the problem document is sent.
 
-The environment is `micro({ environment })` when given, else `NODE_ENV`. When neither is set, or `NODE_ENV` is empty, it is production on every runtime. Before 5.0 it was development on Node, Bun and Deno. Set `NODE_ENV=development` to see details while you develop; `node --test` and `deno test` do not set it either. `createApp()` in the [v5 preview](../v5-preview/application.mdx#the-environment) follows the same rule.
+The environment is `micro({ environment })` when given, else `NODE_ENV`. When neither is set, or `NODE_ENV` is empty, it is production on every runtime. Before 5.0 it was development on Node, Bun and Deno. Set `NODE_ENV=development` to see details while you develop; `node --test` and `deno test` do not set it either. `createApp()` in the [v5 preview](../framework/application.mdx#the-environment) follows the same rule.
 
 ## Logs
 
-From 4.6.0, what the package logs in production is one line of JSON for each entry: unexpected errors, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [Logs in production](../v5-preview/middleware.mdx#logs-in-production) lists the fields. In production `serve()` logs that it listens, so print your own "Listening on" in development only.
+From 4.6.0, what the package logs in production is one line of JSON for each entry: unexpected errors, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [Logs in production](../framework/middleware.mdx#logs-in-production) lists the fields. In production `serve()` logs that it listens, so print your own "Listening on" in development only.
 
 ## Running it
 
@@ -226,7 +226,7 @@ await serve(app, { port: 3000, trustProxy: 1 });
 await serve(app, { port: 3000, trustProxy: ["10.0.0.0/8"] });
 ```
 
-With a number too high, a client can choose its address. [Behind a proxy](../v5-preview/middleware.mdx#behind-a-proxy) has the details. On Workers, read `request.headers.get("cf-connecting-ip")`.
+With a number too high, a client can choose its address. [Behind a proxy](../framework/middleware.mdx#behind-a-proxy) has the details. On Workers, read `request.headers.get("cf-connecting-ip")`.
 
 ### `serve()` on Bun and Deno
 
@@ -250,7 +250,7 @@ await serve(app, { port: 3000, fallback: legacy });
 
 The listener gets Node's own request with its body unread. This application's middleware runs first and must not read the body of a request it lets through. `toNodeHandler(app, { fallback })` takes it too.
 
-`serve()` stops a v4 application given as `fallback: await v4.getRequestListener()`. Any other listener is yours to stop, and `toNodeHandler()` stops nothing. [Move from v4 route by route](../v5-preview/beside-v4.mdx) has the details: the paths that are never handed over, errors, CORS and Studio.
+`serve()` stops a v4 application given as `fallback: await v4.getRequestListener()`. Any other listener is yours to stop, and `toNodeHandler()` stops nothing. [Move from v4 route by route](../prologue/beside-v4.mdx) has the details: the paths that are never handed over, errors, CORS and Studio.
 
 ## Compared with `micro()` on Express
 

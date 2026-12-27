@@ -1,5 +1,5 @@
 ---
-sidebar_position: 1.5
+sidebar_position: 1
 title: Upgrade from 4.x to 5.0
 description: Move a 4.x application to ExpressoTS 5.0 with one line in package.json, see what can break and what to do about it, and go on to the v5 API afterwards.
 keywords: [migration, migrate, upgrade, v4, v5, compat, "@expressots/compat", breaking changes]
@@ -7,7 +7,7 @@ keywords: [migration, migrate, upgrade, v4, v5, compat, "@expressots/compat", br
 
 # Upgrade from 4.x to 5.0
 
-In 5.0, `@expressots/core` is the [v5 API](../v5-preview/overview.mdx). The API of 4.x goes on as `@expressots/compat`. Your application keeps its code: one line in `package.json` gives it the 4.x API under the name it already imports.
+In 5.0, `@expressots/core` is the [v5 API](../framework/overview.mdx). The API of 4.x goes on as `@expressots/compat`. Your application keeps its code: one line in `package.json` gives it the 4.x API under the name it already imports.
 
 ## Move with one line
 
@@ -66,7 +66,7 @@ async configureServices(): Promise<void> {
 - **A public API** that every website may read: set `cors: true`.
 - **The presets `relaxed` and `development`** accept every website.
 
-[CORS origins](../features/middleware.mdx#cors-origins) has the details, also for a login with cookies.
+[CORS origins](../compat/features/middleware.mdx#cors-origins) has the details, also for a login with cookies.
 
 ### A provider that calls its own application
 
@@ -143,7 +143,7 @@ This is about `@RequireRoles()`, `@RequirePermissions()`, `@RequireOwnership()`,
 - **A client or test that expects 403** for an anonymous caller has to expect 401.
 - **A client that signs in again on 401** now does so on these routes too.
 
-See [What a refusal says](../features/guards.mdx#what-a-refusal-says).
+See [What a refusal says](../compat/features/guards.mdx#what-a-refusal-says).
 
 ### `TimeoutInterceptor` on routes with guards
 
@@ -181,7 +181,7 @@ Request and transient scope work as before.
 ### Packages
 
 - **Node.js 20 is no longer supported.** Use 22 or later, also in your Dockerfile and your CI.
-- **`AppFactory` is gone.** It only threw an error that named `bootstrap()`. Call [`bootstrap(App)`](../core/bootstrap.mdx).
+- **`AppFactory` is gone.** It only threw an error that named `bootstrap()`. Call [`bootstrap(App)`](../compat/core/bootstrap.mdx).
 - **`setEngine()` is gone.** Use `this.Middleware.render()`.
 - **`initializePathResolution()` has no effect in an ES module application**, and now says so. The message has the `imports` to put into `package.json`.
 - **`micro()` types its request as `MicroRequest`**, which `@expressots/adapter-express` exports. Handlers typed with `express.Request` still compile.
@@ -211,27 +211,27 @@ Request and transient scope work as before.
 
 ### Authorization
 
-- **`SecurityContext`, `ISecurityContext`, `PermissionPreloaderMiddleware` and `defaultAuthorizationConfig` are gone.** Load the permissions in `getUser()` and answer in the principal's `hasPermission()`: see [the `AuthProvider` contract](../features/authorization.mdx#the-authprovider-contract).
+- **`SecurityContext`, `ISecurityContext`, `PermissionPreloaderMiddleware` and `defaultAuthorizationConfig` are gone.** Load the permissions in `getUser()` and answer in the principal's `hasPermission()`: see [the `AuthProvider` contract](../compat/features/authorization.mdx#the-authprovider-contract).
 - **The options `enableCaching`, `enablePreloading`, `scopeExtractors` and `defaultGuardPriority` are gone.** They had no effect. Remove them. In JavaScript, a warning in development names each and what replaces it.
 - **A subclass of `PermissionGuard` that the container makes** now asks the principal. It refused everybody in 4.x. Check who `hasPermission()` lets in before you deploy.
-- **A class that extends `GuardCache` and overrides a method** stops the start with [EXP4019](../errors/codes/exp4019.mdx). Implement `IGuardCache` instead: see [Guard caching](../features/guards.mdx#guard-caching).
+- **A class that extends `GuardCache` and overrides a method** stops the start with [EXP4019](../errors/codes/exp4019.mdx). Implement `IGuardCache` instead: see [Guard caching](../compat/features/guards.mdx#guard-caching).
 
 ### Validation
 
 - **Validation by class needs `class-validator` and `class-transformer`.** If one is missing, a route with `ValidateDTO()` or with a class that has rules stops the start with [EXP3002](../errors/codes/exp3002.mdx). Install both.
-- **A typed parameter beside one that names a schema is validated too.** In `create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto)`, `dto` is now validated by its type, `CreateUserDto`: a value that breaks its rules gets 400. The handler receives `dto` as its class made it: values are converted to the declared types, and fields with `@Exclude()` are left out. See [A type beside a named schema](../features/validation.mdx#a-type-beside-a-named-schema).
+- **A typed parameter beside one that names a schema is validated too.** In `create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto)`, `dto` is now validated by its type, `CreateUserDto`: a value that breaks its rules gets 400. The handler receives `dto` as its class made it: values are converted to the declared types, and fields with `@Exclude()` are left out. See [A type beside a named schema](../compat/features/validation.mdx#a-type-beside-a-named-schema).
 
 ### Interceptors
 
 - **An interceptor that cannot run stops the start** with [EXP4017](../errors/codes/exp4017.mdx). The message names the route and the fix.
-- **`priority` in `@Interceptor()` always counts**, so the order can change. If your 4.x log had EXP4017, look at the interceptors it named, and see [Execution order](../features/interceptors.mdx#execution-order).
+- **`priority` in `@Interceptor()` always counts**, so the order can change. If your 4.x log had EXP4017, look at the interceptors it named, and see [Execution order](../compat/features/interceptors.mdx#execution-order).
 - **`next.handle()` settles when the guards and the handler are done.** The times you measure are now those of the whole route. Code after it runs after the answer, so set a header before `next.handle()`.
 - **`logSlowCalls` and `logAllCalls` of `PerformanceInterceptor`, and `defaultTimeout` of `setupInterceptorsForExpress()`, are gone.** They had no effect. Remove them. For a time limit, put a `TimeoutInterceptor` on the route.
 
 ### Middleware
 
-- **Every middleware you add runs.** In 4.x, a second function of the same name, a second instance of one class or a second entry for one path could be left out. If your 4.x log had `already exists. Skipping...`, look at the middleware it named: it may run now. See [Order and repeats](../features/middleware.mdx#order-and-repeats).
-- **Element names in XML answers are valid.** A key such as `unit price` is sent as `<unit_price>`. See [`XmlFormatOptions`](../features/content-negotiation.mdx#xmlformatoptions).
+- **Every middleware you add runs.** In 4.x, a second function of the same name, a second instance of one class or a second entry for one path could be left out. If your 4.x log had `already exists. Skipping...`, look at the middleware it named: it may run now. See [Order and repeats](../compat/features/middleware.mdx#order-and-repeats).
+- **Element names in XML answers are valid.** A key such as `unit price` is sent as `<unit_price>`. See [`XmlFormatOptions`](../compat/features/content-negotiation.mdx#xmlformatoptions).
 
 ### Calls to other services
 
@@ -241,7 +241,7 @@ Request and transient scope work as before.
 - **`ServiceClient` throws a 4xx at once**, except 408 and 429, which it tries again.
 - **An `ExpressoMiddleware` added to a `createMicroAPI()` application runs.** In 4.x it did not.
 
-See [Service Client](../guides/micro-api.mdx#service-client) and [Gateway](../guides/micro-api.mdx#gateway).
+See [Service Client](../compat/guides/micro-api.mdx#service-client) and [Gateway](../compat/guides/micro-api.mdx#gateway).
 
 ### Tests
 
@@ -260,7 +260,7 @@ See [Service Client](../guides/micro-api.mdx#service-client) and [Gateway](../gu
 
 ## Move on to the v5 API
 
-You can stay on `@expressots/compat`. To move, use [`expressots upgrade`](../cli/upgrade.mdx): it shows what each module becomes and moves those that are ready. The others stay on the 4.x API, in the same process and on the same port. [Migrate to v5](../v5-preview/migrate-to-v5.mdx) has the steps and the fix of each finding.
+You can stay on `@expressots/compat`. To move, use [`expressots upgrade`](../cli/upgrade.mdx): it shows what each module becomes and moves those that are ready. The others stay on the 4.x API, in the same process and on the same port. [Migrate to v5](./migrate-to-v5.mdx) has the steps and the fix of each finding.
 
 `expressots upgrade --write` also writes the line for core in `package.json`:
 
@@ -287,21 +287,21 @@ These compile, and the application starts. `upgrade` handles or reports each one
 - **There is no `ETag`**, so no 304 either. A client gets the whole answer each time.
 - **`?a[b]=1` is a key named `a[b]`**, not a nested object. A `query` schema that expects the object answers 400. Send plain keys.
 - **A returned string is `text/plain`.** In 4.x it is HTML. For HTML, return a `Response` with that `content-type`.
-- **A body may have 1 MiB.** The `api` preset allows 10 MB. A larger body is answered with 413, which names the limit. `upgrade` carries your old limit over; by hand, see [Body size and uploads](../v5-preview/routes.mdx#body-size-and-uploads).
+- **A body may have 1 MiB.** The `api` preset allows 10 MB. A larger body is answered with 413, which names the limit. `upgrade` carries your old limit over; by hand, see [Body size and uploads](../framework/routes.mdx#body-size-and-uploads).
 - **Without `NODE_ENV`, the application is in production.** In 4.x it is in development. `expressots dev` and the `dev` script of a new project set `development`. Set it yourself where you start the application in another way.
 
 ### The other changes
 
 | In 4.x | In v5 | How you notice |
 | --- | --- | --- |
-| `AuthProvider` with a principal for everybody | [`Authenticator`](../v5-preview/guards.mdx), which returns `undefined` for a caller who is not signed in | **Check this one yourself** |
+| `AuthProvider` with a principal for everybody | [`Authenticator`](../framework/guards.mdx), which returns `undefined` for a caller who is not signed in | **Check this one yourself** |
 | `new AppError(message, status, service, options)` | `new AppError(message, status, options)` | Compile error; in JavaScript, nothing |
 | `await principal.isInRole()`, `isAuthenticated()` | `principal.isInRole()` without `await`; there is no `isAuthenticated()` | Compile error |
-| `@Get`, `@Http(n)`, `CreateModule`, `@OnEvent` | The [v5 names](../v5-preview/overview.mdx#from-v4-to-v5) | Compile error |
+| `@Get`, `@Http(n)`, `CreateModule`, `@OnEvent` | The [v5 names](../framework/overview.mdx#from-v4-to-v5) | Compile error |
 | `@param()`, `@body()` and the other parameter decorators | The object that the handler receives | Compile error |
 | `@inject(X)` in the constructor | A field with `inject(X)` | [EXP1005](../errors/codes/exp1005.mdx) when the file is loaded |
 | `@provide(X)` | `@provide()`, with the same scope | `upgrade` rewrites it |
 | Guard decorators | `guards` in the options of the route | `upgrade` reports your own guards |
 | State of a controller on `this` | A provider that holds it: controllers are frozen | An error at the first write |
 | `class-validator` and yup schemas | They work if they follow Standard Schema | `upgrade` reports the others |
-| `@response()`, `@next()`, Express middleware, `@provideInScope()`, permissions, exception filters, views, lazy modules, content negotiation | None. These modules [stay on the 4.x API](../v5-preview/beside-v4.mdx) | `upgrade` keeps them there |
+| `@response()`, `@next()`, Express middleware, `@provideInScope()`, permissions, exception filters, views, lazy modules, content negotiation | None. These modules [stay on the 4.x API](./beside-v4.mdx) | `upgrade` keeps them there |

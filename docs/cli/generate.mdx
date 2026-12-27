@@ -34,8 +34,8 @@ A project is on v5 when `package.json` has no `@expressots/adapter-express`, or 
 | `event` | `ev` | An event class, in `events/` |
 | `handler` | `h` | An `@onEvent(Event, { priority })` class implementing `EventHandler`, in `events/`. It imports the event from wherever `x.event.ts` is |
 | `guard` | `gu` | A `Guard` object, `{ name, check(context) }`, that refuses every request until you write its check; in `guards/` |
-| `middleware` | `mi` | Nothing: v5 takes [middleware functions](../v5-preview/middleware.mdx) in `createApp(..., { middleware })` or on a route |
-| `config` | `cfg` | Nothing: add the variable to the [`defineEnv()`](../v5-preview/environment.mdx) schema in `src/env.ts`, and read it with `inject(ENV)` |
+| `middleware` | `mi` | Nothing: v5 takes [middleware functions](../framework/middleware.mdx) in `createApp(..., { middleware })` or on a route |
+| `config` | `cfg` | Nothing: add the variable to the [`defineEnv()`](../framework/environment.mdx) schema in `src/env.ts`, and read it with `inject(ENV)` |
 
 Use cases and providers are one per application. They are not listed in a module: `inject()` finds them. Imports are relative.
 
@@ -173,8 +173,8 @@ expressots g p stripe
 ```
 
 - **A handler** has to be in a module. The command names the line to add: `createModule([..., SendReceiptHandler])`.
-- **A guard** is an object, here `adminGuard`. List it in the `guards` of a route. It refuses every request until you write its check. See [Guards](../v5-preview/guards.mdx).
-- **An interceptor** goes in the `interceptors` of a route or of `createApp()`. See [Interceptors and events](../v5-preview/interceptors-events.mdx).
+- **A guard** is an object, here `adminGuard`. List it in the `guards` of a route. It refuses every request until you write its check. See [Guards](../framework/guards.mdx).
+- **An interceptor** goes in the `interceptors` of a route or of `createApp()`. See [Interceptors and events](../framework/interceptors-events.mdx).
 
 ## Names of generated classes
 
@@ -331,7 +331,7 @@ export class LoggingInterceptor implements IInterceptor {
 }
 ```
 
-It logs the time until the answer is sent, on a route with guards and on one without. A non-opinionated project gets the same without the status. [What an interceptor can do](../features/interceptors.mdx#what-an-interceptor-can-do) says what else to use it for, and [Applying interceptors](../features/interceptors.mdx#applying-interceptors) how to combine them.
+It logs the time until the answer is sent, on a route with guards and on one without. A non-opinionated project gets the same without the status. [What an interceptor can do](../compat/features/interceptors.mdx#what-an-interceptor-can-do) says what else to use it for, and [Applying interceptors](../compat/features/interceptors.mdx#applying-interceptors) how to combine them.
 
 #### Event class + handler
 
@@ -365,7 +365,7 @@ export class EmailWelcomeHandler implements IEventHandler<UserCreatedEvent> {
 }
 ```
 
-See [Events](../features/events.mdx) for `@When`, async handlers, replay, and flow visualization.
+See [Events](../compat/features/events.mdx) for `@When`, async handlers, replay, and flow visualization.
 
 #### Guard
 
@@ -386,7 +386,7 @@ return context.principal.isInRole("admin");
 
 Attach it with `@UseGuards(AdminGuard)` on a controller or a route. The application has to call `setupAuthorizationForExpress()` in `configureServices()`: without it, the start stops with [EXP4004](../errors/codes/exp4004.mdx).
 
-See [Guards](../features/guards.mdx) and [Authorization](../features/authorization.mdx).
+See [Guards](../compat/features/guards.mdx) and [Authorization](../compat/features/authorization.mdx).
 
 #### Typed configuration
 
@@ -432,11 +432,11 @@ import { App } from "./app";
 void bootstrap(App, { port: 3000 });
 ```
 
-See [Configuration](../features/configuration.mdx) for the full `Env.*` surface.
+See [Configuration](../compat/features/configuration.mdx) for the full `Env.*` surface.
 
 ## See also
 
 - [Configuration File](../features/expressots-config.mdx): what `expressots.config.ts` can say.
-- [Routes](../v5-preview/routes.mdx) and [Application](../v5-preview/application.mdx): the code that a v5 project gets.
+- [Routes](../framework/routes.mdx) and [Application](../framework/application.mdx): the code that a v5 project gets.
 - [`check`](./check.mdx): finds a mistake in the wiring without a start.
 - [`new`](./new.mdx): creates the project.

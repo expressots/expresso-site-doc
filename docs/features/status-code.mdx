@@ -106,7 +106,7 @@ if (await this.users.findByEmail(email)) {
 throw this.report.error("User already exists", StatusCode.BadRequest, "users.create");
 ```
 
-The exception filter pipeline turns these into RFC 7807 problem-details responses with the right status code automatically. See **[Error handling](./error-handling.mdx)**.
+The exception filter pipeline turns these into RFC 7807 problem-details responses with the right status code automatically. See **[Error handling](../compat/features/error-handling.mdx)**.
 
 ### Inside use cases
 
@@ -145,5 +145,5 @@ export class CreateUserUseCase {
 
 ## See also
 
-- **[Error handling](./error-handling.mdx)**: `AppError`, `report.error`, RFC 7807 responses.
-- **[Exception filters](./exception-filters.mdx)**: custom error → response mapping.
+- **[Error handling](../compat/features/error-handling.mdx)**: `AppError`, `report.error`, RFC 7807 responses.
+- **[Exception filters](../compat/features/exception-filters.mdx)**: custom error → response mapping.

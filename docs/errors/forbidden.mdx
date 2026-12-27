@@ -15,7 +15,7 @@ The caller is identified, and is not allowed to do what the request asks.
 ## When it is sent
 
 - A handler, guard or middleware throws `AppError.forbidden(message?)`. The default message is `Forbidden`.
-- A [guard](../features/guards.mdx) for a role, a permission, a policy or an owner refuses a caller who is signed in. Since 4.6.1 the message is always `Access denied`; the log says what was asked for. Since 5.0, a caller who is not signed in gets [401](./unauthorized.mdx) instead.
+- A [guard](../compat/features/guards.mdx) for a role, a permission, a policy or an owner refuses a caller who is signed in. Since 4.6.1 the message is always `Access denied`; the log says what was asked for. Since 5.0, a caller who is not signed in gets [401](./unauthorized.mdx) instead.
 - Any error that carries the status 403 and is meant for the client.
 
 ```json

@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP1007: a guarded route, and no authent
 
 # EXP1007: Guarded route with no authenticator
 
-Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../framework/overview.mdx) in `@expressots/core/next`.
 
 `createApp()` has no `authenticate` it can use, for one of these reasons:
 
@@ -39,6 +39,6 @@ export class KeyAuth implements Authenticator {
 export const app = createApp([UserModule], { authenticate: KeyAuth });
 ```
 
-[Who is calling](../../v5-preview/guards.mdx#who-is-calling) has a complete example, with `inject()` and `scheme`, and shows how a function becomes a class.
+[Who is calling](../../framework/guards.mdx#who-is-calling) has a complete example, with `inject()` and `scheme`, and shows how a function becomes a class.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

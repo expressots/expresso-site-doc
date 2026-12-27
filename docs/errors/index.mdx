@@ -63,10 +63,10 @@ With `setErrorHandler({ problemJson: true })`, these refusals are problem docume
 
 | Refusal | Status | What to read | Members gone in 5.0 |
 | ------- | ------ | ------------ | ---------------------- |
-| [`@FileUpload()`](../guides/file-upload.mdx) refuses an upload | 400 | `detail`, such as `File too large` | `error` |
-| [Content negotiation](../features/content-negotiation.mdx) with `strictMode: true` | 406 | `availableTypes`, the formats the route offers | `error`, `message` |
-| [`ValidateDTO`](../features/dto-validator.mdx) | 400 | `errors`, as for `@validatedBody()` | `DTO`, `errorMessage` |
-| The rate limit of [`security()`](../features/middleware.mdx) or a preset | 429 | `detail`, and the header `Retry-After` | none: it was plain text |
+| [`@FileUpload()`](../compat/guides/file-upload.mdx) refuses an upload | 400 | `detail`, such as `File too large` | `error` |
+| [Content negotiation](../compat/features/content-negotiation.mdx) with `strictMode: true` | 406 | `availableTypes`, the formats the route offers | `error`, `message` |
+| [`ValidateDTO`](../compat/features/dto-validator.mdx) | 400 | `errors`, as for `@validatedBody()` | `DTO`, `errorMessage` |
+| The rate limit of [`security()`](../compat/features/middleware.mdx) or a preset | 429 | `detail`, and the header `Retry-After` | none: it was plain text |
 
 ```json
 {
@@ -105,7 +105,7 @@ A body that the parser refuses is answered with its 4xx status and a fixed text 
 | Its body is not valid for its `Content-Type`, such as broken JSON | 400 | `The request body could not be parsed.` |
 | Its body cannot be decompressed | 400 | `The request body could not be decompressed.` |
 | Its body is too large | 413 | `The request body is too large.` |
-| Its body did not pass the `verify` function of [`parse()`](../features/middleware.mdx#parse---unified-body-parsing) | The one of the error, or 403 | `The request body did not pass the application's check.` |
+| Its body did not pass the `verify` function of [`parse()`](../compat/features/middleware.mdx#parse---unified-body-parsing) | The one of the error, or 403 | `The request body did not pass the application's check.` |
 | A parameter in its path cannot be decoded, as in `/users/%zz` | 400 | `The path could not be decoded.` |
 
 Compare the status in a client, not the text. To choose the text that a failed `verify` answers with, throw an `AppError` there: only that keeps its message, `errorCode` and `details`.
@@ -131,7 +131,7 @@ Refused POST /orders with 403: entity.verify.failed: No signature
 
 An `AppError` with any other status has the type `about:blank`, which RFC 9457 defines as a problem with no meaning beyond its status code.
 
-The type URIs changed in 4.4.0. Earlier releases sent `https://expressots.dev/errors/...`, a domain the project does not own. A client that compares `type` against the old value needs the new one; see the [upgrade guide](../prologue/upgrade_guide.mdx#upgrading-from-43-to-44).
+The type URIs changed in 4.4.0. Earlier releases sent `https://expressots.dev/errors/...`, a domain the project does not own. A client that compares `type` against the old value needs the new one; see the [upgrade guide](../compat/upgrade_guide.mdx#upgrading-from-43-to-44).
 
 ## Framework codes
 

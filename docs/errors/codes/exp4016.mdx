@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP4016: authenticator gave an error or 
 
 # EXP4016: Authenticator gave an error or an object without details
 
-Logged when a request reaches a guarded route, which is answered with 500. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`. New in 4.6.1.
+Logged when a request reaches a guarded route, which is answered with 500. Raised only by the [v5 preview](../../framework/overview.mdx) in `@expressots/core/next`. New in 4.6.1.
 
 `authenticate()` returned an error, or an object that has no `details`. Neither is a caller.
 
@@ -29,6 +29,6 @@ JwtAuthenticator gave an Error or no details.
 - Return `undefined` when nobody is signed in.
 - Throw an error, do not return it. An `AppError` that is thrown is answered with its own status.
 
-[Who is calling](../../v5-preview/guards.mdx#who-is-calling) shows an authenticator.
+[Who is calling](../../framework/guards.mdx#who-is-calling) shows an authenticator.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).
