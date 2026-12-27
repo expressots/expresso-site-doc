@@ -6,18 +6,14 @@ description: Move a v4 application to the v5 API with expressots upgrade --write
 
 # Migrate to v5
 
-`expressots upgrade` rewrites a v4 application to `@expressots/core/next`. It shows the change first. With `--write` it moves the modules that are ready, and the others stay on v4, on the same port.
-
-:::caution Preview
-The command is new in 4.6.0. The result is a [v5 preview](./overview.mdx) application, whose API can change between minor releases until 5.0.
-:::
+`expressots upgrade` rewrites a v4 application to the v5 API. It shows the change first. With `--write` it moves the modules that are ready, and the others stay on v4, on the same port.
 
 It needs `@expressots/core`, `@expressots/adapter-express` and `@expressots/cli` 4.6 or later, and the project's packages installed. `--write` also needs the project in git.
 
 ```bash
 npx expressots upgrade           # shows what would change; writes nothing
 npx expressots upgrade --write   # moves the modules that are ready
-npm install
+npm install                      # or the command that it prints
 npm test
 ```
 
@@ -28,7 +24,7 @@ v5 does not run your Express middleware. If one of them checks who is calling, *
 ## Module by module
 
 1. Run `npx expressots upgrade` and read what is ready. Each finding has a rule, a place and a fix. `BLOCKED` keeps a module on v4. `CHANGED` does not, but a caller may notice it.
-2. Commit, then run `npx expressots upgrade --write`, `npm install` and your tests.
+2. Commit, then run `npx expressots upgrade --write`, the install command that it prints, and your tests.
 3. In tests of moved routes, use `createTestApp(app)`. Tests of v4 routes keep `createTestApp(App)`.
 4. Fix a finding, commit, and run it again until nothing is blocked. Most fixes are valid v4, so your tests keep passing.
 
@@ -36,7 +32,7 @@ A [`type-error`](#type-error) may follow once the other findings of a module are
 
 A module that shares a class or a request with a blocked one waits for it. The report names the cause once: `WAITING  for FileModule: OrderModule`. Clear the findings of `FileModule`, and `OrderModule` can move too.
 
-While a module stays on v4, `src/app.ts` exports `App` and `app`, and `src/main.ts` serves [both on one port](./beside-v4.mdx). The last run removes `App`, the fallback, and v4's packages once nothing imports them.
+While a module stays on v4, `src/app.ts` exports `App` and `app`, and `src/main.ts` serves [both on one port](./beside-v4.mdx). The last run removes `App` and the fallback, sets `@expressots/core` to `^5.0.0` and changes the imports from `@expressots/core/next` to `@expressots/core`. Then install with the command it prints, not with a plain `npm install`: see [Which core the project gets](../cli/upgrade.mdx#which-core-the-project-gets).
 
 A finding on the application itself, such as its Express middleware, holds back every module.
 
@@ -311,7 +307,8 @@ A rate limit on a single route can stay until the v5 route has its own:
 **helmet and CORS** passed to `Middleware.add()` are blocked too, since their options are not read. Accept them by name, and add [`secureHeaders()` and `cors()`](./middleware.mdx#cors-and-security-headers) yourself. Where a preset or `security()` turns them on, they are changed, and `upgrade` writes the two:
 
 - `secureHeaders()` sends four headers. Give it a value for others, such as `contentSecurityPolicy: {}` for helmet's policy.
-- `cors({ origin: "*" })` allows no cookies. If your pages send them, use `cors({ origin: "https://app.example.com", credentials: true })`.
+- Where v4 named no origin, `upgrade` writes no `cors()`. If a page of another website calls your API, name it in `cors({ origin })`.
+- `cors({ origin: "*" })` lets every website read the answers, without cookies. Name your own websites, unless the API is public. If your pages send cookies, use `cors({ origin: "https://app.example.com", credentials: true })`.
 - `cors()` is left out if the `cors` package is not installed, since v4 sent no header either.
 - A `createApp()` you already have must have them in its `middleware`. If it does not, the finding is blocked: add what it names.
 

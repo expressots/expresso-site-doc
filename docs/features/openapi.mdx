@@ -1,12 +1,63 @@
 ---
 sidebar_position: 26
 title: OpenAPI Spec Generation
-description: Generate an OpenAPI 3.1 document from your ExpressoTS app with zero annotations, enrich it with real traffic, detect spec drift, and keep clients in sync.
+description: expressots openapi writes an OpenAPI 3.1 document from your application, and tells you in CI when the document is out of date.
 ---
 
 # OpenAPI Spec Generation
 
-ExpressoTS v4 generates an **OpenAPI 3.1** document straight from your application: no decorators to sprinkle, no second source of truth to maintain. The same scanner that powers Studio reads your routes, controllers, and `@Body()` DTOs, then enriches the document with **real recorded traffic** so your responses reflect what the app actually returns.
+`expressots openapi` writes an **OpenAPI 3.1** document from the application itself. You add no decorators for it. The command starts no server, and does not need Studio.
+
+For a v4 project, see [v4 projects](#v4-projects).
+
+## Write and check the document {#v5-preview-projects}
+
+```bash
+npx expressots openapi                                 # writes openapi.json
+npx expressots openapi --fail-on-drift openapi.json    # in CI: exits 1 when the file is out of date
+```
+
+```text
+✔ Wrote openapi.json: 11 routes.
+```
+
+- **It loads `src/app.ts`** and reads `.env` as [`expressots check`](../cli/check.mdx#v5-preview-applications) does. `--app <file>` names another file. `--out` (`-o`) names the document, and `--title` sets its title.
+- **Request schemas are your routes' own**, through Standard JSON Schema: zod 4.6 and arktype have it, valibot with `toStandardJsonSchema()`.
+- **A body with a file among its fields** (`z.file()`), or a list of them, is described as `multipart/form-data`; any other as `application/json`.
+- **`"x-incomplete"`** marks what JSON Schema cannot say, such as a `refine()`, and the command lists each one. The checks valibot runs after a `transform()` are not marked.
+- **`"x-guarded": true`** marks a route with guards, and `security: []` one open to anyone. Role names are never written.
+- **How callers sign in** is written: `security` on guarded routes, and one entry in `components.securitySchemes`, from the authenticator's [`scheme`](../v5-preview/guards.mdx#refusals), or `bearer`. A scheme that is not registered at IANA, such as `Cookie`, is not written. Add it to the document, or to a copy: writing the document again replaces the file.
+- **Response bodies are not described**, since v5 does not declare them. The statuses are, with the problem documents of 400, 401 and 403. A POST, PUT, PATCH or DELETE lists 400 also without a `body` schema, for malformed JSON. Every route that reads a body lists 413 too: these four, and a GET with a `body` schema. The [limit](../v5-preview/routes.mdx#body-size-and-uploads) is 1 MiB where you set none. With `maxBodySize: 0` on the application, only a route with a limit of its own lists 413.
+- **A schema that holds a secret from the environment stops the command.** It names the route and the variable, never the value.
+- **While some modules are still on v4,** the document misses their routes, though it looks complete. After [`expressots upgrade --write`](../cli/upgrade.mdx#while-a-module-stays-on-v4) the command says so on stderr, also when `--fail-on-drift` passes or fails. Its exit status does not change.
+- **`--src`, `--global-prefix` and `--api-version`** have no use here, and are refused.
+
+`--fail-on-drift` only compares: it writes nothing, whether it passes or fails, so what you added to the document by hand stays. When it fails, it names each route that changed:
+
+```text
+openapi.json does not match the application:
+  POST /api/users: requestBody changed
+  Fix: run expressots openapi --out openapi.json and commit it, or undo the change to the API.
+```
+
+It ignores `info`, the formatting, and servers or security schemes added by hand. It also reports a security scheme that the command wrote and the application no longer names. So give a scheme of your own another name than the command's.
+
+[`app.describe({ schemas: jsonSchemaOf })`](../v5-preview/application.mdx#the-schemas-of-the-routes) gives the same schemas in code.
+
+## Generate a client
+
+With the document in your repository, other tools can read it:
+
+```bash
+npx @stoplight/spectral-cli lint openapi.json                         # finds missing descriptions and more
+npx orval --input openapi.json --output ./src/api/client.ts           # writes a typed client
+```
+
+Write the document again after each change of the API, and commit it. ExpressoTS serves no page for the readers of your API: give the file to a renderer such as Swagger UI, Redoc or Scalar.
+
+## v4 projects
+
+In a v4 project, `expressots openapi` reads your source instead. The same scanner that powers Studio reads your routes, controllers, and `@Body()` DTOs, then enriches the document with **real recorded traffic** so your responses reflect what the app actually returns.
 
 Everything here is **dev/CI-time only**. Nothing is mounted in your production server and there is zero runtime cost.
 
@@ -14,9 +65,9 @@ Everything here is **dev/CI-time only**. Nothing is mounted in your production s
 Generated documents are marked `info.x-expressots-generated: "inferred"` (or `"mixed"` / `"extracted"` when precise schemas are available). Treat the output as a high-quality starting point and review it before publishing it as an authoritative contract.
 :::
 
-## Two ways to generate
+### Two ways to generate
 
-### 1. From the CLI (headless, CI-friendly)
+#### 1. From the CLI (headless, CI-friendly)
 
 ```bash
 npx expressots openapi emit --out openapi.json --src ./src
@@ -39,9 +90,9 @@ If your app calls `setGlobalRoutePrefix("/api")`, the generated paths are prefix
 
 The first time you run it, the CLI installs `@expressots/studio` as a dev dependency (the generator lives there).
 
-From 4.6.0, the command writes nothing and exits with 1 in a folder with no application, also with `--fail-on-drift`. Run it in the folder of your application, or name the source folder with `--src` (v5 preview: the application file with `--app`). An application without routes gets a document without paths.
+The command writes nothing and exits with 1 in a folder with no application, also with `--fail-on-drift`. Run it in the folder of your application, or name the source folder with `--src`. An application without routes gets a document without paths.
 
-### 2. From Studio (enriched with live traffic)
+#### 2. From Studio (enriched with live traffic)
 
 Open Studio, go to the **API Client** view, and expand the **OpenAPI spec** panel. From there you can:
 
@@ -51,39 +102,7 @@ Open Studio, go to the **API Client** view, and expand the **OpenAPI spec** pane
 
 Because Studio sees real requests and responses, the document it produces includes **response schemas, status codes, and examples** that a static scan alone can't know.
 
-## v5 preview projects
-
-From 4.6.0, `expressots openapi` works in a [v5 preview](../v5-preview/overview.mdx) project (`preview: "v5"` in `expressots.config.ts`). There it writes the document from the application itself, without starting it and without Studio. The rest of this page is about v4.
-
-```bash
-npx expressots openapi                                 # writes openapi.json
-npx expressots openapi --fail-on-drift openapi.json    # in CI: exits 1 when the file is out of date
-```
-
-- **It loads `src/app.ts`** and reads `.env` as [`expressots check`](../cli/check.mdx#v5-preview-applications) does. `--app <file>` names another file. `--out` and `--title` work as above.
-- **Request schemas are your routes' own**, through Standard JSON Schema: zod 4.6 and arktype have it, valibot with `toStandardJsonSchema()`.
-- **A body with a file among its fields** (`z.file()`), or a list of them, is described as `multipart/form-data`; any other as `application/json`.
-- **`"x-incomplete"`** marks what JSON Schema cannot say, such as a `refine()`, and the command lists each one. The checks valibot runs after a `transform()` are not marked.
-- **`"x-guarded": true`** marks a route with guards, and `security: []` one open to anyone. Role names are never written.
-- **How callers sign in** is written since 4.6.1: `security` on guarded routes, and one entry in `components.securitySchemes`, from the authenticator's [`scheme`](../v5-preview/guards.mdx#refusals), or `bearer`. A scheme that is not registered at IANA, such as `Cookie`, is not written. Add it to the document, or to a copy: writing the document again replaces the file.
-- **Response bodies are not described**, since v5 does not declare them. The statuses are, with the problem documents of 400, 401 and 403. A POST, PUT, PATCH or DELETE lists 400 also without a `body` schema, for malformed JSON. Every route that reads a body lists 413 too: these four, and a GET with a `body` schema. The [limit](../v5-preview/routes.mdx#body-size-and-uploads) is 1 MiB where you set none. With `maxBodySize: 0` on the application, only a route with a limit of its own lists 413.
-- **A schema that holds a secret from the environment stops the command.** It names the route and the variable, never the value.
-- **While some modules are still on v4,** the document misses their routes, though it looks complete. After [`expressots upgrade --write`](../cli/upgrade.mdx#while-a-module-stays-on-v4) the command says so on stderr, also when `--fail-on-drift` passes or fails. Its exit status does not change.
-- **`--src`, `--global-prefix` and `--api-version`** are for v4 projects, and refused.
-
-`--fail-on-drift` only compares: it writes nothing, whether it passes or fails, so what you added to the document by hand stays. When it fails, it names each route that changed:
-
-```text
-openapi.json does not match the application:
-  POST /api/users: requestBody changed
-  Fix: run expressots openapi --out openapi.json and commit it, or undo the change to the API.
-```
-
-It ignores `info`, the formatting, and servers or security schemes added by hand. Since 4.6.1, it also reports a security scheme that the command wrote and the application no longer names. So give a scheme of your own another name than the command's.
-
-[`app.describe({ schemas: jsonSchemaOf })`](../v5-preview/application.mdx#the-schemas-of-the-routes) gives the same schemas in code.
-
-## What goes into the document
+### What goes into the document
 
 | Source | Contributes |
 | --- | --- |
@@ -91,7 +110,7 @@ It ignores `info`, the formatting, and servers or security schemes added by hand
 | Recorded traffic (Studio) | Response schemas + examples per status code, request examples, observed query parameters. |
 | Validation adapter (`extractSchema`) | Precise request-body JSON Schema (Zod today). |
 
-### Precise schemas with Zod
+#### Precise schemas with Zod
 
 When a route's `@Body()` uses a Zod schema, ExpressoTS can extract an exact JSON Schema instead of inferring one from a sample. The Zod adapter uses Zod 4's native `z.toJSONSchema()` (falling back to the optional `zod-to-json-schema` package for Zod 3). You can call the same helper directly:
 
@@ -109,7 +128,7 @@ const jsonSchema = schemaToJsonSchema(CreateUser);
 
 When a precise schema is available it takes precedence over the inferred sample, and the document's provenance becomes `mixed` or `extracted`.
 
-## Versioning
+### Versioning
 
 By default a single document covers every version (paths keep their `/v1`, `/v2` prefixes). Pass `--api-version <n>` to emit a document scoped to one version, which is handy when you publish a separate spec per major version.
 
@@ -119,7 +138,7 @@ By default a single document covers every version (paths keep their `/v1`, `/v2`
 
 The document's `info.version` is read from your application's `package.json`, so it tracks your API's releases rather than the framework version. Override it with `--title` for the name; the version follows your project automatically.
 
-## Spec drift detection
+### Spec drift detection
 
 This is the part decorator-only generators can't do: comparing your **published contract** against what the app **actually does**. Studio (and `--fail-on-drift`) report:
 
@@ -134,9 +153,9 @@ In CI:
 npx expressots openapi emit --fail-on-drift openapi.json
 ```
 
-The command exits non-zero when structural drift is found, so a stale contract fails the build. A check that passes writes the document to `--out` (`openapi.json` by default); in a [v5 project](#v5-preview-projects) the check writes nothing. Field-frequency findings require recorded traffic and surface in Studio.
+The command exits non-zero when structural drift is found, so a stale contract fails the build. A check that passes writes the document to `--out` (`openapi.json` by default). Field-frequency findings require recorded traffic and surface in Studio.
 
-## Keeping clients in sync
+### Keeping clients in sync
 
 A typical workflow once you have `openapi.json`:
 
@@ -160,14 +179,14 @@ npx expressots openapi emit --fail-on-drift openapi.json
 
 Commit `openapi.json` to your repo, regenerate it on every change, and let the drift gate keep code and contract honest.
 
-## Getting useful response schemas
+### Getting useful response schemas
 
 Response schemas and examples come from real recorded traffic, so a route only gets them once it has been exercised with a response that carries a body. Two things to keep in mind:
 
 - **Hit every route.** A route you never call shows a placeholder `default` response until traffic arrives.
 - **Watch for `304 Not Modified`.** Browsers and `fetch` send conditional headers (`If-None-Match`), so a repeat `GET` can return `304` with no body, and that is what gets documented instead of the full `200`. To capture the real payload, trigger a fresh request (e.g. disable cache, or send `Cache-Control: no-cache`) so the server responds `200` with the body.
 
-## Limitations
+### Limitations
 
 The generator focuses on the common case and intentionally defers some things:
 

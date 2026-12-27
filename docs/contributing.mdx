@@ -64,7 +64,7 @@ pnpm pack:local
 ```bash
 EXPRESSOTS_TEMPLATE_REF=main EXPRESSOTS_DEV=1 EXPRESSOTS_SKIP_INSTALL=1 \
   npx --yes --package=<monorepo>/.local-packs/expressots-cli-<version>.tgz \
-  expressots new my-app -t application -p npm
+  expressots new my-app --compat -t application -p npm
 ```
 
 | Variable | Purpose |
@@ -97,14 +97,14 @@ After editing framework code, re-run `pnpm pack:local` (fast — only changed pa
 ExpressoTS uses inversify + reflect-metadata for dependency injection. Symlink-based linking can load a second copy of reflect-metadata, which silently breaks decorator metadata and container resolution. Packed tarballs also exercise exactly what gets published — the `exports` map, dual CJS/ESM entry points, and the `files` whitelist.
 :::
 
-### A v5 preview application in one command
+### A v5 application in one command
 
 ```bash
 pnpm try-v5 ../my-v5-app              # --pm npm (default) | pnpm | yarn | bun
 cd ../my-v5-app && npm run dev        # then: curl http://localhost:3000/api/health
 ```
 
-`try-v5` installs and builds the monorepo, scaffolds your checkout's `templates/v5-preview` with your CLI, as `expressots new my-v5-app --preview` does, and installs it from tarballs of your build. The folder must be new and outside the monorepo.
+`try-v5` installs and builds the monorepo, scaffolds your checkout's `templates/v5-preview` with your CLI, as `expressots new my-v5-app` does, and installs it from tarballs of your build. The folder must be new and outside the monorepo.
 
 After a change to the framework, `pnpm pack:local --link ../my-v5-app` rebuilds and reinstalls. It works for any application, and replaces the tarballs in `.local-packs/`: run it for an older application before you reinstall that one. To remove the application, delete its folder.
 

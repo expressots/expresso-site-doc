@@ -266,7 +266,7 @@ Give it the origins v4 allows, and `methods` and `allowedHeaders` that cover v4'
 
 ## Checking both
 
-Since 4.6.1, [`expressots check`](../cli/check.mdx#v5-preview-applications) and [`expressots inspect`](../cli/inspect.mdx) cover both halves, with `preview: "v5"` in `expressots.config.ts`.
+[`expressots check`](../cli/check.mdx#v5-preview-applications) and [`expressots inspect`](../cli/inspect.mdx) cover both halves, with `preview: "v5"` in `expressots.config.ts`.
 
 - **`check` runs `main.ts`.** In that run `serve()` starts nothing and opens no port. The v4 application is checked where `main.ts` calls `getRequestListener()`, so call it in every run: when `main.ts` does not get there, [the v4 half fails](../cli/check.mdx#a-project-on-v4-and-v5).
 - **`inspect` lists v4's routes after v5's**, in the JSON under `v4.routes`. v5 is asked first: `answeredBy` names the v5 route that takes the requests of a v4 route.

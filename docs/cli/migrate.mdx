@@ -46,7 +46,7 @@ Heroku to Railway, Render and Fly.io, and Docker Compose to Kubernetes, Railway 
 | `--include-secrets` |       | `true`         | From Heroku to Railway or Render, write `env-mapping.md`. |
 | `--dry-run`         |       | `false`        | Print the steps without writing a file. |
 | `--output-dir`      | `-o`  | `./migration`  | Folder the files are written to. |
-| `--force`           |       | `false`        | New in 4.6.1. Write files that exist again, and lose the changes in them. |
+| `--force`           |       | `false`        | Write files that exist again, and lose the changes in them. |
 
 ## Examples
 
@@ -82,13 +82,13 @@ migration/
 
 To Fly.io, it is `fly.toml` in place of `railway.json`, and no `env-mapping.md`. To Render, it is `render.yaml`, `env-mapping.md` and the checklist, with no script. Every move has a `MIGRATION_CHECKLIST.md`.
 
-`init` and `generate` write the files that are missing and keep those that exist, since 4.6.1. `--force` writes them again, and your changes in them are lost.
+`init` and `generate` write the files that are missing and keep those that exist. `--force` writes them again, and your changes in them are lost.
 
 From Heroku, Railway and Render start the application with the `web` process of `Procfile`. When it has none, they use the `start` script of `package.json`, or else `node` and the compiled entry point. The command says which one it used.
 
 From Docker Compose, Railway builds the project's `Dockerfile`. `railway.json` names no start command: the image starts itself, with its own `CMD` or `ENTRYPOINT`.
 
-For Kubernetes, fill in the empty values of `secrets.yaml`. From Docker Compose, the Deployment has a [`securityContext`](./containerize.mdx#the-user-in-kubernetes) from 4.6.2.
+For Kubernetes, fill in the empty values of `secrets.yaml`. From Docker Compose, the Deployment has a [`securityContext`](./containerize.mdx#the-user-in-kubernetes).
 
 ## Move from Heroku with `migrate.js`
 
@@ -101,8 +101,6 @@ node migration/migrate.js
 ```
 
 Set these names yourself: without them, the script uses `your-app` and `expressots-app`. Write the Fly.io name as `app` in `fly.toml` too, for the `fly` commands you run later.
-
-From 4.6.0:
 
 - **The variables** are read from Heroku, with `heroku config --json`. When Heroku cannot be read, they are read from a `.env.heroku` in the folder you run the script from, made with `heroku config --shell --app my-app > .env.heroku`. It holds your secrets: do not commit it, and delete it afterwards.
 - **In `.env.heroku`**, each line is `KEY=value`, a comment or empty. At any other line the script stops before it creates anything, exits with 1, and names the line's number and what is wrong, never its content. Write a line break in a value as `\n` between double quotes.

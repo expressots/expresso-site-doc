@@ -6,9 +6,11 @@ description: expressots upgrade shows what a v4 project becomes on the v5 API an
 
 # Upgrade
 
-`expressots upgrade` moves a v4 project to the [v5 API](../v5-preview/overview.mdx) (`@expressots/core/next`). It reports, module by module, what stands in the way, and shows what the code becomes, as a diff. With `--write` it moves the modules that are ready. The others stay on v4, and the report says what blocks each.
+`expressots upgrade` moves a v4 project to the [v5 API](../v5-preview/overview.mdx). It reports, module by module, what stands in the way, and shows what the code becomes, as a diff. With `--write` it moves the modules that are ready. The others stay on v4, and the report says what blocks each.
 
-Without `--write` it writes no file and runs none of your code. It is new in 4.6.0. [Migrate to v5](../v5-preview/migrate-to-v5.mdx) has the steps, and the fix of each finding.
+Without `--write` it writes no file and runs none of your code. [Migrate to v5](../v5-preview/migrate-to-v5.mdx) has the steps, and the fix of each finding.
+
+To stay on v4's API with 5.0, you do not need this command: see [Upgrade from 4.x to 5.0](../prologue/upgrade_to_v5.mdx).
 
 ```bash
 expressots upgrade                        # what would change, for every module
@@ -18,7 +20,7 @@ expressots upgrade --without rate-limit   # accept losing middleware upgrade doe
 expressots upgrade --json                 # one JSON object, for CI and agents
 ```
 
-For an application made by `expressots new` with a `UserModule` added, shortened:
+For an application made by `expressots new --compat` with a `UserModule` added, shortened:
 
 ```text
 Dry run. 0 of 2 modules can move to v5; nothing was changed.
@@ -56,7 +58,7 @@ A module moves with everything it injects, or not at all.
 
 ## Before you run it
 
-- Update `@expressots/core`, `@expressots/adapter-express` and `@expressots/cli` to 4.6 or later.
+- The installed `@expressots/core` must be 4.6 or later. Use `@expressots/cli` 5: it writes for 5.0.
 - Install the project's packages, and generate any code a tool writes. `upgrade` reads types to find problems, so an import that leads nowhere blocks every module with `unresolved-import`.
 - The project's own TypeScript is used. TypeScript 7 has no compiler API for tools, so it is refused with the version to install meanwhile.
 
@@ -119,6 +121,8 @@ More counts than what is named so: middleware of a package `upgrade` does not kn
          const user = this.users.find(id);
 ```
 
+The name `@expressots/core/next` is right while the project has v4 code: see [Which core the project gets](#which-core-the-project-gets).
+
 What the code becomes:
 
 | v4 | v5 |
@@ -133,6 +137,7 @@ What the code becomes:
 | `IGuard.canActivate()`, `IInterceptor.intercept(context, next)` | `Guard.check()` answering true or false, `Interceptor.intercept()` where `next` is a function |
 | `class App extends AppExpress` with its hooks | `export const app = createApp([...], { prefix, authenticate, guards, middleware, maxBodySize })` |
 | `loadEnvSync();` or `import "./env";`, then `void bootstrap(App);` | `import "./env";` first, then `void serve(app, { port })` |
+| `this.setTrustProxy(1)` in `App` | `serve(app, { port, trustProxy: 1 })` |
 | `createTestApp(App)` | `createTestApp(app)` |
 
 - **A PUT, PATCH or DELETE route without `@Http()`** gets `status: 204` if it may return a value, because v4 dropped that value. The report lists these routes. See [PUT, PATCH and DELETE](../v5-preview/migrate-to-v5.mdx#put-patch-and-delete).
@@ -165,7 +170,7 @@ try {
 
 `upgrade` cannot see a call after `next.handle()` that fails by itself, such as an awaited save, or a helper that changes the value. v4 drops that error, and has sent the answer before the change. v5 sends both.
 
-v4 runs interceptors before the guards, v5 after them: a caller the guard refuses no longer reaches the interceptor. From 4.6.2, `express-interceptor` names each such route as `changed`. See [The order of guards and interceptors](../v5-preview/migrate-to-v5.mdx#the-order-of-guards-and-interceptors).
+v4 runs interceptors before the guards, v5 after them: a caller the guard refuses no longer reaches the interceptor. `express-interceptor` names each such route as `changed`. See [The order of guards and interceptors](../v5-preview/migrate-to-v5.mdx#the-order-of-guards-and-interceptors).
 
 **Order.** v4 always counts a `priority` field of the class. It counts `@Interceptor({ priority })` only where the project calls `setupInterceptorsForExpress()`. If the code does not say whether that call runs, and the order depends on it, `express-interceptor` blocks and gives both orders. Call it without a condition, or write the priority as a field.
 
@@ -173,7 +178,7 @@ v4 runs interceptors before the guards, v5 after them: a caller the guard refuse
 
 ```bash
 expressots upgrade --write
-npm install
+npm install     # or the command that it prints
 npm test
 ```
 
@@ -190,14 +195,65 @@ On v4 and v5: 12 files written. It compiles, and both halves pass expressots che
 - **Commit first.** git must have every file it changes, as it is now. A file that is a link is refused.
 - **`expressots check` must pass before the change,** and for both halves after it. If that fails, a write fails or you press Ctrl+C, every file goes back byte for byte. A file someone saved in the meantime is left alone and named.
 - **If the machine stops midway,** run `git restore .`, and delete `src/env.ts` if it is new.
-- **It never installs.** Run `npm install` after it, and your tests. `git diff` shows every change.
+- **It never installs.** After each `--write`, run the install command that it prints under `Next:`, then your tests. `git diff` shows every change.
 - **`@expressots/micro` must be installed.** If the command says it is not, install it at the version of `@expressots/core`, commit, and run it again.
+
+### Which core the project gets
+
+`--write` sets the versions in `package.json`:
+
+| In the project | `@expressots/core` | v5's names come from |
+| --- | --- | --- |
+| Some code is still v4, also a test | `npm:@expressots/compat@^5.0.0` | `@expressots/core/next` |
+| Nothing of v4 is left | `^5.0.0` | `@expressots/core` |
+
+The first line keeps v4's API under the name `@expressots/core`. The report says which file still needs it.
+
+The run that moves the last v4 code writes the second line, changes the imports, and takes out v4's packages that nothing uses. Then install with the command it prints:
+
+```bash
+npm install "@expressots/core@^5.0.0"
+```
+
+:::caution Not a plain `npm install`
+After that last run, a plain `npm install` keeps the compat package in the place of core, because both have a version 5. Your files do not compile until the right one is installed. If the application starts all the same, it stops with `EXP4022`, which has the command too.
+:::
+
+### A project from the 4.6 preview
+
+A project made with `expressots new --preview` of 4.6 has no v4 code. One run moves it to 5.0:
+
+```bash
+npx expressots upgrade           # shows the change
+npx expressots upgrade --write
+npm install "@expressots/core@^5.0.0"
+npm test
+```
+
+It writes `@expressots/core` `^5.0.0` and imports from `@expressots/core` instead of `@expressots/core/next`. The old name still works. `upgrade` says when `AGENTS.md` has it: correct that file yourself.
+
+### Custom scopes
+
+5.0 refuses to start with a custom scope ([EXP4013](../errors/codes/exp4013.mdx)). `upgrade` names each class that has one, also when its module cannot move yet. Use `@provideSingleton()`, and pass the id of the tenant or user in each call: see [the example](../prologue/upgrade_to_v5.mdx#custom-scopes-stop-the-start).
+
+### CORS
+
+`upgrade` writes `cors()` with the origins your v4 code names.
+
+- **`security()` names no origin:** it writes no `cors()`. No page of another website can then read the answers. If one calls your API, name it:
+
+  ```ts
+  middleware: [secureHeaders(), cors({ origin: "https://app.example.com" })],
+  ```
+
+  Add `credentials: true` if the page sends cookies.
+- **A setting that allows every website,** such as `origin: true` or the preset `api`, becomes `cors({ origin: "*" })`. Replace `"*"` by your own websites, unless the API is public.
 
 ### While a module stays on v4
 
 `src/app.ts` exports both halves: `App` with v4's modules, and `app` with those on v5. `src/main.ts` serves both on one port, and [v5 answers first](../v5-preview/beside-v4.mdx).
 
-Fix a finding, commit, and run the command again, with the same `--without`. The module joins the same `createApp()`. The last run removes `App`, the fallback, and v4's packages once nothing imports them.
+Fix a finding, commit, and run the command again, with the same `--without`. The module joins the same `createApp()`. The last run removes `App` and the fallback, and writes [the last line for core](#which-core-the-project-gets).
 
 Until then, [`mixed-state`](../v5-preview/migrate-to-v5.mdx#mixed-state) says what to know. The report names the files that hold code of both versions:
 
@@ -223,10 +279,10 @@ Each rule links to its fix.
 | [`error-shape`](../v5-preview/migrate-to-v5.mdx#error-shape) | changed | Always reported. Errors become problem documents; with `problemJson: true` they lose the members `code` and `error` |
 | [`event-options`](../v5-preview/migrate-to-v5.mdx#event-options) | blocked | Events use what v5 does not have: `@When()`, `@OnEvents()`, an option other than `priority`, a method other than `emit()` |
 | [`express-guard`](../v5-preview/migrate-to-v5.mdx#express-guard) | blocked | A guard reads Express's request, refuses with an error of its own, or returns `any`. v5 lets a request through only on `true`, v4 also on `1` or a `GuardResult` that allows. Return `details.isStaff === true` |
-| [`express-interceptor`](../v5-preview/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or would [answer differently in v5](#interceptors), or its order is not clear. `changed` when it catches errors and throws them again, or, from 4.6.2, when it no longer sees the callers a guard refuses |
+| [`express-interceptor`](../v5-preview/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or would [answer differently in v5](#interceptors), or its order is not clear. `changed` when it catches errors and throws them again, or when it no longer sees the callers a guard refuses |
 | [`express-middleware`](../v5-preview/migrate-to-v5.mdx#express-middleware) | blocked, changed | Express middleware on a route or the application, which v5 does not run. **If it counts as authentication, as that of a package `upgrade` does not know does, v5 needs an `Authenticator` in its place.** `changed` for helmet and CORS turned on by a preset or `security()`, which `upgrade` replaces |
 | [`express-response`](../v5-preview/migrate-to-v5.mdx#express-response) | blocked | A handler takes `@request()`, `@response()`, `@next()`, or a parameter with no decorator. The fix writes out the `Response` that keeps its headers, cookies or redirect |
-| [`guard-status`](../v5-preview/migrate-to-v5.mdx#guard-status) | changed | An anonymous caller got 403 and will get 401, a guard throws, or, from 4.6.2, a route's guard ran before one of the controller |
+| [`guard-status`](../v5-preview/migrate-to-v5.mdx#guard-status) | changed | An anonymous caller got 403 and will get 401, a guard throws, or a route's guard ran before one of the controller |
 | [`legacy-decorators`](../v5-preview/migrate-to-v5.mdx#legacy-decorators) | changed | Decorators of v4 or of another library keep `experimentalDecorators` in `tsconfig.json` |
 | [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped) | changed | What goes: compression, request logging, the start banner, and what `--without` accepted. Names what v5 has to add instead, the routes that lose a middleware you added, **those that are open**, and those that stay on v4 for want of an `Authenticator` |
 | [`mixed-state`](../v5-preview/migrate-to-v5.mdx#mixed-state) | changed | Some modules stay on v4, behind the v5 application. Says what differs until they move |
@@ -238,9 +294,9 @@ Each rule links to its fix.
 | [`shutdown-signal`](../v5-preview/migrate-to-v5.mdx#shutdown-signal) | changed | `shutdown()` reads the signal. v5 passes none |
 | [`string-html`](../v5-preview/migrate-to-v5.mdx#string-html) | changed | A route returns a string. v4 sends it as `text/html`, v5 as `text/plain`. If it is HTML, return a [`Response`](../v5-preview/routes.mdx#what-a-handler-returns). Or it returns a `Buffer`, which gets no `content-type` in v5 |
 | [`string-token`](../v5-preview/migrate-to-v5.mdx#string-token) | blocked | A string or symbol token. Use a class, also in place of a token v4 binds itself |
-| [`trust-proxy`](../v5-preview/migrate-to-v5.mdx#trust-proxy) | blocked, changed | From 4.6.2: `setTrustProxy()` cannot move to `serve()` as it is written, or Express's own `trust proxy` is set |
+| [`trust-proxy`](../v5-preview/migrate-to-v5.mdx#trust-proxy) | blocked, changed | `setTrustProxy()` cannot move to `serve()` as it is written, or Express's own `trust proxy` is set |
 | [`type-error`](../v5-preview/migrate-to-v5.mdx#type-error) | blocked | The module, or a test of it, does not compile as rewritten. Gives the v4 line and TypeScript's message |
-| [`unknown-code`](../v5-preview/migrate-to-v5.mdx#unknown-code) | blocked | Code `upgrade` cannot read, such as a module list or a route path computed at run time, a decorator of your own on a route, a base class with v4 decorators, an `import "./env"` below that of `./app`, or, from 4.6.2, a guard's priority that decides an order. It does not guess. A helper that puts a guard on a class its call does not name, as `all.forEach(lock)`, blocks every module |
+| [`unknown-code`](../v5-preview/migrate-to-v5.mdx#unknown-code) | blocked | Code `upgrade` cannot read, such as a module list or a route path computed at run time, a decorator of your own on a route, a base class with v4 decorators, an `import "./env"` below that of `./app`, or a guard's priority that decides an order. It does not guess. A helper that puts a guard on a class its call does not name, as `all.forEach(lock)`, blocks every module |
 | [`unlisted-controller`](../v5-preview/migrate-to-v5.mdx#unlisted-controller) | blocked | No module lists the controller, so v4 does not serve it. Upgrading must not open a route |
 | [`unresolved-import`](../v5-preview/migrate-to-v5.mdx#unresolved-import) | blocked | An import leads nowhere, so its types are missing and a problem could be missed. Blocks every module |
 | [`unvalidated-body`](../v5-preview/migrate-to-v5.mdx#unvalidated-body) | blocked | `@body()` with a type nothing checks. Use `@validatedBody(schema)`; the fix often gives a zod schema that fits |

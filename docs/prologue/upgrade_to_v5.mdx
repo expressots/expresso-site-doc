@@ -109,7 +109,7 @@ In a problem document, the `details`, `errorCode` and `validationErrors` of a pl
 
 ### Custom scopes stop the start
 
-A provider with a custom scope, from `@provideInScope()`, `inScope()` or a module, stops the start with [EXP4013](../errors/codes/exp4013.mdx). In a lazy module, it stops the loading of that module. The message names every such class. Make it a singleton, and pass the id of the tenant or user in each call:
+A provider with a custom scope, from `@provideInScope()`, `inScope()` or a module, stops the start with [EXP4013](../errors/codes/exp4013.mdx). In a lazy module, it stops the loading of that module. The message names every such class. [`expressots check`](../cli/check.mdx#custom-scopes) names them too, also while you are still on 4.6. Make it a singleton, and pass the id of the tenant or user in each call:
 
 ```typescript
 @provideSingleton(TenantCache)
@@ -200,7 +200,22 @@ Request and transient scope work as before.
 
 You can stay on `@expressots/compat`. To move, use [`expressots upgrade`](../cli/upgrade.mdx): it shows what each module becomes and moves those that are ready. The others stay on the 4.x API, in the same process and on the same port. [Migrate to v5](../v5-preview/migrate-to-v5.mdx) has the steps and the fix of each finding.
 
-Keep the line `npm:@expressots/compat` while any module is on the 4.x API. When none is left, set `@expressots/core` to `^5.0.0`.
+`expressots upgrade --write` also writes the line for core in `package.json`:
+
+- **`npm:@expressots/compat@^5.0.0`** while any code, also a test, is on the 4.x API. v5's names then come from `@expressots/core/next`.
+- **`^5.0.0`** when none is left. The names come from `@expressots/core`.
+
+After each `--write`, run the install command that it prints. The last one is:
+
+```bash
+npm install "@expressots/core@^5.0.0"
+```
+
+A plain `npm install` is not enough there: it keeps the compat package in core's place.
+
+- **Custom scopes:** `upgrade` names each class that has one, with the fix.
+- **CORS:** if your 4.x code names no origin, `upgrade` writes no `cors()`. Add `cors({ origin: "https://myapp.com" })` to the `middleware` of `createApp()` if a page of another website calls your API. If it writes `origin: "*"`, name your own: see [CORS](../cli/upgrade.mdx#cors).
+- **A project from `expressots new --preview` of 4.6** moves with the same command: see [A project from the 4.6 preview](../cli/upgrade.mdx#a-project-from-the-46-preview).
 
 ### What changes without an error
 

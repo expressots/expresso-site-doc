@@ -44,7 +44,7 @@ If no lockfile is present, `add` falls back to `npm`.
 expressots add @expressots/provider-jwt
 
 # Install a specific version range
-expressots add @expressots/provider-jwt --version "^4.0.0"
+expressots add @expressots/provider-jwt --version "^5.0.0"
 
 # Install as a dev dependency
 expressots add @expressots/provider-fake-mailer --dev
@@ -78,7 +78,7 @@ expressots create <provider-name>
 expressots create --provider <provider-name>
 ```
 
-`create` clones the [`expressots/templates/provider#v4.0.0`](https://github.com/expressots/templates/tree/v4.0.0/provider) tree via `degit` into a folder named after the provider, and rewrites `package.json` `name`. It **does not** run `npm install`. That's your call.
+`create` copies the provider template of the CLI's own version into a folder named after the provider, and writes the name into `package.json`. Without a name, it asks for one. It **does not** run `npm install`. That's your call.
 
 ### After `create`
 
@@ -90,12 +90,12 @@ npm install
 
 The starter ships with:
 
-- `src/index.ts`: empty barrel, ready for `export * from "./your-provider"`.
-- `src/your-provider.ts`: `@provide(YourProvider)` class with health/metrics/configurable capability hooks.
-- `tsconfig.json` + `tsconfig.build.json`: TypeScript ESM + CJS dual-build setup.
-- `test/example.spec.ts`: Jest scaffold.
-- `.github/workflows/*`: release + CI jobs.
-- `scripts/`: release helpers.
+- `src/index.ts`: exports what the package offers.
+- `src/greeter.provider.ts`: an example provider, to replace by your own.
+- `test/greeter.provider.spec.ts`: its test, for Jest.
+- `tsconfig.json`, `tsconfig.cjs.json` and `tsconfig.esm.json`: the build for CommonJS and for ES modules.
+- `scripts/`: helpers of the build.
+- `.github/`: workflows.
 
 Build, test, and publish with the usual npm workflow:
 
