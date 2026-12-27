@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP1009: two routes answer the same requ
 
 # EXP1009: Two routes answer the same request
 
-Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../v5-preview/overview.mdx) in `@expressots/core/next`.
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 API](../../framework/overview.mdx).
 
 Two routes have the same method and path, so only the first would ever run. The second handler, and the guards on it, would never apply: a guarded route could sit behind a public one with nothing in the logs. `createApp()` stops instead.
 

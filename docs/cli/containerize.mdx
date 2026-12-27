@@ -169,7 +169,7 @@ The Compose file asks for each variable that the application needs, and Compose 
 API_KEY: ${API_KEY:?set API_KEY}
 ```
 
-The names come from the schema of [`defineEnv()`](../v5-preview/environment.mdx) (v5) or from `envFileConfig.required` of [`bootstrap()`](../core/bootstrap.mdx) (v4). Set the values in the shell or in `.env`. The command writes no value, and names what it could not read. The development file starts without them.
+The names come from the schema of [`defineEnv()`](../framework/environment.mdx) (v5) or from `envFileConfig.required` of [`bootstrap()`](../compat/core/bootstrap.mdx) (v4). Set the values in the shell or in `.env`. The command writes no value, and names what it could not read. The development file starts without them.
 
 With a database, the Compose file of production and staging asks for `POSTGRES_PASSWORD` in the same way, and only the application reaches the database and Redis. Use letters and digits only, as the password is a part of `DATABASE_URL`:
 

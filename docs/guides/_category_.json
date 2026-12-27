@@ -1,8 +1,9 @@
 {
     "label": "GUIDES",
-    "position": 6,
+    "position": 3,
     "link": {
         "type": "generated-index",
-        "description": "Tutorials and runnable example projects for common backend patterns."
+        "slug": "/category/guides",
+        "description": "Run, build and deploy an application."
     }
 }

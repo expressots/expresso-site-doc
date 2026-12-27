@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP4014: middleware path fits no route. 
 
 # EXP4014: Middleware path fits no route
 
-Logged as a warning, or raised as an error, for a [path given to `this.Middleware.add()`](../../features/middleware.mdx#middleware-for-a-path). New in 4.6.1.
+Logged as a warning, or raised as an error, for a [path given to `this.Middleware.add()`](../../compat/features/middleware.mdx#middleware-for-a-path). New in 4.6.1.
 
 - **As a warning:** no route is at the path or below it, so the middleware runs for none. It is logged once for each path, at every start, in every environment, and in [`expressots check`](../../cli/check.mdx). `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off.
 - **As an error:** Express cannot read the path. The application does not start.

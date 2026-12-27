@@ -1,0 +1,247 @@
+---
+sidebar_position: 9
+title: The application
+description: createApp, createModule, @provide and typed tokens, scopes, the life cycle, and describe().
+---
+
+# The application
+
+## createApp
+
+```ts
+export const app = createApp([AppModule, UserModule, AuditModule], {
+  prefix: "/api",                  // before every route
+  middleware: [secureHeaders(), cors({ origin: "https://app.example.com" })], // for every request
+  authenticate: KeyAuth,           // who is calling, on guarded routes: a class
+  guards: [requireAuth()],         // for every route but those marked public
+  interceptors: [TimingInterceptor],
+});
+```
+
+`createApp()` reads the modules, creates every provider and controller that lives once per application, and registers the routes. It does no I/O: connecting to a database waits for `bootstrap()`. A wiring mistake throws here, before anything starts, with a code and the fix. `cors()` and `secureHeaders()` come from [`@expressots/micro/middleware`](./middleware.mdx).
+
+The result is a value:
+
+| Member | What it is |
+| ------ | ---------- |
+| `app.handler(request, env?, ctx?)` | The fetch handler: export it on Workers, or call it in a test with no server |
+| `app.start()` / `app.stop()` | Run the providers' `bootstrap()` / `shutdown()` |
+| `app.routes()` | The routes, as `{ method, path }` |
+| [`app.describe()`](#describe) | The whole application as data |
+
+### The environment
+
+`environment` decides what an error response tells, and whether [logs](./middleware.mdx#logs-in-production) are JSON or text. The first of these that is set counts:
+
+1. `createApp(..., { environment })`.
+2. `NODE_ENV`.
+3. Neither: production, on every runtime. An empty `NODE_ENV` counts as not set.
+
+:::info Not set is production
+Only a written `development` or `test` shows details and prints text logs and development warnings. Studio starts by itself only in `development`.
+
+- **`expressots dev`** sets `development` for a v5 project when nothing is set. If you start the application another way while you develop, write `NODE_ENV=development` in `.env`.
+- **`node --test` and `deno test`** set no `NODE_ENV`, so a test sees the texts of production, unless it uses [`createTestApp()`](./testing.mdx). Jest, Vitest and `bun test` set `test`.
+- **An application on v4's API** keeps its rule: not set is development.
+:::
+
+`micro()` follows the same rule. In production [only a message meant for the client](./routes.mdx#what-a-handler-returns) is sent. The message of a failed `bootstrap()` is held back more strictly: see [The life cycle](#the-life-cycle).
+
+## Modules
+
+```ts
+// users/user.module.ts
+export const UserModule = createModule([
+  UserController,
+  UserCreatedHandler,
+  { provide: API_KEY, useValue: process.env.API_KEY },
+]);
+```
+
+To check the variables an application needs and type them, use [`defineEnv()`](./environment.mdx).
+
+As v4's `CreateModule`, a module lists controllers. It also lists event handlers, so the application knows them, and values under tokens. Use cases, repositories and providers need no listing: `@provide()` binds them. `combineModules(...)` joins modules into one; `createApp()` also takes a list. A module is named from its file (`user.module.ts` is `UserModule`), or with `createModule([...], { name })`.
+
+## Providers and tokens
+
+```ts
+@provideSingleton()
+export class CreateUserUseCase {
+  private readonly users = inject(UserRepository);
+
+  execute(payload: CreateUserRequestDTO): Promise<User> { ... }
+}
+```
+
+| Decorator | One instance |
+| --------- | ------------ |
+| `@provide()` | Per request, as in v4 |
+| `@provideSingleton()` | For the life of the application: for a use case, a repository or a provider that keeps no per-request state. A request costs no container work |
+| `@provideTransient()` | Each time it is injected |
+| `@provide(Token)` | The class is what `inject(Token)` gives, as `@provideSingleton(Repository)` on a `MemoryRepository` |
+
+A value is provided under a typed token, never a string, so what `inject()` returns has its type:
+
+```ts
+export const API_KEY = token<string>("API_KEY");
+
+@provideSingleton()
+export class PaymentsProvider {
+  private readonly key = inject(API_KEY); // string
+}
+```
+
+| In a module | Created |
+| ----------- | ------- |
+| `{ provide: API_KEY, useValue: "..." }` | Given as it is |
+| `{ provide: Mailer, useClass: SmtpMailer }` | By the container, under another token |
+| `{ provide: Clock, useFactory: () => new SystemClock() }` | By calling the factory, which may call `inject()` |
+
+`inject(token)` works in a field or the constructor of anything the container creates. `inject(token, { optional: true })` gives `undefined` when nothing provides the token.
+
+## Scopes and controllers
+
+Something made once per application cannot inject something made per request: that would carry one request's state into the next. It stops the start with [EXP1003](../errors/codes/exp1003.mdx).
+
+A controller sorts this out itself. It lives once per application unless it injects something made per request; then it is made per request. A controller made once per application is frozen, so a handler that keeps a caller's data on `this` throws instead of handing it to the next caller: keep it in the handler. A freeze is one level deep, so a field that holds an array, a plain object, a `Map` or a `Set` stops the start with [EXP1010](../errors/codes/exp1010.mdx):
+
+```ts
+@controller("/orders")
+export class OrderController {
+  private readonly orders = inject(OrderRepository);         // fine: what it injects is not checked
+  private readonly sizes = Object.freeze(["s", "m", "l"]);  // fine: a constant, frozen
+  private readonly recent: Order[] = [];                     // EXP1010: every caller would share it
+}
+```
+
+Keep state that callers are meant to share in a `@provideSingleton()` provider, and none in a `#private` field, which neither the check nor the freeze can see. `@controller("/reports", { scope: "request" })` asks for one per request.
+
+## What stops the start
+
+| Code | When |
+| ---- | ---- |
+| [EXP1001](../errors/codes/exp1001.mdx) | Nothing provides a dependency |
+| [EXP1003](../errors/codes/exp1003.mdx) | Something made once per application injects something made per request |
+| [EXP1004](../errors/codes/exp1004.mdx) | Providers need each other in a cycle |
+| [EXP1005](../errors/codes/exp1005.mdx) | `inject()` is called outside the container |
+| [EXP1006](../errors/codes/exp1006.mdx) | Two modules provide the same token |
+| [EXP1007](../errors/codes/exp1007.mdx) | A route has guards and `createApp()` has no [`authenticate`](./guards.mdx#who-is-calling) it can use |
+| [EXP1008](../errors/codes/exp1008.mdx) | An `@onEvent` handler is made per request |
+| [EXP1009](../errors/codes/exp1009.mdx) | Two routes answer the same request |
+| [EXP1010](../errors/codes/exp1010.mdx) | A controller field holds something requests could change |
+| [EXP1011](../errors/codes/exp1011.mdx) | [`createAuth()`](./sign-in.mdx) is missing a setting |
+| [EXP4006](../errors/codes/exp4006.mdx) | A route, a controller or `createApp()` has [an option that does not exist](./routes.mdx#a-misspelled-option). The list given to `createApp()` holds something that is not a module. An option of `serve()` or [a middleware](./middleware.mdx), or a [`maxBodySize`](./routes.mdx#body-size-and-uploads), is not valid. [`cookie()`](./routes.mdx#cookies) throws it too, usually during a request |
+| [EXP4008](../errors/codes/exp4008.mdx) | [`defineEnv()`](./environment.mdx) found a variable that is missing or wrong |
+
+## The life cycle
+
+Constructors and fields only wire. Side effects go in `bootstrap()`, as v4's `IBootstrap`:
+
+```ts
+@provideSingleton()
+export class DatabaseProvider implements Bootstrap, Shutdown {
+  async bootstrap(): Promise<void> {
+    await this.pool.connect();
+  }
+  async shutdown(): Promise<void> {
+    await this.pool.end();
+  }
+}
+```
+
+- Only what lives once per application has these hooks run, as in v4.
+- They run once for each instance, also when two tokens name it.
+- A singleton that is first made during a request gets neither. That happens only when `inject()` stands under a condition that was not met at `createApp()`. List the provider in a module.
+- `serve(app)` runs every `bootstrap()` before it listens, each provider after the ones it needs. If one fails, `serve()` rejects and no port is opened.
+- On Workers and in tests there is no `serve()`: the handler runs them on its first request. If one fails, every request answers 503 with [EXP4003](../errors/codes/exp4003.mdx) until the application restarts; it does not retry. The answer has the error's message only when `environment` or `NODE_ENV` says `"development"`, since it may quote a connection string. The log has it everywhere.
+- When the server closes, [`shutdown()`](#appstop) runs in the reverse order.
+
+### app.stop()
+
+`app.stop()` runs the `shutdown()` of what has started, once:
+
+- **Only providers the start got past are stopped**: those whose `bootstrap()` finished, and those without one. A `bootstrap()` that fails closes what it had opened itself.
+- **A `shutdown()` that throws does not keep the others from stopping.** `stop()` then rejects with `shutdown() failed: Database, Cache.`, the first error as its `cause`.
+- **During the start**, it lets the `bootstrap()` that is running end, calls no other, and stops what had started. `start()` rejects.
+- **Before any start**, it calls nothing, and the application does not start any more.
+
+### What serve() prints
+
+`serve()` logs its start and its stop in production, each as [one line of JSON](./middleware.mdx#logs-in-production). A start that fails is one line too, `The server did not start`, with the error. If nothing handles the rejection, the process then exits with status 1.
+
+In development it prints no "Listening on". Print your own there, and only there:
+
+```ts
+const port = Number(process.env.PORT ?? 3000);
+
+serve(app, { port }).then(() => {
+  if (process.env.NODE_ENV === "development") console.log(`Listening on http://localhost:${port}/api`);
+});
+```
+
+For a line for each request, use [`requestLog()`](./middleware.mdx#request-log).
+
+### Stopping
+
+`serve()` does this on SIGTERM and SIGINT. It:
+
+1. stops accepting requests,
+2. finishes those in progress and their `waitUntil()` work, for up to 10 seconds, and cuts off what is left,
+3. runs [`app.stop()`](#appstop), then stops a v4 application [behind this one](../prologue/beside-v4.mdx#stopping): for up to 10 seconds more, together,
+4. ends the process.
+
+So `shutdown()` runs in a container, and you write no signal handler.
+
+`serve()` handles the signals from the moment you call it. During the start, a signal calls [`app.stop()`](#appstop) at once:
+
+- **No port is opened.** The `bootstrap()` that is running may end, and no other one is called.
+- **One `shutdown.timeout` holds for everything**: the rest of the start, `stop()` and the v4 application behind this one. v4 is stopped after v5, or beside it when the start still hangs at half of the timeout.
+- **When the timeout runs out**, the log names what was too slow, and the process ends with status 1. Give a `bootstrap()` that can hang a time limit of its own.
+- **A second signal** ends the process at once.
+
+The option `shutdown` sets the time, or leaves the signals to you:
+
+```ts
+await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds, for step 2 and again for step 3
+await serve(app, { port: 3000, shutdown: false });              // leave signals to your own code
+```
+
+- **The exit status** is 0, or 1 when something was cut off, or step 3 failed or took too long.
+- **Keep twice the timeout below what the platform waits** before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. The default suits Kubernetes; for `docker stop`, set 4 seconds or give it more time with `docker stop -t 30`.
+- **Pass `shutdown: false` if your code already handles these signals**, since `serve()` ends the process when it has finished. A v4 application [behind this one](../prologue/beside-v4.mdx) does not need it.
+- **Windows has no SIGTERM:** there only Ctrl+C runs this.
+
+## Tests
+
+[`createTestApp(app)`](./testing.mdx) starts the application in a test, with requests, assertions and mocks. Without it, an application is a function of a request:
+
+```ts
+const app = createApp([UserModule], { overrides: [{ provide: MailProvider, useValue: fakeMail }] });
+const response = await app.handler(new Request("http://test/api/users/1"));
+```
+
+`overrides` replaces a provider for the same token. `app.handler` needs no server and no port.
+
+## describe()
+
+`app.describe()` returns the application as JSON-safe data: routes with their guards, interceptors and whether they are public; modules; providers with their scope, including those `@provide()` bound; who needs whom; event handlers; the `prefix`, the `maxBodySize`, and the authenticator with its `scheme`; where each was written. It never contains a provider's value, so it can go to Studio, a report or an agent.
+
+### The schemas of the routes
+
+`describe()` can add the JSON Schema of each route's `body`, `params`, `query` and `headers`:
+
+```ts
+import { jsonSchemaOf } from "@expressots/core";
+
+const description = app.describe({ schemas: jsonSchemaOf });
+```
+
+- **It says what the route accepts**, from the schema's own Standard JSON Schema support. zod 4.6 and arktype have it, valibot with `toStandardJsonSchema()`.
+- **`"x-incomplete"`** marks what JSON Schema cannot say, such as a `refine()`, with the reason. A schema with no JSON Schema is marked as a whole.
+- **A bundle carries the converter only if it imports `jsonSchemaOf`.**
+
+:::caution Do not serve it if a schema holds a secret
+It contains the values written in your schemas, defaults and enums included.
+:::
+
+[`expressots openapi`](../features/openapi.mdx#v5-preview-projects) writes an OpenAPI document from it.

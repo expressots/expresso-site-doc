@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP4017: interceptor does not run as wri
 
 Raised as an error or logged as a warning, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn the warning off. New in 4.6.1.
 
-- **As an error, since 5.0:** a route names an [interceptor](../../features/interceptors.mdx) that cannot run, such as `undefined` from a circular import, or the container cannot create what runs the interceptors. The application does not start.
+- **As an error, since 5.0:** a route names an [interceptor](../../compat/features/interceptors.mdx) that cannot run, such as `undefined` from a circular import, or the container cannot create what runs the interceptors. The application does not start.
 - **As a warning:** an interceptor gets `undefined` for a class its constructor asks for. The application starts.
 
 ```text

@@ -2,6 +2,24 @@ import * as Preset from "@docusaurus/preset-classic";
 import type { Config } from "@docusaurus/types";
 import expressotsDarkTheme from "./src/css/prism.dark-theme";
 import expressotsLightTheme from "./src/css/prism.light-theme";
+import { redirects } from "./redirects";
+import { v5IsOut } from "./src/release";
+
+// Where the navigation leads. 5.0 is the current version as soon as 5.0.0 is in
+// versions.json (`npm run version`); until then the site is the one of 4.x.
+const nav = v5IsOut
+    ? {
+          framework: "/docs/framework/overview",
+          start: "/docs/intro",
+          upgrade: "/docs/prologue/upgrade_to_v5",
+          frameworkPages: "intro|framework|core|prologue|why-expressots|features|guides|compat",
+      }
+    : {
+          framework: "/docs/prologue/intro",
+          start: "/docs/core/first-steps",
+          upgrade: "/docs/prologue/upgrade_guide",
+          frameworkPages: "core|prologue|why-expressots|features|guides",
+      };
 
 const config: Config = {
     title: "ExpressoTS",
@@ -37,14 +55,25 @@ const config: Config = {
                     remarkPlugins: [
                         [require("@docusaurus/remark-plugin-npm2yarn"), { sync: true }],
                     ],
-                    lastVersion: "4.0.0",
-                    onlyIncludeVersions: ["4.0.0", "3.0.0", "2.0.0"],
+                    lastVersion: v5IsOut ? "5.0.0" : "4.0.0",
+                    onlyIncludeVersions: [
+                        ...(v5IsOut ? ["5.0.0"] : []),
+                        "4.0.0",
+                        "3.0.0",
+                        "2.0.0",
+                    ],
                     versions: {
+                        ...(v5IsOut && {
+                            "5.0.0": { label: "5.x", banner: "none" },
+                        }),
                         // The 4.x line (4.0.0 to current) is documented here;
-                        // the folder keeps its 4.0.0 name.
+                        // the folder keeps its 4.0.0 name. Beside 5.0 it stays
+                        // maintained: src/theme/DocVersionBanner says that 5.0
+                        // is out.
                         "4.0.0": {
                             label: "4.x",
                             banner: "none",
+                            ...(v5IsOut && { path: "4.x" }),
                         },
                         // Older majors stay browsable but are marked unmaintained
                         // and excluded from search-engine and sitemap indexing, so
@@ -70,6 +99,20 @@ const config: Config = {
             } satisfies Preset.Options,
         ],
     ],
+
+    plugins: v5IsOut
+        ? [
+              [
+                  "@docusaurus/plugin-client-redirects",
+                  {
+                      redirects: Object.entries(redirects).map(([from, to]) => ({
+                          from,
+                          to,
+                      })),
+                  },
+              ],
+          ]
+        : [],
 
     themeConfig: {
         image: "img/expressots-discord-banner-darkbg.png",
@@ -100,11 +143,10 @@ const config: Config = {
             },
             items: [
                 {
-                    to: "/docs/prologue/intro",
+                    to: nav.framework,
                     position: "left",
                     label: "Framework",
-                    activeBaseRegex:
-                        "^/docs/(?:[\\w.-]+/)?(?:core|prologue|why-expressots|features|guides)(?:/|$)",
+                    activeBaseRegex: `^/docs/(?:[\\w.-]+/)?(?:${nav.frameworkPages})(?:/|$)`,
                 },
                 {
                     to: "/docs/cli/overview",
@@ -141,7 +183,7 @@ const config: Config = {
                     dropdownActiveClassDisabled: true,
                 },
                 {
-                    to: "/docs/core/first-steps",
+                    to: nav.start,
                     position: "right",
                     label: "Get started",
                     className: "header-get-started",
@@ -162,7 +204,7 @@ const config: Config = {
                     items: [
                         {
                             label: "Getting Started",
-                            to: "/docs/core/first-steps",
+                            to: nav.start,
                         },
                         {
                             label: "CLI",
@@ -174,7 +216,7 @@ const config: Config = {
                         },
                         {
                             label: "Upgrade Guide",
-                            to: "/docs/prologue/upgrade_guide",
+                            to: nav.upgrade,
                         },
                     ],
                 },

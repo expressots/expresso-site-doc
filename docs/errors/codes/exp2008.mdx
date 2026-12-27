@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP2008: sign-in provider failed. What i
 
 # EXP2008: Sign-in provider failed
 
-Answered with status 502, in every environment. Raised only in the [v5 preview](../../v5-preview/overview.mdx), by [`@expressots/auth`](../../v5-preview/sign-in.mdx). The package is not on npm yet: it is not part of 4.6.0, and `npm install @expressots/auth` fails until its first release.
+Answered with status 502, in every environment. Raised only by [`@expressots/auth`](../../framework/sign-in.mdx), a package for [v5](../../framework/overview.mdx). It is not on npm yet: `npm install @expressots/auth` fails until its first release.
 
 The sign-in provider did not answer, refused the application, or sent an ID token that did not pass the checks.
 
@@ -27,7 +27,7 @@ The sign-in provider did not answer, refused the application, or sent an ID toke
 | `detail` says | What to do |
 | ------------- | ---------- |
 | Check the client id and the client secret | Copy both again from the provider's console |
-| Register this application's callback URL with the provider | Register [`origin`, the prefix, then `/auth/<provider>/callback`](../../v5-preview/sign-in.mdx#register-the-callback-url) |
+| Register this application's callback URL with the provider | Register [`origin`, the prefix, then `/auth/<provider>/callback`](../../framework/sign-in.mdx#register-the-callback-url) |
 | Its discovery document names another issuer | Write `issuer` exactly as the provider's `/.well-known/openid-configuration` does |
 | Something did not answer | See whether the provider is up and this server can reach it. It has ten seconds to answer |
 | Its ID token was refused | The reason follows. For "issued in the future", check this server's clock |

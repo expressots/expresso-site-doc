@@ -1,0 +1,1136 @@
+---
+sidebar_position: 9
+title: Middleware
+description: Run code before your routes in an ExpressoTS application with built-in, Express and custom middleware.
+---
+
+import middlewarePipelineImg from "../core/img/middleware-view.png";
+
+# Middleware
+
+Middlewares play a crucial role in the request-response cycle of an ExpressoTS application. They allow you to execute code, modify request and response objects, end the cycle, or pass control to the next middleware in the stack. To prevent request timeouts, it's important to call `next()` unless your middleware completes the cycle.
+
+ExpressoTS supports function and class-based middleware. Function-based middleware is the simplest form of middleware, while class-based middleware allows you to create reusable middleware with a constructor and methods.
+
+ExpressoTS integrates smoothly with Express middleware, allowing you to leverage its extensive ecosystem to enhance your application.
+
+:::note ExpressoTS fully supports [Express](https://expressjs.com/en/resources/middleware.html) middleware out-of-the-box.
+:::
+
+## Add middleware
+
+ExpressoTS application supports adding middleware globally to the application as well as per route. It offers all the middleware supported by [Expressjs](https://expressjs.com/en/resources/middleware.html) team out-of-the-box.
+
+In the `app.ts` file, you can add middleware to the application using the `this.Middleware` property. The `this.Middleware` property is an instance of the `Middleware` class, which provides a unified API for configuring middleware.
+
+```ts title="Adding middleware globally in app.ts (v4 API)"
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        // Unified body parsing (JSON, URL encoded, cookies)
+        this.Middleware.parse({
+            json: { limit: "10mb" },
+            urlencoded: { extended: true },
+            cookies: true,
+        });
+
+        // Unified security (CORS, Helmet, rate limiting)
+        this.Middleware.security("api");
+
+        // Error handling
+        this.Middleware.setErrorHandler({
+            showStackTrace: await this.isDevelopment(),
+        });
+    }
+}
+```
+
+In ExpressoTS, middleware options are available to be added as needed, but the actual middleware packages are not pre-installed to keep the application lightweight. When you choose to add middleware, the system checks if the necessary package is installed.
+
+Without the package, the application starts without that middleware. For `helmet`, `cors` and `express-rate-limit`, the log says so at every start, in every environment ([`EXP4011`](../../errors/codes/exp4011.mdx)). For others, a warning comes only in development:
+
+```bash
+WARN  [middleware] compression not installed
+```
+
+Once you install the package and restart the application, the warning disappears and the middleware is used.
+
+## Unified Middleware API (v4)
+
+ExpressoTS v4 introduces a unified, intuitive middleware API:
+
+| Method              | Description                                                    |
+| ------------------- | -------------------------------------------------------------- |
+| `parse()`           | Unified body parsing (JSON, URL encoded, cookies)              |
+| `security()`        | Unified security (CORS, Helmet, rate limiting) with presets    |
+| `compress()`        | Auto-detect compression (shrink-ray or compression)            |
+| `static()`          | Enhanced static file serving with SPA support                  |
+| `logger()`          | Pluggable logging (auto-detects pino, winston, morgan)         |
+| `register()`        | Middleware registry for route-level use                        |
+| `when()`            | Conditional middleware execution                               |
+| `applyPreset()`     | Apply built-in presets (api, web, spa, microservice, graphql, minimal, development, production) |
+| `definePreset()`    | Define custom middleware presets                               |
+| `add()`             | Add custom middleware                                          |
+| `setErrorHandler()` | Configure error handling                                       |
+| `addValidation()`   | Smart validation with auto-detection                           |
+| `addContentNegotiation()` | Content negotiation with multiple formatters             |
+
+### parse() - Unified Body Parsing
+
+Replaces individual body parsers with one unified method:
+
+```typescript
+// Before (v3)
+this.Middleware.addBodyParser();
+this.Middleware.addUrlEncodedParser();
+this.Middleware.addCookieParser();
+
+// After (v4) - One unified call
+this.Middleware.parse({
+    json: { limit: "10mb" },
+    urlencoded: { extended: true },
+    cookies: true,
+});
+
+// Or with defaults
+this.Middleware.parse();
+```
+
+### security() - Unified Security
+
+Replaces individual security middleware with presets:
+
+```typescript
+// Before (v3)
+this.Middleware.addCors();
+this.Middleware.addHelmet();
+this.Middleware.addRateLimiter();
+
+// After (v4) - Use security presets
+this.Middleware.security("standard");  // Balanced security
+this.Middleware.security("strict");    // Maximum security
+this.Middleware.security("api");       // API-optimized
+this.Middleware.security("minimal");   // Development-friendly
+this.Middleware.security("relaxed");   // Minimal restrictions
+```
+
+It uses `helmet`, `cors` and `express-rate-limit`, and so do the presets. Install the ones you use:
+
+```bash
+npm install helmet cors express-rate-limit
+```
+
+- **If one is missing,** the application starts without it. Since 4.6.1 its log names it at every start, in every environment ([`EXP4011`](../../errors/codes/exp4011.mdx)).
+- **For what you do not want,** write `headers: false`, `cors: false` or `rateLimit: false`.
+- **The `csrf` option does nothing** and is deprecated ([`EXP4012`](../../errors/codes/exp4012.mdx)). Add a CSRF package with `this.Middleware.add()`, or set cookies with `SameSite` and check the `Origin` header of requests that change data.
+- **A request above the limit** gets 429 with `Retry-After`: with [`problemJson: true`](../../errors/index.mdx#refusals-that-follow-problemjson) a problem document since 4.6.1, otherwise plain text.
+- **Behind a proxy,** call [`setTrustProxy()`](../core/app-provider.mdx#behind-a-proxy), or all clients share one limit.
+- **No other website is let in until you name it.** See the next section.
+
+#### CORS origins {#cors-origins}
+
+CORS decides which other websites may read your answers in a browser. Since 5.0, `security()` and the presets let none in until `cors.origin` names it. Your own front end needs an entry when its address has another host, scheme or port than the API:
+
+```typescript
+this.Middleware.security({
+    cors: { origin: ["https://app.example.com"] },
+    rateLimit: { windowMs: 60_000, max: 100 },
+});
+```
+
+- **When no origin is named**, the start says so with [`EXP4021`](../../errors/codes/exp4021.mdx). If no other website calls your API, write `cors: false`.
+- **A written `cors: true` lets every website in**, and so do the presets `"relaxed"` and `"development"`.
+- **`origin: true` and `origin: "*"`** let every website in as well. With `credentials: true` they stop the start ([`EXP4005`](../../errors/codes/exp4005.mdx)).
+
+:::caution CORS does not replace SameSite
+CORS does not stop a simple request, such as a form post: the browser sends it, and the handler runs. If your login uses cookies, set them with `SameSite=Lax` or `SameSite=Strict`, and check the `Origin` header of requests that change data.
+:::
+
+#### `security()` in an ES module application {#security-in-an-es-module-application}
+
+An application with `"type": "module"` in its `package.json` gets helmet, CORS and the rate limit from 4.6.2. Up to 4.6.1 the packages were not loaded there. After the update, check three things:
+
+- **Content-Security-Policy.** Open your pages and look at the browser's console. helmet's policy can stop inline scripts, and scripts, styles or images from other origins, until you allow them.
+- **CORS origins.** Call your API from your front end, and [name the allowed origins](#cors-origins).
+- **Rate limit.** `"strict"` and `"api"` limit each client, and so does a `rateLimit` of your own. A client above it gets 429.
+
+### compress() - Auto-Detect Compression
+
+```typescript
+// Auto-detects shrink-ray or compression
+this.Middleware.compress({ threshold: 1024 });
+```
+
+### static() - Enhanced Static Files
+
+```typescript
+// Basic static file serving
+this.Middleware.static({
+    path: path.join(process.cwd(), "public"),
+    prefix: "/static",
+    maxAge: "1d",
+    etag: true,
+});
+
+// SPA mode with fallback
+this.Middleware.static({
+    path: "./dist",
+    spaMode: true,
+    fallback: "index.html",
+});
+```
+
+### logger() - Pluggable Logging
+
+```typescript
+// Auto-detects pino → winston → morgan → console
+this.Middleware.logger();
+
+// Or specify implementation
+this.Middleware.logger({ implementation: "pino" });
+```
+
+:::caution
+Without the package of a middleware you add, the application starts without that middleware. Except for `helmet`, `cors` and `express-rate-limit`, it logs that only in development.
+:::
+
+## Middleware Registry
+
+The middleware registry allows you to register named middleware for use at the route level:
+
+```typescript
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        this.Middleware.parse();
+
+        // Register individual middleware
+        this.Middleware.register("verify-jwt", verifyJwtMiddleware);
+        this.Middleware.register("require-auth", requireAuthMiddleware);
+        this.Middleware.register("request-id", requestIdMiddleware);
+
+        // Register middleware chains
+        this.Middleware.register("auth-chain", [verifyJwt, requireAuth]);
+        this.Middleware.register("admin", [verifyJwt, requireAuth, requireAdmin]);
+    }
+}
+```
+
+Then use in controllers with the `@middleware()` decorator:
+
+```typescript
+@controller("/admin")
+@middleware("admin")  // Use registered chain
+export class AdminController {
+    @Get("/dashboard")
+    @middleware("verify-jwt")  // Use single middleware
+    dashboard() {
+        return { admin: true };
+    }
+}
+```
+
+## Conditional Middleware
+
+Execute middleware based on conditions:
+
+```typescript
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        this.Middleware.parse();
+
+        // Only in development
+        this.Middleware.when(process.env.NODE_ENV === "development", () => {
+            console.log("🔧 Development mode: Extra logging enabled");
+            this.Middleware.logger();
+        });
+
+        // Only in production
+        this.Middleware.when(process.env.NODE_ENV === "production", () => {
+            this.Middleware.compress();
+            this.Middleware.security("strict");
+        });
+    }
+}
+```
+
+## Middleware Presets
+
+Pre-configured middleware bundles for common scenarios. Pick the one that matches your workload and override any category if needed.
+
+```typescript
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        this.Middleware.applyPreset("api");
+    }
+}
+```
+
+### Built-in presets
+
+| Preset         | Parse                                  | Security                                        | Compression | Logger | Best for                              |
+| -------------- | -------------------------------------- | ----------------------------------------------- | ----------- | ------ | ------------------------------------- |
+| `api`          | JSON 10mb, urlencoded 10mb             | Helmet + CORS (methods/headers, no other origin until you name it) + rate limit 100/min | level 6     | auto   | REST APIs, mobile/SPA backends        |
+| `web`          | JSON 5mb, urlencoded 5mb, cookies      | Helmet + no other origin until you name it, no rate limit | default     | auto   | Server-rendered web apps with sessions |
+| `spa`          | JSON 5mb, urlencoded 5mb               | Helmet + no other origin until you name it      | default     | none   | SPA backends with static fallback     |
+| `microservice` | JSON 1mb, urlencoded 1mb               | None (assumes trusted internal network)         | level 6     | none   | Service-to-service communication      |
+| `graphql`      | JSON 50mb                              | Helmet + CORS (GET, POST, OPTIONS, no other origin until you name it) | default     | none   | GraphQL servers (single endpoint)     |
+| `minimal`      | JSON + urlencoded defaults             | None                                            | none        | none   | Quick prototypes                      |
+| `development`  | JSON 50mb, urlencoded 50mb             | Relaxed (no Helmet, every origin)            | none        | morgan | Local development                     |
+| `production`   | JSON 10mb, urlencoded 10mb             | Strict (Helmet + CORS origin: false + rate limit 60/min) | level 6 | auto (silent in test) | Shipped deployments               |
+
+### Preset default values
+
+Below is the exact configuration each built-in preset resolves to at runtime. Use this reference when overriding specific values.
+
+<details>
+<summary><strong>api</strong>: REST APIs, mobile/SPA backends</summary>
+
+```typescript
+{
+  parse: {
+    json: { limit: "10mb" },
+    urlencoded: { extended: true, limit: "10mb" },
+  },
+  logger: { implementation: "auto" },
+  security: "api",   // resolves to:
+  //   headers: "helmet" (default Helmet options)
+  //   cors: {   (no origin: name yours)
+  //     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  //     allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  //   }
+  //   rateLimit: { windowMs: 60000, max: 100 }
+  compress: { level: 6 },
+}
+```
+
+</details>
+
+<details>
+<summary><strong>web</strong>: Server-rendered web apps with sessions</summary>
+
+```typescript
+{
+  parse: {
+    json: { limit: "5mb" },
+    urlencoded: { extended: true, limit: "5mb" },
+    cookies: true,
+  },
+  logger: { implementation: "auto" },
+  security: "standard",   // resolves to:
+  //   headers: "helmet" (default Helmet options)
+  //   no other origin until you name it
+  //   rateLimit: false
+  compress: true,   // default compression level
+}
+```
+
+</details>
+
+<details>
+<summary><strong>spa</strong>: SPA backends with static fallback</summary>
+
+```typescript
+{
+  parse: {
+    json: { limit: "5mb" },
+    urlencoded: { extended: true, limit: "5mb" },
+  },
+  security: "standard",   // Helmet, no other origin until you name it, no rate limit
+  compress: true,
+}
+```
+
+</details>
+
+<details>
+<summary><strong>microservice</strong>: Service-to-service communication</summary>
+
+```typescript
+{
+  parse: {
+    json: { limit: "1mb" },
+    urlencoded: { extended: false, limit: "1mb" },
+  },
+  // No security (internal network, behind API gateway)
+  // No logger
+  compress: { level: 6 },
+}
+```
+
+</details>
+
+<details>
+<summary><strong>graphql</strong>: GraphQL servers (single endpoint)</summary>
+
+```typescript
+{
+  parse: { json: { limit: "50mb" } },
+  security: {
+    headers: "helmet",
+    cors: { methods: ["GET", "POST", "OPTIONS"] }, // no origin: name yours
+    // No rate limit
+  },
+  compress: true,
+}
+```
+
+</details>
+
+<details>
+<summary><strong>minimal</strong>: Quick prototypes</summary>
+
+```typescript
+{
+  parse: true,   // JSON 100kb default + urlencoded { extended: true }
+  // No security, compression, or logger
+}
+```
+
+</details>
+
+<details>
+<summary><strong>development</strong>: Local development</summary>
+
+```typescript
+{
+  parse: {
+    json: { limit: "50mb" },
+    urlencoded: { extended: true, limit: "50mb" },
+  },
+  logger: { implementation: "morgan", options: { format: "dev" } },
+  security: "relaxed",   // resolves to:
+  //   headers: false  (no Helmet)
+  //   cors: { origin: true }
+  //   rateLimit: false
+  // No compression
+}
+```
+
+</details>
+
+<details>
+<summary><strong>production</strong>: Shipped deployments</summary>
+
+```typescript
+{
+  parse: {
+    json: { limit: "10mb" },
+    urlencoded: { extended: true, limit: "10mb" },
+  },
+  logger: { implementation: "auto", disableInTest: true },
+  security: "strict",   // resolves to:
+  //   headers: "helmet" (default Helmet options)
+  //   cors: { origin: false, credentials: true }
+  //   rateLimit: { windowMs: 60000, max: 60 }
+  compress: { level: 6 },
+}
+```
+
+</details>
+
+### Security tier reference
+
+The `security` field accepts a string preset name or a full `SecurityConfig` object. Here are the five built-in security tiers:
+
+| Tier | Helmet | CORS | Rate Limit |
+| --- | --- | --- | --- |
+| `"api"` | On (defaults) | No other origin until you name it, explicit methods + `allowedHeaders` | 100 req / 60s |
+| `"standard"` | On (defaults) | No other origin until you name it | Off |
+| `"strict"` | On (defaults) | `origin: false`, `credentials: true` | 60 req / 60s |
+| `"relaxed"` | Off | `origin: true` | Off |
+| `"minimal"` | Off | No other origin until you name it | Off |
+
+From 4.6.0 no tier allows credentials by itself. To accept cookies from a front end on another origin, list that origin with `credentials: true`, as below. Credentials for every origin stop the start with [`EXP4005`](../../errors/codes/exp4005.mdx).
+
+### Overriding a preset
+
+`applyPreset()` accepts an override object. Set any category to `false` to disable it, or pass an options object to tune it. Options for `parse`, `logger` and, since 5.0, `security` are merged into the preset's: what you do not name stays. Any other category you name replaces the preset's as a whole.
+
+- **Within `security`**, each setting you name replaces the preset's. `cors` with an `origin` keeps the preset's rate limit and helmet, but not its `methods` or `allowedHeaders`.
+- **To leave a setting out**, write `rateLimit: false`, `cors: false` or `headers: false`.
+- **In 4.x**, a `security` object replaced the preset's as a whole ([`EXP4010`](../../errors/codes/exp4010.mdx)).
+
+```typescript
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        this.Middleware.applyPreset("api", {
+            logger: false,
+            parse: { json: { limit: "25mb" } },
+            security: {
+                cors: { origin: "https://myapp.com", credentials: true },
+                rateLimit: { windowMs: 60_000, max: 30 },
+            },
+        });
+    }
+}
+```
+
+### Custom presets
+
+Use `definePreset()` to register a reusable named preset, then apply it like any built-in.
+
+```typescript
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        this.Middleware.definePreset("my-company-api", {
+            parse: { json: { limit: "5mb" }, urlencoded: true },
+            logger: { implementation: "auto" },
+            security: "api",
+            compress: true,
+        });
+
+        this.Middleware.applyPreset("my-company-api");
+    }
+}
+```
+
+## Adding Custom Middleware
+
+Use the `add()` method for custom middleware:
+
+```typescript
+// Function middleware
+this.Middleware.add((req, res, next) => {
+    req.requestTime = Date.now();
+    next();
+});
+
+// Express middleware from NPM
+import cors from "cors";
+this.Middleware.add(cors({ origin: "https://example.com" }));
+
+// Class-based middleware
+this.Middleware.add(new CustomMiddleware());
+```
+
+:::note Each route can have multiple middlewares.
+:::
+
+### Middleware for a path
+
+`this.Middleware.add({ path, middlewares })` runs the middleware for `path` and everything below it. Write the path of a route without the global prefix:
+
+```typescript
+this.setGlobalRoutePrefix("/api");
+this.Middleware.add({ path: "/users", middlewares: [audit] }); // /api/users, /api/users/1
+```
+
+Since 4.6.1:
+
+- **`/users`, `users` and `/users/` are the same path**, and `/api`, `api` and `/api/` the same prefix. A path that begins with the prefix, such as `/api/users`, works too.
+- **An entry with an empty or missing path** runs for everything below the prefix.
+- **A path that fits no route** is named at the start ([`EXP4014`](../../errors/codes/exp4014.mdx)).
+
+Patterns are those of Express 5: `/users/:id`, `/files/*rest`, `/files{/:name}`. A path Express cannot read, such as `/files/*`, stops the start.
+
+In `createMicroAPI()`, a middleware also runs at the path exactly as written, without the prefix. With an empty or missing path it runs for every request.
+
+### Order and repeats {#order-and-repeats}
+
+Everything you give to `this.Middleware.add()` runs, in the order you add it. That includes two functions with the same name, two instances of one `ExpressoMiddleware` class, and two entries for one path:
+
+```typescript
+this.Middleware.add(new RateMiddleware("minute")); // RateMiddleware
+this.Middleware.add(new RateMiddleware("day"));    // RateMiddleware (2)
+```
+
+The second one is called `name (2)` in the [pipeline](#view-middleware-pipeline), in Studio and for `this.Middleware.remove("RateMiddleware (2)")`.
+
+Three things run only once. The log has a warning for each:
+
+- **The very same function or instance**, added again for the same path, or again without a path. The other middleware of its entry run.
+- **A second `parse()`, `security()`, `compress()`, `session()`, `logger()` or `static()`.** It adds nothing, and its options have no effect. Give all options in one call. For what a preset sets up, give them in the overrides:
+
+  ```typescript
+  this.Middleware.applyPreset("api", {
+      security: { cors: { origin: "https://myapp.com" } },
+  });
+  ```
+
+- **A second upload handler of multer**, without a path or for the same path. The body of a request can be read only once. Handlers for different paths all stay:
+
+  ```typescript
+  this.Middleware.add({ path: "/photos", middlewares: [upload.single("photo")] });
+  this.Middleware.add({ path: "/reports", middlewares: [upload.single("report")] });
+  ```
+
+  Do not add one without a path beside one for a path: for that path, the first one reads the uploads and the second one fails. The warning names the path.
+
+## Middleware in controller
+
+If you want to apply a middleware to all routes under a specific controller, you can add it to the `@controller()` decorator. You can pass as many middlewares as you want to the `@controller()` decorator.
+
+```typescript
+@controller("/app", express.json())
+export class AppController {
+    @Post("/create")
+    createApp() {
+        return "Create App";
+    }
+
+    @Patch("/update")
+    updateApp() {
+        return "Update App";
+    }
+}
+```
+
+## Middleware in http method
+
+Or you add a middleware to a specific route in the controller class through the `http Method` decorators.
+
+```typescript
+@controller("/")
+export class AppController {
+    @Post("", express.json())
+    execute() {
+        return "Hello World";
+    }
+}
+```
+
+## Create expressoTS middleware
+
+To create a custom class-based middleware, you need to extend the `ExpressoMiddleware` class and implement the `use` method. The `use`
+method is the entry point of the middleware, and it receives the `Request`, `Response`, and `NextFunction` objects.
+
+In a v4 project, the CLI creates a new middleware class:
+
+```bash
+expressots g mi middleware-name
+```
+
+In a v5 project this command is refused, because v5 takes [middleware functions](../../framework/middleware.mdx).
+
+```ts title="Scaffold output"
+import { ExpressoMiddleware, provide } from "@expressots/core";
+import { NextFunction, Request, Response } from "express";
+
+@provide(ExampleMiddleware)
+export class ExampleMiddleware extends ExpressoMiddleware {
+    use(req: Request, res: Response, next: NextFunction): void | Promise<void> {
+        throw new Error("Method not implemented.");
+    }
+}
+```
+
+An example of a custom class-based middleware implementation:
+
+```typescript title="Creating a custom class-base middleware"
+class CustomMiddleware extends ExpressoMiddleware {
+    private isOn: boolean;
+
+    constructor(isOn: boolean) {
+        super();
+        this.isOn = isOn;
+    }
+
+    use(req: Request, res: Response, next: NextFunction): void | Promise<void> {
+        // Do something
+        if (this.isOn) {
+            next();
+        } else {
+            res.status(403).send("Forbidden");
+        }
+    }
+}
+```
+
+Custom middleware allows you to pass parameters to the constructor and use them as options in the `use` method of your middleware. This way, you can
+create reusable middleware with different configurations.
+
+## View middleware pipeline
+
+You can view all the middlewares added to the application using the `this.Middleware.viewMiddlewarePipeline()` method.
+The goal of the `viewMiddlewarePipeline` method is to provide a visual representation of the middleware pipeline in the application.
+
+<div style={{ textAlign: "center" }}>
+    <img
+        src={middlewarePipelineImg}
+        style={{ width: "100%", maxWidth: "960px" }}
+        alt="ExpressoTS v4 middleware pipeline: HTTP request flows through jsonParser, cors, helmet, logger, and compress middleware before reaching the route handler"
+    />
+</div>
+
+## V4 Middleware Enhancements
+
+ExpressoTS v4 introduces powerful new middleware capabilities:
+
+### Conditional Middleware
+
+Execute middleware based on conditions:
+
+```typescript
+import { when, unless } from "@expressots/adapter-express";
+
+@Get("/admin",
+    when(req => req.hostname.startsWith("admin."), AdminMiddleware),
+    AuthMiddleware
+)
+async adminHandler() {}
+
+@Get("/public",
+    unless(req => req.headers.authorization, AuthMiddleware)
+)
+async publicHandler() {}
+```
+
+### Middleware Composition
+
+Group and sequence middleware:
+
+```typescript
+import { combine, sequence } from "@expressots/adapter-express";
+
+// Combine multiple middleware into a reusable group
+@Get("/api", combine(AuthMiddleware, LoggingMiddleware, RateLimitMiddleware))
+async apiHandler() {}
+
+// Sequence middleware with dependencies
+@Get("/data", sequence(ValidateMiddleware, TransformMiddleware, ProcessMiddleware))
+async dataHandler() {}
+```
+
+Each middleware in a group must call `next()` for the request to go on. From 4.6.0, a request stays unanswered where one neither calls it nor sends a response.
+
+### Class Reference Support
+
+Use class references without `new`:
+
+```typescript
+// Before (still works)
+@Get("/", new AuthMiddleware())
+
+// After (v4 recommended - cleaner API)
+@Get("/", AuthMiddleware)  // No 'new' needed!
+```
+
+### Middleware Presets
+
+Pre-configured middleware bundles applied with a single call. See the [Middleware Presets](#middleware-presets) section above for the full catalog and override patterns.
+
+```typescript
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        this.Middleware.applyPreset("api");         // REST API defaults
+        this.Middleware.applyPreset("production");  // Hardened production defaults
+        this.Middleware.applyPreset("development"); // Relaxed local-dev defaults
+    }
+}
+```
+
+### Performance Profiling
+
+Built-in middleware profiler:
+
+```typescript
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        // Enable profiling
+        this.Middleware.enableProfiling();
+        
+        // Add middleware
+        this.Middleware.addBodyParser();
+        this.Middleware.addCors();
+    }
+
+    async postServerInitialization(): Promise<void> {
+        // Access profiler stats
+        const stats = this.Middleware.getProfilerStats();
+        console.log(stats);
+        // {
+        //   "bodyParser": { avgTime: 2.3, callCount: 150, errors: 0 },
+        //   "cors": { avgTime: 0.5, callCount: 150, errors: 0 }
+        // }
+    }
+}
+```
+
+### Pipeline Introspection
+
+Query middleware pipeline at runtime:
+
+```typescript
+// Get ordered list of all middleware
+const pipeline = this.Middleware.getMiddlewarePipeline();
+
+// Get detailed information
+const info = this.Middleware.getMiddlewareInfo("cors");
+
+// Filter by category
+const security = this.Middleware.getMiddlewarePipeline({ category: "security" });
+```
+
+### New v4 Middleware
+
+| Middleware Name        | Description                                              |
+| ---------------------- | -------------------------------------------------------- |
+| addContentNegotiation  | Add content negotiation with multiple formatters         |
+| addValidation          | Read rules from class-validator parameter types and check well-known field names. A schema named in `@validatedBody(Schema)` is checked without it |
+| addHealthCheck         | Add health check endpoint                                |
+| applyPreset            | Apply middleware preset (api, web, production, development, ...) |
+
+### Content Negotiation
+
+Built-in content negotiation with multiple formatters:
+
+```typescript
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        this.Middleware.addContentNegotiation({
+            defaultFormat: "json",
+            formatters: {
+                json: { enabled: true },
+                xml: { enabled: true },
+                csv: { enabled: true },
+                yaml: { enabled: true },
+            },
+        });
+    }
+}
+```
+
+### Smart Validation
+
+Validation with helpful error messages. Name the schema in the decorator. Enable `addValidation()` once to also read the rules of class-validator parameter types, in a build that emits them (`tsx` does not):
+
+```typescript
+import { validatedBody } from "@expressots/adapter-express";
+
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        this.Middleware.addValidation();
+    }
+}
+
+@Post("/users")
+createUser(@validatedBody(CreateUserDto) dto: CreateUserDto) {
+    // dto is validated before the handler runs
+    return this.userService.create(dto);
+}
+```
+
+## Advanced Patterns
+
+### Async response handling with callback-based middleware
+
+ExpressoTS v4 has a smart-response handler: when your controller method returns `undefined`, the framework calls `res.end()` automatically (or returns a 404 for `GET`, or a 204 for `DELETE`/`PUT`/`PATCH`). This is great for clean handlers - until you mix it with **callback-based async middleware** like `multer`, `busboy`, or anything that does its own `req`/`res` work via a continuation.
+
+The trap:
+
+```typescript
+@Post("upload")
+single(req: Request, res: Response) {
+    upload.single("file")(req, res, (err) => {
+        if (err) return res.status(400).json({ error: "The upload could not be processed." });
+        res.json({ ok: true });   // <- runs async, AFTER the handler returns
+    });
+    // handler returns `undefined` here, BEFORE multer finishes
+}
+```
+
+What happens:
+1. Multer kicks off async file parsing.
+2. Your handler returns `undefined`.
+3. Framework sees `undefined` + `res.headersSent === false` -> calls `res.end()`. Headers now sent.
+4. Multer finishes, callback runs, `res.json(...)` -> "Cannot set headers after they are sent" crash.
+
+The fix: make your handler `async` and `await` the middleware via a Promise wrapper.
+
+```typescript
+function runMulter(
+    req: Request,
+    res: Response,
+    middleware: ReturnType<multer.Multer["single"]>,
+): Promise<void> {
+    return new Promise((resolve, reject) => {
+        middleware(req, res, (err) => (err ? reject(err) : resolve()));
+    });
+}
+
+@controller("/upload")
+class UploadController {
+    @inject(Logger) private readonly logger!: Logger;
+
+    @Post("single")
+    async single(req: Request, res: Response) {
+        try {
+            await runMulter(req, res, upload.single("file"));
+        } catch (err) {
+            this.logger.error("Upload failed", "upload", err as Error);
+            res.status(400).json({ success: false, error: "The upload could not be processed." });
+            return;
+        }
+
+        res.json({ success: true, file: req.file });
+    }
+}
+```
+
+Now the framework awaits your handler's promise, which resolves only after multer has fully responded. No double-write.
+
+The same pattern applies to any callback-style middleware that holds the response: `busboy`, custom file pipelines, raw stream consumers, third-party body parsers.
+
+### Production-Ready Middleware Stacks
+
+Create reusable middleware stacks for different scenarios:
+
+```typescript
+import { combine, sequence, when } from "@expressots/adapter-express";
+
+// Define reusable stacks
+const apiStack = combine(CorsMiddleware, LoggingMiddleware, CompressionMiddleware);
+const authStack = combine(JwtMiddleware, RoleMiddleware);
+const validationStack = sequence(ValidateMiddleware, TransformMiddleware);
+
+// Use in controllers
+@controller("/api/v1")
+class ApiController {
+    @Get("/public", apiStack)
+    publicEndpoint() { /* ... */ }
+
+    @Get("/protected", combine(apiStack, authStack))
+    protectedEndpoint() { /* ... */ }
+
+    @Post("/data", combine(apiStack, authStack, validationStack))
+    dataEndpoint() { /* ... */ }
+}
+```
+
+### Error Handling Best Practices
+
+Handle errors at different points in the middleware chain:
+
+```typescript
+@provide(ErrorBoundaryMiddleware)
+class ErrorBoundaryMiddleware extends ExpressoMiddleware {
+    use(req: Request, res: Response, next: NextFunction): void {
+        try {
+            next();
+        } catch (error) {
+            // Handle sync errors
+            next(error);
+        }
+    }
+}
+
+// Global error handler configuration
+async configureServices(): Promise<void> {
+    this.Middleware.setErrorHandler({
+        showStackTrace: await this.isDevelopment(),
+        enableExceptionFilters: true,
+        // Or take full control with a custom Express error handler
+        // (disables exception filters):
+        // errorHandler: (error, req, res, next) => { ... },
+    });
+}
+```
+
+### Performance Optimization Tips
+
+1. **Order matters** - Put frequently-skipped conditional middleware early
+2. **Use combine()** for parallel-safe middleware groups
+3. **Use sequence()** when middleware has dependencies
+4. **Avoid deep nesting** - Flatten composition when possible
+
+```typescript
+// Good: Flat and efficient
+@Get("/api", combine(
+    CorsMiddleware,
+    when(() => process.env.NODE_ENV === "production", CompressionMiddleware),
+    AuthMiddleware,
+    LoggingMiddleware
+))
+
+// Avoid: Deeply nested
+@Get("/api", combine(
+    CorsMiddleware,
+    combine(
+        when(() => true, combine(AuthMiddleware, LoggingMiddleware)),
+        CompressionMiddleware
+    )
+))
+```
+
+### Real-World Recipes
+
+#### REST API with Full Security
+
+```typescript
+const secureApiStack = combine(
+    CorsMiddleware,
+    HelmetMiddleware,
+    RateLimitMiddleware,
+    JwtAuthMiddleware,
+    AuditLogMiddleware
+);
+
+@controller("/api/v1/users", secureApiStack)
+class UserController {
+    @Get("/") listUsers() { /* ... */ }
+    @Post("/", ValidationMiddleware) createUser() { /* ... */ }
+    @Get("/:id") getUser() { /* ... */ }
+}
+```
+
+#### Conditional Feature Flags
+
+```typescript
+@Get("/feature",
+    when(() => featureFlags.isEnabled("new-feature"), NewFeatureMiddleware),
+    unless(() => featureFlags.isEnabled("new-feature"), LegacyMiddleware)
+)
+featureEndpoint() { /* ... */ }
+```
+
+---
+
+## Named middleware registry (v4)
+
+`@expressots/core/middleware` exposes a **named middleware registry**, a separate composition story from the route-level decorators above. Use the registry when you want to declare middleware once under a name and reference it by string in many places.
+
+### Lifecycle
+
+```ts
+import {
+  getMiddlewareRegistry,
+  resetMiddlewareRegistry,
+} from "@expressots/core";
+
+// Register
+const registry = getMiddlewareRegistry();
+registry.register("auth", AuthMiddleware);
+registry.register("audit-log", AuditLogMiddleware);
+
+// Clear (typically only in tests)
+resetMiddlewareRegistry();
+```
+
+### `use(...names)`: resolve registered middleware
+
+```ts
+import { use } from "@expressots/core";
+
+@Get("/", ...use("auth", "audit-log"))
+listUsers() {}
+```
+
+`use()` returns an array of `RequestHandler`s **looked up at request time**, so the registry can be mutated between bootstrap and request without recompiling routes.
+
+### `compose(...middlewares)`: sequential composition
+
+```ts
+import { compose } from "@expressots/core";
+
+const apiChain = compose(corsMw, helmetMw, ...use("auth"));
+app.use(apiChain);
+```
+
+### `when(condition, middleware)`: conditional execution
+
+```ts
+import { when } from "@expressots/core";
+
+app.use(when((req) => req.headers["x-debug"] === "1", debugMw));
+```
+
+This is the **core** `when` (matches `RequestHandler`, runs at request time). The `when()` exported from `@expressots/adapter-express` is the **decorator-level** equivalent for `@Get`/`@Post` etc.
+
+### `parallel(middleware)`: fire-and-forget
+
+```ts
+import { parallel } from "@expressots/core";
+
+app.use(parallel(metricsMw));   // runs via setImmediate, never blocks the response
+```
+
+### `timeout(ms, middleware)`: hard timeout wrapper
+
+```ts
+import { timeout } from "@expressots/core";
+
+app.use(timeout(2000, externalApiMw));    // emits a 504-style error after 2s
+```
+
+## Preset API
+
+Presets are applied through `this.Middleware.applyPreset(name, overrides?)`. Name only the categories you want to change. See [Overriding a preset](#overriding-a-preset) for what is kept of the preset's.
+
+```ts
+import type { MiddlewareConfig } from "@expressots/core";
+
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        this.Middleware.applyPreset("api", {
+            security: {
+                cors: { origin: "https://myapp.com", credentials: true },
+                rateLimit: { windowMs: 60_000, max: 50 },
+            },
+            compress: { level: 9 },
+            logger: false,
+        } satisfies Partial<MiddlewareConfig>);
+    }
+}
+```
+
+### Defining and reusing custom presets
+
+```ts
+this.Middleware.definePreset("edge", {
+    parse: { json: { limit: "1mb" } },
+    security: { headers: "helmet", cors: { origin: true } },
+    compress: { level: 6 },
+});
+
+this.Middleware.applyPreset("edge");
+```
+
+`definePreset()` registers the preset on the current middleware service. Once registered, it can be passed to `applyPreset()` by name with the same override semantics as built-in presets.
+
+## Profiler & introspection
+
+The middleware profiler tracks per-middleware timing and can produce a pipeline analysis at runtime.
+
+```ts
+import { MiddlewareProfiler } from "@expressots/core";
+
+const profiler = new MiddlewareProfiler();
+profiler.enable();
+
+app.use(profiler.wrap("cors", corsMw));
+app.use(profiler.wrap("auth", authMw));
+
+// Later:
+const stats = profiler.getStats();
+console.log(stats.totals);            // { count, totalMs, p95Ms }
+console.log(stats.byMiddleware);      // per-name aggregate metrics
+```
+
+Combined with the [Studio Requests view](../../studio/features/requests.mdx), the profiler is the source of the "Top slow middleware" chart.
+
+## Optional-package resolver
+
+`@expressots/core` does not bundle Express middleware packages. It loads them on demand. Inspect what's available:
+
+```ts
+import {
+  isMiddlewareAvailable,
+  getAvailableMiddleware,
+  getRegisteredMiddleware,
+  MIDDLEWARE_REGISTRY,
+} from "@expressots/core";
+
+if (!isMiddlewareAvailable("cors")) {
+  console.warn("Install 'cors' to enable CORS support.");
+}
+
+const present  = getAvailableMiddleware();      // ["cors", "helmet", "morgan", ...]
+const registry = getRegisteredMiddleware();     // Names of every middleware backed by a known package
+```
+
+The `MIDDLEWARE_REGISTRY` constant is the static catalog of optional packages the framework knows how to import.
+
+---
+
+## Support the Project
+
+ExpressoTS is MIT-licensed open source. See the **[support guide](../../support-us.mdx)** to contribute.

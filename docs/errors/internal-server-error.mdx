@@ -16,7 +16,7 @@ The application failed in a way its own code did not expect. The fault is in the
 
 A handler or middleware throws an error that is not an `AppError` and carries no 4xx status, and nothing in the application catches it. The framework answers with 500 and the code [`EXP2002`](./codes/exp2002.mdx), and writes the error to the log.
 
-Since 5.0, an error that carries a 4xx status and no `expose: true` is answered the same way in production. It keeps its status, and `status` in the document is that one. To send your own message, throw an [`AppError`](../features/error-handling.mdx).
+Since 5.0, an error that carries a 4xx status and no `expose: true` is answered the same way in production. It keeps its status, and `status` in the document is that one. To send your own message, throw an [`AppError`](../compat/features/error-handling.mdx).
 
 Outside production `detail` is the error's message:
 

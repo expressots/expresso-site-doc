@@ -1,7 +1,9 @@
 {
-    "label": "PROLOGUE",
-    "position": 1,
+    "label": "UPGRADE AND RELEASES",
+    "position": 7,
     "link": {
-        "type": "generated-index"
+        "type": "generated-index",
+        "slug": "/category/prologue",
+        "description": "From 4.x to 5.0, then to the v5 API, and what each release changed."
     }
 }

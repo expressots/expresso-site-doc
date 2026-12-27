@@ -106,7 +106,6 @@ const config = {
     sourceRoot: "src",
     scaffoldPattern: "kebab-case",
     opinionated: true,
-    preview: "v5",
 } as const;
 
 export default config;
@@ -118,10 +117,10 @@ export default config;
 | `sourceRoot` | The folder of your source. It must not be empty |
 | `scaffoldPattern` | How `generate` names files: `kebab-case` (default), `camelCase`, `PascalCase` or `lowercase` |
 | `opinionated` | `true`: `generate` chooses the folders. In a v4 project, `build` then also rewrites alias imports such as `@alias/*` |
-| `preview` | `"v5"`: the project is on the v5 API, wholly or in part |
+| `preview` | `"v5"`, only in a project that has both APIs: see below |
 | `scaffoldSchematics` | Another folder for a kind of file, such as `{ provider: "services" }` |
 
-**v4 or v5?** The CLI looks at `package.json`: a project with `@expressots/adapter-express` is on v4, and one without it on v5. `preview: "v5"` comes first. With both, as while you [move a project](./upgrade.mdx#while-a-module-stays-on-v4), `generate` writes v5 code, and `check` and `inspect` cover both halves.
+**v4 or v5?** The CLI looks at `package.json`: a project with `@expressots/adapter-express` is on v4, and one without it on v5. A new project needs no more. While you [move a project](./upgrade.mdx#while-a-module-stays-on-v4), it has the adapter and v5 code: `preview: "v5"`, which `expressots upgrade` adds, says so. Then `generate` writes v5 code, and `check` and `inspect` cover both halves.
 
 A v4 project uses the type `ExpressoConfig` and has a folder for each kind of file. See [Configuration File](../features/expressots-config.mdx).
 

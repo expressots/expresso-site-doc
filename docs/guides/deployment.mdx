@@ -10,8 +10,8 @@ import TabItem from "@theme/TabItem";
 # Deployment
 
 :::tip Runnable example
-- **Example:** [12-docker-compose](https://github.com/expressots/examples/tree/main/12-docker-compose)
-- **All 15 projects:** [Example projects](./example-projects.mdx)
+- **Example:** [12-docker-compose](https://github.com/expressots/expressots/tree/main/examples/12-docker-compose)
+- **All 16 projects:** [Example projects](./example-projects.mdx)
 :::
 
 ExpressoTS aims to make deployment a one-command experience. The
@@ -233,7 +233,7 @@ image. Give the container its variables at run time, from Compose,
 Kubernetes Secrets or the dashboard of your platform.
 
 If your `main.ts` passes `envFileConfig` to `bootstrap()`, set
-[`skipFileLoading: true`](../core/bootstrap.mdx) for the environments
+[`skipFileLoading: true`](../compat/core/bootstrap.mdx) for the environments
 that run in a container. Then it reads no file there, and still checks
 that the variables in `required` are set.
 

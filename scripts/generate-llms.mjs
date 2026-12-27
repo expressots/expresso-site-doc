@@ -15,12 +15,15 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://doc.expresso-ts.com";
-const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "versions.json"), "utf8"))[0];
+const VERSIONS = JSON.parse(fs.readFileSync(path.join(ROOT, "versions.json"), "utf8"));
+// The same switch as src/release.ts: 5.0 is current once it is in versions.json.
+const V5_IS_OUT = VERSIONS.includes("5.0.0");
+const VERSION = V5_IS_OUT ? "5.0.0" : VERSIONS[0];
 const DOCS_DIR = path.join(ROOT, "versioned_docs", `version-${VERSION}`);
 const OUT_DIR = path.join(ROOT, "static");
 
 // Hand-written head: what an agent must know before reading any page.
-const HEAD = `# ExpressoTS
+const HEAD_V4 = `# ExpressoTS
 
 > TypeScript-first Node.js framework built on Express 5: dependency injection,
 > lifecycle hooks, providers, guards, interceptors, events, and a testing
@@ -54,6 +57,63 @@ Names removed in v4 that models trained on v3 still produce:
 Every scaffolded project carries an AGENTS.md with these rules, and
 \`expressots llms\` prints the guidance matching the installed package version.
 `;
+
+const HEAD_V5 = `# ExpressoTS
+
+> ExpressoTS 5: a TypeScript framework for HTTP services on Node, Bun, Deno and
+> Workers. The API is @expressots/core, the server is @expressots/micro, and
+> \`npx @expressots/cli new\` starts a project. Requires Node.js 22.9 or later.
+
+This file indexes the documentation of 5.x.
+The full text of every page is at ${SITE}/llms-full.txt.
+
+## Write code for v5
+
+\`\`\`ts
+import {
+  GET, controller, createApp, createModule, inject, provideSingleton, requireAuth,
+} from "@expressots/core";
+import { serve } from "@expressots/micro/node";
+import { z } from "zod";
+
+@provideSingleton()
+class UserRepository {
+  find(id: string) { return { id }; }
+}
+
+@controller("/users")
+class UserController {
+  private readonly users = inject(UserRepository);
+
+  @GET("/:id", { params: z.object({ id: z.string() }), public: true })
+  find({ params }: { params: { id: string } }) { return this.users.find(params.id); }
+}
+
+const app = createApp([createModule([UserController])], { guards: [requireAuth()] });
+serve(app, { port: 3000 });
+\`\`\`
+
+- A handler takes one object: \`{ body, params, query, headers, cookies, principal, request, env }\`.
+  What it returns is the response. A failure you expect: \`throw new AppError(message, StatusCode.NotFound)\`.
+- A module lists controllers and \`@onEvent\` handlers. A \`@provideSingleton()\` class needs none.
+- With \`requireAuth()\` in \`createApp()\`, a route needs a caller unless it is \`public: true\`.
+- A route with a guard needs \`authenticate\` in \`createApp()\`: a \`@provideSingleton()\` class
+  whose \`authenticate(request)\` says who the caller is. Without it the start stops with EXP1007.
+- Test with \`createTestApp(app)\` from \`@expressots/core/testing\`. It opens no port.
+- After a change, run \`npx expressots check\`. Every framework error ends with \`Fix:\` and a code.
+- Do not write v4 code (\`AppExpress\`, \`bootstrap\`, \`CreateModule\`, \`@body()\`, \`@inject\`, \`@Get\`),
+  nor NestJS's names.
+
+\`npx expressots llms\` prints the guidance of the installed version.
+
+## A project on v4's API
+
+If \`package.json\` has \`"@expressots/core": "npm:@expressots/compat@^5.0.0"\`, or core 4.x, the
+project uses v4's API: write that, and read the pages under ${SITE}/docs/compat.
+There v5 is \`@expressots/core/next\`. \`npx expressots upgrade\` moves a project to v5.
+`;
+
+const HEAD = V5_IS_OUT ? HEAD_V5 : HEAD_V4;
 
 function read(file) {
   return fs.readFileSync(file, "utf8");
@@ -112,7 +172,7 @@ function collect(dir, rel = "") {
       title,
       description: data.description ?? "",
       position: Number(data.sidebar_position ?? 999),
-      url: `${SITE}/docs/${id}`,
+      url: `${SITE}/docs/${V5_IS_OUT ? id.replace(/\/index$/, "") : id}`,
       markdown: toMarkdown(body),
     });
   }
@@ -140,6 +200,12 @@ function flatten(node) {
 }
 
 const tree = collect(DOCS_DIR);
+if (V5_IS_OUT) {
+  // The introduction, then the framework; the pages about the project go last.
+  const project = tree.docs.filter((doc) => doc.position > 0);
+  tree.docs = tree.docs.filter((doc) => doc.position === 0);
+  tree.categories.push({ label: "Project", docs: project, categories: [] });
+}
 const all = flatten(tree);
 
 const index = `${HEAD}\n## Documentation (${VERSION.split(".")[0]}.x)\n\n${renderIndex(tree)}

@@ -25,9 +25,9 @@ No matching bindings found for serviceIdentifier: Mailer
 
 `expressots check` finds this without starting the server. See [check](../../cli/check.mdx).
 
-## In the v5 preview
+## In v5 {#in-the-v5-preview}
 
-`createApp()` in `@expressots/core/next` raises the same code when nothing provides a dependency, before anything starts:
+`createApp()` in `@expressots/core` raises the same code when nothing provides a dependency, before anything starts:
 
 ```text
 UserController needs CreateUserUseCase, but nothing provides it.
@@ -37,6 +37,6 @@ UserController needs CreateUserUseCase, but nothing provides it.
   Code: EXP1001
 ```
 
-As in v4, a class is provided by marking it: `@provideSingleton()` for one per application, `@provide()` for one per request. No module has to list it. A value under a token is listed in a module: `createModule([{ provide: API_KEY, useValue }])`. See [The application](../../v5-preview/application.mdx).
+As in v4, a class is provided by marking it: `@provideSingleton()` for one per application, `@provide()` for one per request. No module has to list it. A value under a token is listed in a module: `createModule([{ provide: API_KEY, useValue }])`. See [The application](../../framework/application.mdx).
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).
