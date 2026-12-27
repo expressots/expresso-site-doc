@@ -44,7 +44,7 @@ describe("users", () => {
 });
 ```
 
-This runs against the [`v5-preview` template](../intro.mdx#create-a-project), whose own `test/app.spec.ts` tests more of it the same way. Its `src/env.ts` reads the two tokens when the test imports the application, so `jest.config.ts` sets them first: see [Set variables](#set-variables).
+This runs against the [starter](../intro.mdx#create-a-project), whose own `test/app.spec.ts` tests more of it the same way. Its `src/env.ts` reads the two tokens when the test imports the application, so `jest.config.ts` sets them first: see [Set variables](#set-variables).
 
 - **`.execute()` sends the request.** Without it nothing is sent and nothing is checked. When such a request expects something, `cleanup()` throws [EXP1015](../errors/codes/exp1015.mdx) and names its line.
 - **Call `cleanup()` in `afterAll`.** `autoCleanup` is off for a v5 application, so `createTestApp(app)` works inside `beforeAll`, where Jest accepts no further hook. With `autoCleanup: true` it registers its own `afterAll`, which works only while tests are being defined.
@@ -129,8 +129,8 @@ await expect(createTestApp(app, { env: { API_URL: "" } })).rejects.toThrow("Set 
 
 The requests, the assertions, `mockProviders`, `env`, `snapshotRequest()` and `loadTest()` are those of the [testing module](../compat/features/testing.mdx). To move a v4 test, change `createTestApp(App)` to `createTestApp(app)`, then look for these:
 
-| | v4 | v5 preview |
-| -- | -- | ---------- |
+| | v4 | v5 |
+| -- | -- | -- |
 | `@POST` with no `status` | 201 | 200 |
 | A handler that returns `undefined` | 404 on a GET | 204 |
 | An error's body | A problem document with `problemJson: true` | Always a [problem document](../errors/index.mdx): read `title`, `detail` and `errorCode` |

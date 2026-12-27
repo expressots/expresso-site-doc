@@ -112,8 +112,8 @@ It runs every provider's `shutdown()` and the application's `serverShutdown()`, 
 
 Until 5.0 this needed `shutdown: true`. If a test of yours must not run these hooks, pass `shutdown: false`. `shutdown: true` for an application without `stop()` is refused with [EXP4015](../../errors/codes/exp4015.mdx).
 
-:::tip v5 preview
-From 4.6.0, `createTestApp()` also takes a v5 application: `createTestApp(app)`, answered in process with no port. `autoCleanup` is off there, so call `cleanup()` in `afterAll`. See [Testing](../../framework/testing.mdx) in the v5 preview for what differs.
+:::tip v5
+`createTestApp()` also takes a v5 application: `createTestApp(app)`, answered in process with no port. `autoCleanup` is off there, so call `cleanup()` in `afterAll`. [Testing in v5](../../framework/testing.mdx) says what differs.
 :::
 
 ## Fluent HTTP Testing

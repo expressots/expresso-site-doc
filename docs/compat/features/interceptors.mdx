@@ -29,7 +29,7 @@ In v4 the route sends its answer itself, and the interceptor does not hold it:
 | Cache | A [service](#caching) |
 | Answer errors your own way | An [exception filter](./exception-filters.mdx) |
 
-In the [v5 preview](../../framework/interceptors-events.mdx) this is different: the route sends what its interceptors return, they see what the handler throws, and they run after the guards.
+In [v5](../../framework/interceptors-events.mdx) this is different: the route sends what its interceptors return, they see what the handler throws, and they run after the guards.
 
 ---
 

@@ -9,7 +9,7 @@ description: defineEnv() checks and types the environment variables a v5 applica
 `defineEnv(schema)` checks the variables your application needs when it loads, and types them. It is new in 4.6.0.
 
 ```ts title="src/env.ts"
-import { defineEnv, token } from "@expressots/core/next";
+import { defineEnv, token } from "@expressots/core";
 import { z } from "zod";
 
 export const env = defineEnv(
@@ -52,14 +52,14 @@ The environment is not valid: DATABASE_URL is missing; PORT is not valid (too_bi
 
 ## Where the variables come from
 
-**Node:** `process.env`. Node itself reads the file: `node --env-file-if-exists=.env`. The `dev` and `prod` scripts of the [`v5-preview` template](../intro.mdx#create-a-project) do this.
+**Node:** `process.env`. Node itself reads the file: `node --env-file-if-exists=.env`. The `dev` and `prod` scripts of the [starter](../intro.mdx#create-a-project) do this.
 
 An application moved by [`expressots upgrade`](../prologue/migrate-to-v5.mdx) has a `src/env.ts` already, which calls `loadEnvSync()`. Keep that call, and write `defineEnv()` after it in the same file.
 
 **Workers:** pass the bindings as the second argument.
 
 ```ts title="src/env.ts"
-import { defineEnv } from "@expressots/core/next";
+import { defineEnv } from "@expressots/core";
 import { env as bindings } from "cloudflare:workers";
 import { z } from "zod";
 
@@ -71,7 +71,7 @@ export const env = defineEnv(z.object({ API_URL: z.url() }), bindings);
 List the value in a module, and inject it by its token:
 
 ```ts title="src/app.module.ts"
-import { createModule } from "@expressots/core/next";
+import { createModule } from "@expressots/core";
 import { ENV, env } from "./env";
 import { HealthController } from "./health.controller";
 
@@ -79,7 +79,7 @@ export const AppModule = createModule([HealthController, { provide: ENV, useValu
 ```
 
 ```ts title="src/database.provider.ts"
-import { inject, provideSingleton } from "@expressots/core/next";
+import { inject, provideSingleton } from "@expressots/core";
 import { ENV } from "./env";
 
 @provideSingleton()

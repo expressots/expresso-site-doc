@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP4007: not possible on a v5 test appli
 
 # EXP4007: Not possible on a v5 test application
 
-Raised as an error in a test that uses [`createTestApp()`](../../framework/testing.mdx) with a [v5 preview](../../framework/overview.mdx) application.
+Raised as an error in a test that uses [`createTestApp()`](../../framework/testing.mdx) with a [v5](../../framework/overview.mdx) application.
 
 The test asked for something a v5 application does not have. Its requests are answered in process, so there is no HTTP server, and its providers are wired before the first request, so none can be replaced afterwards.
 

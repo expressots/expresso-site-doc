@@ -231,7 +231,7 @@ const response = await app.handler(new Request("http://test/api/users/1"));
 From 4.6.0, `describe()` can add the JSON Schema of each route's `body`, `params`, `query` and `headers`:
 
 ```ts
-import { jsonSchemaOf } from "@expressots/core/next";
+import { jsonSchemaOf } from "@expressots/core";
 
 const description = app.describe({ schemas: jsonSchemaOf });
 ```

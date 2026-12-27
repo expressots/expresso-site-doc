@@ -37,7 +37,7 @@ The rest of this page is the same setup by hand, and how the two applications sh
 
 A v4 project with orders and users. `GET /api/users/:id` has moved to v5; everything else is still v4's.
 
-Add the packages v5 needs, `@expressots/micro` at the version of your `@expressots/core`, and zod if you do not have it. Leave `tsconfig.json` as it is: v5's decorators work with `experimentalDecorators` on. In `expressots.config.ts`, add `preview: "v5"`, so that `expressots check` reads the v5 application.
+Add the packages v5 needs, `@expressots/micro` at the version of your `@expressots/core`, and zod if you do not have it. While the project has v4 code, `@expressots/core` is the name of v4's API and v5's names come from `@expressots/core/next`: see [Which core the project gets](../cli/upgrade.mdx#which-core-the-project-gets). Leave `tsconfig.json` as it is: v5's decorators work with `experimentalDecorators` on. In `expressots.config.ts`, add `preview: "v5"`, so that `expressots check` reads the v5 application.
 
 Keep both applications in `src/app.ts`, exported as `App` (v4) and `app` (v5). `expressots upgrade --write` writes them there, and can then move the other modules later: it refuses any other place.
 

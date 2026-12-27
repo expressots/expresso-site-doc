@@ -6,10 +6,10 @@ description: "@expressots/auth: setup, the routes and the callback URL to regist
 
 # Sign in with Google, GitHub and OpenID Connect
 
-`@expressots/auth` signs users in with Google, GitHub or any OpenID Connect provider, in a [v5 preview](./overview.mdx) application. It adds the routes, checks the provider's answer and keeps the session in a signed cookie. It runs on Node and on Workers, and has no dependency of its own.
+`@expressots/auth` signs users in with Google, GitHub or any OpenID Connect provider, in a [v5](./overview.mdx) application. It adds the routes, checks the provider's answer and keeps the session in a signed cookie. It runs on Node and on Workers, and has no dependency of its own.
 
-:::caution Preview, not on npm yet
-The package is not part of 4.6.0, and `npm install @expressots/auth` fails until its first release. It works with `createApp()` from `@expressots/core/next`, not with a v4 application. Until 5.0 it can change between minor releases.
+:::caution Not on npm yet
+`@expressots/auth` does not come out with 5.0: `npm install @expressots/auth` fails until its first release, and it can still change until then. It works with `createApp()` from `@expressots/core`, not with a v4 application.
 :::
 
 :::danger Read this before you deploy
@@ -50,7 +50,7 @@ export const auth = createAuth({
 ```
 
 ```ts title="src/app.ts"
-import { createApp, requireAuth } from "@expressots/core/next";
+import { createApp, requireAuth } from "@expressots/core";
 import { AppModule } from "./app.module";
 import { auth } from "./auth/auth";
 import { UserModule } from "./users/user.module";
@@ -102,7 +102,7 @@ The callback URL is made from `origin`, never from the request's `Host` header.
 
 ```ts title="src/auth/account.sign-in.ts"
 import type { Profile, SignInHandler } from "@expressots/auth";
-import { inject, provideSingleton, type Identity } from "@expressots/core/next";
+import { inject, provideSingleton, type Identity } from "@expressots/core";
 import { UserRepository } from "../users/user.repository";
 
 /** What the session cookie holds: principal.details on every request. */
@@ -148,7 +148,7 @@ Google's `params: { hd: "example.com" }` changes only the page Google shows. To 
 A route then reads who signed in, as with any [guard](./guards.mdx):
 
 ```ts title="src/users/me.controller.ts"
-import { GET, controller, requireAuth, type Principal } from "@expressots/core/next";
+import { GET, controller, requireAuth, type Principal } from "@expressots/core";
 import type { Account } from "../auth/account.sign-in";
 
 @controller("/me")
@@ -217,7 +217,7 @@ Remove the old one after `sessionMaxAge`. If the secret leaked, do not list it: 
 The package does not limit how often a client may call its routes. On Node, [`rateLimit()`](./middleware.mdx#rate-limit) does: 100 requests a minute for each client, before anything of a sign-in runs. The routes are the package's, so put it around them in `src/app.ts`:
 
 ```ts title="src/app.ts"
-import { createApp, requireAuth } from "@expressots/core/next";
+import { createApp, requireAuth } from "@expressots/core";
 import type { Middleware } from "@expressots/micro";
 import { rateLimit } from "@expressots/micro/node";
 import { AppModule } from "./app.module";
@@ -284,4 +284,4 @@ They are answered as problem documents, or at `errorPath` when you set it.
 
 ## A whole application
 
-[`examples/16-oauth-sign-in`](https://github.com/expressots/expressots/tree/main/examples/16-oauth-sign-in) signs in with Google and GitHub, and its tests run the flow with no account. It needs the 4.6.0 packages too.
+[`examples/16-oauth-sign-in`](https://github.com/expressots/expressots/tree/main/examples/16-oauth-sign-in) signs in with Google and GitHub, and its tests run the flow with no account. It needs `@expressots/auth`, so run it from a checkout, as its README says.

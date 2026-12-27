@@ -145,7 +145,7 @@ if (error.status === 404) throw new AppError("No such order", StatusCode.NotFoun
 `cookies` in the handler's object holds the request's cookies. From 4.6.2, a cookie's name is read exactly as the browser sent it. To send one, put `cookie()` in a `set-cookie` header:
 
 ```ts
-import { cookie } from "@expressots/core/next";
+import { cookie } from "@expressots/core";
 
 return Response.json(user, {
   headers: { "set-cookie": cookie("theme", "dark", { maxAge: 86400 }) },

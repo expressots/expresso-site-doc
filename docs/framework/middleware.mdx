@@ -20,7 +20,7 @@ Four middleware are new in 4.6.0:
 `cors()` and `secureHeaders()` work in `createApp()` and in [`micro()` from `@expressots/micro`](../guides/micro-runtime.mdx), on Node and on Workers. An application carries only the ones it imports.
 
 ```ts title="src/app.ts"
-import { createApp, requireAuth } from "@expressots/core/next";
+import { createApp, requireAuth } from "@expressots/core";
 import { cors, secureHeaders } from "@expressots/micro/middleware";
 
 export const app = createApp([AppModule, UserModule], {
@@ -109,7 +109,7 @@ The others are `crossOriginEmbedderPolicy`, `crossOriginOpenerPolicy`, `originAg
 `rateLimit()` from `@expressots/micro/node` answers a client past 100 requests a minute with 429, a problem document with `Retry-After`. It runs before guards, schemas and the handler. Put it on the routes that need it, such as sign-in, not on the whole application: people behind one address share a limit.
 
 ```ts
-import { POST, controller, inject } from "@expressots/core/next";
+import { POST, controller, inject } from "@expressots/core";
 import { rateLimit } from "@expressots/micro/node";
 
 @controller("/sessions")
@@ -259,8 +259,8 @@ Read `response.status` instead. To answer errors your own way in a `micro()` app
 
 ## Coming from v4
 
-| v4 | v5 preview |
-| -- | ---------- |
+| v4 | v5 |
+| -- | -- |
 | `this.Middleware.security()`, or the `api` preset | `secureHeaders()` and `cors({ origin })` in `createApp()`'s `middleware` |
 | No other website until `cors.origin` names it (in 4.x: every one) | `origin` has to be written |
 | helmet's defaults, HSTS and CSP among them | Four headers; HSTS and CSP when you give them a value |

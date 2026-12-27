@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP1010: controller field shared between
 
 # EXP1010: Controller field shared between requests
 
-Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 preview](../../framework/overview.mdx) in `@expressots/core/next`.
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 API](../../framework/overview.mdx).
 
 A controller made once per application has a field that holds an array, a plain object, a `Map` or a `Set`. Every request would share it, and any of them could change it, so one caller's data could reach the next. `createApp()` stops instead, and names the field.
 

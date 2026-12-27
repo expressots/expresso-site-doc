@@ -143,7 +143,7 @@ Every error is answered with a problem document (RFC 9457, `application/problem+
 
 `app.setErrorHandler((error, request, ctx) => ...)` answers errors your way; when it returns nothing, the problem document is sent.
 
-The environment is `micro({ environment })` when given, else `NODE_ENV`. When neither is set, or `NODE_ENV` is empty, it is production on every runtime. Before 5.0 it was development on Node, Bun and Deno. Set `NODE_ENV=development` to see details while you develop; `node --test` and `deno test` do not set it either. `createApp()` in the [v5 preview](../framework/application.mdx#the-environment) follows the same rule.
+The environment is `micro({ environment })` when given, else `NODE_ENV`. When neither is set, or `NODE_ENV` is empty, it is production on every runtime. Before 5.0 it was development on Node, Bun and Deno. Set `NODE_ENV=development` to see details while you develop; `node --test` and `deno test` do not set it either. `createApp()` in [v5](../framework/application.mdx#the-environment) follows the same rule.
 
 ## Logs
 
