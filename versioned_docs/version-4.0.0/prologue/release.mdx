@@ -11,6 +11,19 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
+## 4.6.4 (2026-12-28) {#464}
+
+Corrections to 4.6.3. Read [Upgrading from 4.6.3 to 4.6.4](./upgrade_guide.mdx#upgrading-from-463-to-464) first: it lists what can change in a running application. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.4).
+
+- **Every middleware you add runs,** in the order you add it: also a second function of the same name, a second instance of one class and a second entry for one path. Before you update, search the start log of the version you have for `already exists. Skipping...`: the middleware it names [will run from now on](../features/middleware.mdx#order-and-repeats). What a second `parse()` or `security()` sets up still adds nothing, and an upload handler can still be skipped.
+- **[Gateway](../guides/micro-api.mdx#gateway):** a path with a `.` or `..` segment, or one that cannot be decoded, gets 400. A redirect to another origin goes to the caller.
+- **[`ServiceClient`](../guides/micro-api.mdx#service-client)** calls only the origin of its `baseUrl`. It throws a 4xx other than 408 and 429 at once, and also an answer that is not JSON.
+- **Circuit breaker:** in the gateway and in `ServiceClient`, only failures of the service count. In your own calls, [a second function](../guides/micro-api.mdx#circuit-breaker) says which errors count.
+- **Validation:** with `addValidation()`, a typed parameter beside one that names a schema [is checked too](../features/validation.mdx#a-type-beside-a-named-schema). This needs `class-transformer`; without it, the start logs [`EXP3002`](../errors/codes/exp3002.mdx).
+- **`createMicroAPI()`** runs an [`ExpressoMiddleware`](../guides/micro-api.mdx#middleware-of-createmicroapi) that you add, and names an entry that it cannot run.
+- **XML answers** have [valid names](../features/content-negotiation.mdx#xmlformatoptions): the key `unit price` is sent as `<unit_price>`.
+- **[`containerize`](../cli/containerize.mdx#env-files-in-the-development-image)** writes `Dockerfile.development.dockerignore`, so the development image has only the env files that development reads.
+
 ## 4.6.3 (2026-12-27) {#463}
 
 Corrections to 4.6.2. Read [Upgrading from 4.6.2 to 4.6.3](./upgrade_guide.mdx#upgrading-from-462-to-463) first: it lists the two answers that change. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.3).

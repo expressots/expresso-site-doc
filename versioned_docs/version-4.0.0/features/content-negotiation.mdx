@@ -98,24 +98,54 @@ Requests **without** a `Content-Type` header are not rejected.
 | Formatter | Content-Types                                                      | Options interface                          | Notes                                                |
 | --------- | ------------------------------------------------------------------ | ------------------------------------------ | ---------------------------------------------------- |
 | `json`    | `application/json`                                                 | (none)                                     | Compact output by default.                            |
-| `xml`     | `application/xml`, `text/xml`                                      | [`XmlFormatOptions`](#xmlformatoptions)    | Element-based; attribute mapping available via options. |
+| `xml`     | `application/xml`, `text/xml`                                      | [`XmlFormatOptions`](#xmlformatoptions)    | Element-based.                                          |
 | `csv`     | `text/csv`, `application/csv`                                      | [`CsvFormatOptions`](#csvformatoptions)    | Header row, custom delimiter, field selection.        |
-| `yaml`    | `application/yaml`, `text/yaml`, `application/x-yaml`, `text/x-yaml` | [`YamlFormatOptions`](#yamlformatoptions)  | Indent and line-width control.                        |
+| `yaml`    | `application/yaml`, `text/yaml`, `application/x-yaml`, `text/x-yaml` | [`YamlFormatOptions`](#yamlformatoptions)  | Not for nested lists: see [YAML in 4.x](#yaml-in-4x). |
 | `text`    | `text/plain`                                                       | (none)                                     | Strings pass through; objects become `key: value` lines. |
 
-The options interfaces are exported from `@expressots/core`. You can set app-wide defaults via the `formatDefaults` option:
+:::note[The options have no effect in 4.x]
+`formatDefaults`, `@CsvOptions`, `@XmlOptions` and `@YamlOptions` are accepted, but the answer is written with the defaults. To set options in 4.x, [extend the built-in formatter](#options-in-4x). 5.0 applies them.
+:::
+
+The options interfaces are exported from `@expressots/core`. This is how app-wide defaults are written, for 5.0:
 
 ```ts
 this.Middleware.addContentNegotiation({
   formatDefaults: {
     xml: { rootElement: "root", prettyPrint: false, xmlDeclaration: true },
     csv: { includeHeaders: true, delimiter: ",", escape: true },
-    yaml: { indent: 2, quoteStrings: false, lineWidth: 80 },
+    yaml: { indent: 2, quoteStrings: false },
   },
 });
 ```
 
-Per-route overrides use the `@CsvOptions`, `@XmlOptions`, and `@YamlOptions` decorators from `@expressots/adapter-express`.
+The `@CsvOptions`, `@XmlOptions`, and `@YamlOptions` decorators from `@expressots/adapter-express` set the options of one route, from 5.0 on.
+
+### Options in 4.x
+
+Extend the built-in formatter, pass the options to `super()`, and register the class:
+
+```ts title="users-csv.formatter.ts"
+import { CsvFormatter } from "@expressots/core";
+
+export class UsersCsvFormatter extends CsvFormatter {
+  constructor() {
+    super({ fields: ["id", "name"], delimiter: ";" });
+  }
+}
+```
+
+```ts title="app.ts"
+this.Middleware.addContentNegotiation({
+  formatters: [UsersCsvFormatter],
+  customFormatters: [UsersCsvFormatter],
+});
+```
+
+- `XmlFormatter` and `YamlFormatter` are extended in the same way.
+- The class applies to every route that answers in its format.
+- Name it in both lists. With `customFormatters` alone, it writes `text/csv`, `application/xml` or `application/yaml`, and the other types of the format, such as `application/csv`, stay with the built-in formatter.
+- Leave `prettyPrint` off for XML: in 4.x it also adds line breaks and spaces to the values.
 
 ### XmlFormatOptions
 
@@ -135,7 +165,15 @@ listUsers() {
 }
 ```
 
-Fields: `rootElement` (default `"root"`), `itemElement` (default `"item"`), `attributes`, `prettyPrint` (default `false`), `xmlDeclaration` (default `true`), `attributeMap`.
+Fields: `rootElement` (default `"root"`), `itemElement` (default `"item"`), `attributes`, `prettyPrint` (default `false`), `xmlDeclaration` (default `true`), `attributeMap` (no effect, removed in 5.0).
+
+**In 4.x, `@XmlOptions` has no effect.** Use [a class of your own](#options-in-4x).
+
+**Since 4.6.4, names are made valid for XML.** This holds for the root, the items, the attributes and the keys of your objects:
+
+- Each character that an XML name cannot have becomes `_`: the key `unit price` is sent as `<unit_price>`.
+- A name that begins with a digit, `-` or `.` gets `_` in front: `2nd` is sent as `<_2nd>`.
+- A valid name stays as it is, also with letters outside ASCII, such as `größe`.
 
 ### CsvFormatOptions
 
@@ -156,6 +194,10 @@ exportUsers() {
 
 Fields: `fields` (all fields if omitted), `includeHeaders` (default `true`), `delimiter` (default `","`), `transform`, `escape` (default `true`).
 
+**In 4.x, `@CsvOptions` has no effect.** Use [a class of your own](#options-in-4x).
+
+`fields` limits the columns of the CSV only, also in a class of your own: the same route sends every field in its other formats, such as JSON. Leave a private field out of what the handler returns.
+
 ### YamlFormatOptions
 
 ```ts
@@ -164,15 +206,42 @@ import { Get, Produces, YamlOptions } from "@expressots/adapter-express";
 @Get("/")
 @Produces("application/yaml")
 @YamlOptions({
-  indent: 2,
-  lineWidth: 80,
+  indent: 4,
+  quoteStrings: true,
 })
 getConfig() {
   return this.configService.getAll();
 }
 ```
 
-Fields: `indent` (default `2`), `quoteStrings` (default `false`), `lineWidth` (default `80`).
+Fields: `indent` (default `2`), `quoteStrings` (default `false`), `lineWidth` (no effect, removed in 5.0).
+
+**In 4.x, `@YamlOptions` has no effect.** Use [a class of your own](#options-in-4x).
+
+### YAML in 4.x
+
+In 4.x, YAML keeps only the first line of a list under a key, of an object or a list inside a list, and of a string of several lines:
+
+| The handler returns | The YAML has |
+| --- | --- |
+| `{ tags: ["a", "b"] }` | `tags`, with `a` only |
+| `[{ id: 1, name: "Ada" }]` | an entry with `id` only |
+| `{ text: "one\ntwo" }` | `text`, with `one` only |
+
+Nested lists and lists of objects need another format in 4.x: answer in JSON or XML. Or register a formatter of your own, for example with the [`yaml`](https://www.npmjs.com/package/yaml) package:
+
+```ts title="full-yaml.formatter.ts"
+import { YamlFormatter } from "@expressots/core";
+import { stringify } from "yaml";
+
+export class FullYamlFormatter extends YamlFormatter {
+  format<T>(data: T): string {
+    return stringify(data);
+  }
+}
+```
+
+Register it in `formatters` and `customFormatters`, as [above](#options-in-4x). 5.0 writes every value without it.
 
 ## Streaming responses
 
@@ -255,7 +324,7 @@ Once registered, the formatter participates in `Accept` negotiation exactly like
 | `qualityValueSupport` | `true`                                                | Honour `q=` quality values.                                    |
 | `cacheFormatters`     | `true`                                                | Cache formatter instances.                                     |
 | `preload`             | `["application/json"]`                                | Content types whose formatters are instantiated eagerly.       |
-| `formatDefaults`      | see above                                             | App-wide `csv` / `xml` / `yaml` option defaults.               |
+| `formatDefaults`      | see above                                             | No effect in 4.x: see [Options in 4.x](#options-in-4x).        |
 
 ## Composing with other systems
 

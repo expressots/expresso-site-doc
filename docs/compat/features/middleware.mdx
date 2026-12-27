@@ -174,10 +174,33 @@ this.Middleware.static({
 // SPA mode with fallback
 this.Middleware.static({
     path: "./dist",
-    spaMode: true,
-    fallback: "index.html",
+    spa: true,
+    index: "index.html",
 });
 ```
+
+With `spa: true`, every request that no file matches gets the index file, also one for a route of your controllers, and also when you set `prefix`. Use it only in an application without routes of its own.
+
+Beside controllers, serve the files without `spa`, and give the single-page application a path of its own:
+
+```typescript title="app.ts"
+this.Middleware.static({ path: "./dist", prefix: "/app" });
+```
+
+```typescript title="pages.controller.ts"
+import { readFile } from "node:fs/promises";
+import { controller, Get } from "@expressots/adapter-express";
+
+@controller("/app")
+export class PagesController {
+    @Get("/*path")
+    page() {
+        return readFile("./dist/index.html", "utf8");
+    }
+}
+```
+
+Build the single-page application with `/app/` as its base path. To have it at `/`, let the web server in front answer its paths.
 
 ### logger() - Pluggable Logging
 
@@ -488,9 +511,11 @@ export class App extends AppExpress {
 Use the `add()` method for custom middleware:
 
 ```typescript
+import type { NextFunction, Request, Response } from "express";
+
 // Function middleware
-this.Middleware.add((req, res, next) => {
-    req.requestTime = Date.now();
+this.Middleware.add((req: Request, res: Response, next: NextFunction) => {
+    res.locals.requestTime = Date.now();
     next();
 });
 
@@ -711,9 +736,8 @@ Pre-configured middleware bundles applied with a single call. See the [Middlewar
 ```typescript
 export class App extends AppExpress {
     async configureServices(): Promise<void> {
-        this.Middleware.applyPreset("api");         // REST API defaults
-        this.Middleware.applyPreset("production");  // Hardened production defaults
-        this.Middleware.applyPreset("development"); // Relaxed local-dev defaults
+        // Choose one: what a second preset sets up again adds nothing.
+        this.Middleware.applyPreset("api");
     }
 }
 ```
@@ -726,38 +750,42 @@ Built-in middleware profiler:
 export class App extends AppExpress {
     async configureServices(): Promise<void> {
         // Enable profiling
-        this.Middleware.enableProfiling();
-        
-        // Add middleware
-        this.Middleware.addBodyParser();
-        this.Middleware.addCors();
+        const profiler = this.Middleware.enableProfiling();
+
+        // Add middleware, wrapped with a name
+        this.Middleware.add(profiler.wrap("audit", audit));
     }
 
-    async postServerInitialization(): Promise<void> {
+    async serverShutdown(): Promise<void> {
         // Access profiler stats
-        const stats = this.Middleware.getProfilerStats();
-        console.log(stats);
-        // {
-        //   "bodyParser": { avgTime: 2.3, callCount: 150, errors: 0 },
-        //   "cors": { avgTime: 0.5, callCount: 150, errors: 0 }
-        // }
+        const stats = this.Middleware.getProfilingStats();
+        console.log(stats?.metrics);
+        // [{ name: "audit", avgExecutionMs: 5.2, totalCalls: 150, errors: 0, ... }]
     }
 }
 ```
+
+The profiler measures the middleware you wrap with `profiler.wrap()`.
 
 ### Pipeline Introspection
 
 Query middleware pipeline at runtime:
 
 ```typescript
+this.Middleware.parse();
+this.Middleware.security("api");
+
 // Get ordered list of all middleware
-const pipeline = this.Middleware.getMiddlewarePipeline();
+const { total, entries, byCategory } = this.Middleware.getPipelineInfo();
+// total: 5, byCategory: { parser: 2, security: 3, logging: 0, ... }
 
 // Get detailed information
-const info = this.Middleware.getMiddlewareInfo("cors");
+const info = this.Middleware.getByName("cors");
+// { name: "cors", type: "built-in", category: "security", order: 3, path: "Global", middleware: [Function] }
 
 // Filter by category
-const security = this.Middleware.getMiddlewarePipeline({ category: "security" });
+const security = entries.filter((entry) => entry.category === "security").map((entry) => entry.name);
+// ["helmet", "cors", "rateLimit"]
 ```
 
 ### New v4 Middleware
@@ -776,18 +804,12 @@ Built-in content negotiation with multiple formatters:
 ```typescript
 export class App extends AppExpress {
     async configureServices(): Promise<void> {
-        this.Middleware.addContentNegotiation({
-            defaultFormat: "json",
-            formatters: {
-                json: { enabled: true },
-                xml: { enabled: true },
-                csv: { enabled: true },
-                yaml: { enabled: true },
-            },
-        });
+        this.Middleware.addContentNegotiation();
     }
 }
 ```
+
+The built-in formatters for JSON, XML, CSV, YAML and plain text are always there. See [Content Negotiation](./content-negotiation.mdx) for the options and formatters of your own.
 
 ### Smart Validation
 

@@ -78,7 +78,7 @@ create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto) {
 - **`this.Middleware.addValidation({ autoDetection: false })` reads no types.** Then only a named schema validates.
 - **The build has to record the types**, with `emitDecoratorMetadata`. `tsx` and esbuild do not. Name the class in the decorator to be independent of that: `@validatedBody(CreateUserDto)`.
 
-In 4.x, a schema named on one parameter meant that no type was read for the others.
+In 4.6.4, the rules of `dto` are checked too, but the handler gets the value as it was sent. Before 4.6.4, a schema named on one parameter meant that no type was read for the others.
 
 ## End-to-end examples
 

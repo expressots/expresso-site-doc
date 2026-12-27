@@ -57,8 +57,10 @@ This emits, in your project root:
   `node_modules`.
 - `docker-compose.yml`: orchestrates your app and (when detected)
   Postgres / Redis services.
-- `.dockerignore`: excludes `node_modules/`, `dist/`, `.env` files,
-  and IDE metadata from the build context.
+- `.dockerignore`: keeps `node_modules/`, `dist/`, IDE metadata and the
+  `.env` files of the project folder out of the build. With
+  `envFileConfig` in `bootstrap()` it lets the env files in: see
+  [Variables and env files](#variables-and-env-files).
 
 The CLI **detects your package manager** (npm / pnpm / yarn / bun)
 from your lock file and uses the right install/build/dev commands
@@ -92,6 +94,8 @@ expressots containerize docker staging
 expressots containerize docker development
 # → Dockerfile.development (hot reload + debug port)
 # → docker-compose.development.yml
+# → Dockerfile.development.dockerignore, when bootstrap() names env files
+#   of other environments (since 4.6.4)
 ```
 
 </TabItem>
@@ -228,14 +232,71 @@ Common customizations:
 
 ## Variables and env files
 
-`.dockerignore` keeps every `.env` file but `.env.example` out of the
-image. Give the container its variables at run time, from Compose,
-Kubernetes Secrets or the dashboard of your platform.
+Give the container its variables when it starts: from Compose,
+Kubernetes Secrets or the dashboard of your platform. The images of
+production and staging have no env file, except with the `dev`
+preset.
 
 If your `main.ts` passes `envFileConfig` to `bootstrap()`, set
-[`skipFileLoading: true`](../core/bootstrap.mdx) for the environments
-that run in a container. Then it reads no file there, and still checks
-that the variables in `required` are set.
+[`skipFileLoading`](../core/bootstrap.mdx) for the environments that run
+in such an image. Without it, the application looks for its env file
+and does not start. With it, `bootstrap()` reads no file, and still
+checks that the variables in `required` are set:
+
+```typescript title="src/main.ts"
+bootstrap(App, {
+  envFileConfig: {
+    required: ["DATABASE_URL"],
+    skipFileLoading: process.env.NODE_ENV === "production",
+  },
+});
+```
+
+### Which env files an image has
+
+| Image | Without `envFileConfig` | With `envFileConfig` |
+| --- | --- | --- |
+| Production and staging | None | None |
+| Production and staging, `dev` preset | `.env.example`, and those in subfolders | Also `.env`, `.env.local` and the files of all environments |
+| Development | `.env.example`, and those in subfolders | Also `.env`, `.env.local` and the file of development |
+
+- **Production and staging** get only the build output, `node_modules`
+  and `package.json` from the build stage. The `dev` preset has a single
+  stage, so its image has every file that `.dockerignore` lets in.
+- **Subfolders:** the patterns `.env` and `.env.*` in `.dockerignore`
+  apply to the project folder alone. A file such as `config/.env.local`
+  is in the images that have the project's files.
+- **Files of other environments:** since 4.6.4,
+  [`Dockerfile.development.dockerignore`](../cli/containerize.mdx#env-files-in-the-development-image)
+  keeps those that `bootstrap()` names out of the development image, also
+  in a subfolder.
+- **`skipFileLoading: true`**, written exactly so in `main.ts`, counts as
+  without `envFileConfig`. The command does not evaluate an expression
+  such as the one above.
+
+### An image without any env file
+
+For the development image and the `dev` preset:
+
+1. With `envFileConfig`, write `skipFileLoading: true` in `main.ts`. It
+   applies outside the container too, so set the variables in your shell
+   there.
+2. If the Docker files exist already, delete
+   `Dockerfile.development.dockerignore` and run `expressots containerize`
+   again for that environment and preset, with `--force`. Docker reads that
+   file in place of `.dockerignore`, and the command does not remove it.
+3. Add this as the last line of `.dockerignore`:
+
+   ```text title=".dockerignore"
+   **/.env*
+   ```
+
+   It covers every folder. An env file with another name, such as
+   `config/dev.env`, needs a line of its own.
+
+The line alone is not enough with `envFileConfig`: the development
+Dockerfile copies the env files by name, and its build stops when one is
+left out.
 
 ## Troubleshooting
 

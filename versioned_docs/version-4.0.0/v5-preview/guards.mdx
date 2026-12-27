@@ -70,7 +70,7 @@ A request with no key, or a wrong one, gets 401 and `WWW-Authenticate: ApiKey`. 
 - A class lives once per application: `@provide()`, which is per request, stops the start with [EXP1003](../errors/codes/exp1003.mdx).
 
 :::note 5.0 takes only a class
-4.6.1 to 4.6.3 also accept a function. 5.0 does not, so write a class. To turn a function into one, move its body into the method:
+4.6.1 to 4.6.4 also accept a function. 5.0 does not, so write a class. To turn a function into one, move its body into the method:
 
 ```ts
 // Before: a function, not in 5.0

@@ -98,9 +98,9 @@ Requests **without** a `Content-Type` header are not rejected.
 | Formatter | Content-Types                                                      | Options interface                          | Notes                                                |
 | --------- | ------------------------------------------------------------------ | ------------------------------------------ | ---------------------------------------------------- |
 | `json`    | `application/json`                                                 | (none)                                     | Compact output by default.                            |
-| `xml`     | `application/xml`, `text/xml`                                      | [`XmlFormatOptions`](#xmlformatoptions)    | Element-based; attribute mapping available via options. |
+| `xml`     | `application/xml`, `text/xml`                                      | [`XmlFormatOptions`](#xmlformatoptions)    | Element-based; fields can be sent as attributes.        |
 | `csv`     | `text/csv`, `application/csv`                                      | [`CsvFormatOptions`](#csvformatoptions)    | Header row, custom delimiter, field selection.        |
-| `yaml`    | `application/yaml`, `text/yaml`, `application/x-yaml`, `text/x-yaml` | [`YamlFormatOptions`](#yamlformatoptions)  | Indent and line-width control.                        |
+| `yaml`    | `application/yaml`, `text/yaml`, `application/x-yaml`, `text/x-yaml` | [`YamlFormatOptions`](#yamlformatoptions)  | Indent and quotes.                                    |
 | `text`    | `text/plain`                                                       | (none)                                     | Strings pass through; objects become `key: value` lines. |
 
 The options interfaces are exported from `@expressots/core`. You can set app-wide defaults via the `formatDefaults` option:
@@ -110,12 +110,14 @@ this.Middleware.addContentNegotiation({
   formatDefaults: {
     xml: { rootElement: "root", prettyPrint: false, xmlDeclaration: true },
     csv: { includeHeaders: true, delimiter: ",", escape: true },
-    yaml: { indent: 2, quoteStrings: false, lineWidth: 80 },
+    yaml: { indent: 2, quoteStrings: false },
   },
 });
 ```
 
-Per-route overrides use the `@CsvOptions`, `@XmlOptions`, and `@YamlOptions` decorators from `@expressots/adapter-express`.
+The options of one route are set with the `@CsvOptions`, `@XmlOptions`, and `@YamlOptions` decorators from `@expressots/adapter-express`. They win over `formatDefaults`, setting by setting.
+
+When a formatter or a `transform` throws, the answer is a [500](../../errors/index.mdx), and the cause is in the log.
 
 ### XmlFormatOptions
 
@@ -135,7 +137,7 @@ listUsers() {
 }
 ```
 
-Fields: `rootElement` (default `"root"`), `itemElement` (default `"item"`), `attributes`, `prettyPrint` (default `false`), `xmlDeclaration` (default `true`), `attributeMap`.
+Fields: `rootElement` (default `"root"`), `itemElement` (default `"item"`), `attributes`, `prettyPrint` (default `false`), `xmlDeclaration` (default `true`).
 
 **Names are made valid for XML.** This holds for the root, the items, the attributes and the keys of your objects:
 
@@ -160,7 +162,9 @@ exportUsers() {
 }
 ```
 
-Fields: `fields` (all fields if omitted), `includeHeaders` (default `true`), `delimiter` (default `","`), `transform`, `escape` (default `true`).
+Fields: `fields` (the columns, in this order; the fields of the first row if omitted), `includeHeaders` (default `true`), `delimiter` (default `","`), `transform`, `escape` (default `true`).
+
+`fields` limits the columns of the CSV only: the same route sends every field in its other formats, such as JSON. Leave a private field out of what the handler returns.
 
 ### YamlFormatOptions
 
@@ -170,15 +174,21 @@ import { Get, Produces, YamlOptions } from "@expressots/adapter-express";
 @Get("/")
 @Produces("application/yaml")
 @YamlOptions({
-  indent: 2,
-  lineWidth: 80,
+  indent: 4,
+  quoteStrings: true,
 })
 getConfig() {
   return this.configService.getAll();
 }
 ```
 
-Fields: `indent` (default `2`), `quoteStrings` (default `false`), `lineWidth` (default `80`).
+Fields: `indent` (default `2`), `quoteStrings` (default `false`).
+
+**The YAML has every value**, also lists under a key, lists of objects, lists of lists, and strings of several lines:
+
+- Strings and keys that YAML would read as something else are in quotes: the string `"1.5"` stays a string.
+- A `Date`, and any other value with `toJSON()`, is written as in JSON.
+- `undefined` is left out.
 
 ## Streaming responses
 
@@ -243,6 +253,8 @@ this.Middleware.addContentNegotiation({
   customFormatters: [MsgpackFormatter],
 });
 ```
+
+A class that extends a built-in formatter gets the options of the route, but not `formatDefaults`: its own constructor sets its defaults.
 
 Once registered, the formatter participates in `Accept` negotiation exactly like the built-ins. For advanced scenarios, the underlying `FormatterRegistry` (exported from `@expressots/core`) exposes `register(formatterClass)`, `registerAll(formatterClasses)`, `getFormatter(contentType)`, `findFormatter(contentType)`, `hasFormatter(contentType)`, and `getAllFormatters()`; you can reach the active registry through the content-negotiation service's `getRegistry()` method.
 

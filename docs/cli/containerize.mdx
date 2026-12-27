@@ -67,7 +67,8 @@ expressots containerize docker development
 
 - **It runs as `node`,** or as `bun` with Bun, so the application can write to the project folder. On Linux, when `id -u` prints another number than 1000, run `export USER_ID=$(id -u)` before `docker compose -f docker-compose.development.yml up --build`. With rootless Docker, use `USER_ID=0`.
 - **The debug port is on `127.0.0.1:9229`,** so only your machine reaches it.
-- **It has the env files of development:** `.env`, `.env.local` and the project's own file. `Dockerfile.development.dockerignore` lets them in. Images of production and staging have no env file. A line that you add to one ignore file belongs in the other too.
+- **It has the env files of development** when `main.ts` passes `envFileConfig` to `bootstrap()`, without `skipFileLoading: true`: `.env`, `.env.local`, and the file of development with its `.local`. `Dockerfile.development.dockerignore` lets them in. A line that you add to one ignore file belongs in the other too.
+- **It always has `.env.example` and env files in subfolders,** such as `config/.env.local`, except those that `bootstrap()` names for other environments. Images of production and staging have no env file. For a development image without any, see [Variables and env files](../guides/deployment.mdx#variables-and-env-files).
 
 ### What is in the image
 

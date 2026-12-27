@@ -12,7 +12,7 @@ import TabItem from "@theme/TabItem";
 
 On 4.x already, and moving to 5.0? Go to [Upgrade from 4.x to 5.0](../prologue/upgrade_to_v5.mdx).
 
-Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462). On 4.6.2? Go to [Upgrading from 4.6.2 to 4.6.3](#upgrading-from-462-to-463).
+Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462). On 4.6.2? Go to [Upgrading from 4.6.2 to 4.6.3](#upgrading-from-462-to-463). On 4.6.3? Go to [Upgrading from 4.6.3 to 4.6.4](#upgrading-from-463-to-464).
 
 :::info
 v4.0.0 is officially released. Install the latest packages: `npm install @expressots/core @expressots/adapter-express`.
@@ -334,6 +334,23 @@ pnpm test
 
 </TabItem>
 </Tabs>
+
+## Upgrading from 4.6.3 to 4.6.4
+
+In `package.json`, set every one of these packages that your project has to `4.6.4`, all together, and install again: `@expressots/core`, `@expressots/adapter-express`, `@expressots/shared`, `@expressots/micro`, `@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent`. Projects pin exact versions, so `npm update` changes nothing.
+
+Before you update, start the application with the version you have and search its log for `already exists. Skipping...`. Then look at what your application uses:
+
+- **Skipped middleware runs now.** What the log names was left out until now. If you do not want it, remove the line that adds it. Three things [still run only once](./features/middleware.mdx#order-and-repeats): the very same function or instance for the same path, a second `parse()`, `security()`, `compress()`, `session()`, `logger()` or `static()`, and a second upload handler for the same path.
+- **`createProxy()` and `ServiceProxy`, paths:** a path with a `.` or `..` segment, or one that cannot be decoded, gets 400. Check that your `pathRewrite` returns a path that starts with a single `/`. [The rules](./guides/micro-api.mdx#gateway).
+- **`createProxy()` and `ServiceProxy`, redirects:** a redirect to another origin reaches the caller as the 3xx it is, also one from `http` to `https`. Set `target` to the address the service redirects to.
+- **`ServiceClient`, addresses:** it refuses an absolute URL to another origin than that of its `baseUrl`. Create a client with that `baseUrl`. Put each value into a path with `encodeURIComponent()`.
+- **`ServiceClient`, redirects:** one to another origin is followed without your headers. If the service needs them, set `baseUrl` to the address it redirects to.
+- **`ServiceClient`, failures:** a 4xx other than 408 and 429 is thrown at once. So is an answer that is not JSON, or is empty. [What is tried again](./guides/micro-api.mdx#service-client).
+- **`addValidation()` and a handler with several parameters:** when one names a schema, the others are [checked by the class-validator rules of their type](./features/validation.mdx#a-type-beside-a-named-schema). A value that breaks them gets 400; any other arrives as it was sent. This needs `class-transformer`: if the start logs [`EXP3002`](../errors/codes/exp3002.mdx), install it. `autoDetection: false` turns the check off.
+- **`createMicroAPI()`:** an `ExpressoMiddleware` given to `Middleware.add()` [runs now](./guides/micro-api.mdx#middleware-of-createmicroapi).
+- **Programs that read your XML:** a name that is not valid in XML is changed. The key `unit price` is sent as `<unit_price>`, and `2nd` as `<_2nd>`. [The rules](./features/content-negotiation.mdx#xmlformatoptions).
+- **Tests in the development container:** a new `Dockerfile.development` may come with a [`Dockerfile.development.dockerignore`](../cli/containerize.mdx#the-development-image). Then a command with another `NODE_ENV`, such as tests that read `.env.test`, does not find its file there. Give it the variables in the compose file, or remove the line. A project that has a `Dockerfile.development` gets the new file only with `--force`, which writes the other container files again too.
 
 ## Upgrading from 4.6.2 to 4.6.3
 
