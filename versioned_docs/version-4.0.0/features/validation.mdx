@@ -61,6 +61,25 @@ Each decorator supports two validated forms:
 
 If you skip the schema, the decorator just injects the value (same as the legacy `@body` etc.). From 4.6.0, development warns about it at the start when the parameter's type gives no rules either ([EXP3001](../errors/codes/exp3001.mdx)). The "validated" power kicks in when you pass a schema.
 
+### A type beside a named schema
+
+With `addValidation()`, each parameter is validated on its own: by the schema its decorator names, otherwise by its type. Since 4.6.4, a type is also checked when another parameter of the handler names a schema. Here both are checked:
+
+```typescript
+@Post("/")
+create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto) {
+    return this.users.create(dto, page);
+}
+```
+
+For `dto`, the parameter that names no schema:
+
+- **A value that breaks a rule** of class-validator gets 400. A `string`, or a class without rules, is passed on unchecked.
+- **Any other value reaches the handler as it arrived.** Nothing is converted or left out, and additional fields are no error, whatever `defaultOptions` says. To get the converted value, name the class: `@validatedBody(CreateUserDto)`.
+- **`class-transformer` has to be installed** beside `class-validator`. Without it, the application starts, logs [`EXP3002`](../errors/codes/exp3002.mdx) and does not check the value.
+- **`this.Middleware.addValidation({ autoDetection: false })` reads no types.** Then only a named schema validates.
+- **The build has to record the types**, with `emitDecoratorMetadata`. `tsx` and esbuild do not.
+
 ## End-to-end examples
 
 <Tabs>

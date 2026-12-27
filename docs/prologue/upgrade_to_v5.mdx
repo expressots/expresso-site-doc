@@ -219,7 +219,8 @@ Request and transient scope work as before.
 ### Validation
 
 - **Validation by class needs `class-validator` and `class-transformer`.** If one is missing, a route with `ValidateDTO()` or with a class that has rules stops the start with [EXP3002](../errors/codes/exp3002.mdx). Install both.
-- **A typed parameter beside one that names a schema is validated too.** In `create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto)`, `dto` is now validated by its type, `CreateUserDto`: a value that breaks its rules gets 400. The handler receives `dto` as its class made it: values are converted to the declared types, and fields with `@Exclude()` are left out. See [A type beside a named schema](../compat/features/validation.mdx#a-type-beside-a-named-schema).
+- **A typed parameter beside one that names a schema gets the converted value.** In `create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto)`, 4.6.4 checks the rules of `CreateUserDto` and passes `dto` on as it was sent. In 5.0 the handler receives `dto` as its class made it: values are converted to the declared types, fields with `@Exclude()` are left out, and `defaultOptions` such as `stripUnknown` count. See [A type beside a named schema](../compat/features/validation.mdx#a-type-beside-a-named-schema).
+- **`class-transformer` is needed for that parameter too.** 4.6.4 starts without it and logs EXP3002. 5.0 does not start.
 
 ### Interceptors
 
@@ -227,21 +228,6 @@ Request and transient scope work as before.
 - **`priority` in `@Interceptor()` always counts**, so the order can change. If your 4.x log had EXP4017, look at the interceptors it named, and see [Execution order](../compat/features/interceptors.mdx#execution-order).
 - **`next.handle()` settles when the guards and the handler are done.** The times you measure are now those of the whole route. Code after it runs after the answer, so set a header before `next.handle()`.
 - **`logSlowCalls` and `logAllCalls` of `PerformanceInterceptor`, and `defaultTimeout` of `setupInterceptorsForExpress()`, are gone.** They had no effect. Remove them. For a time limit, put a `TimeoutInterceptor` on the route.
-
-### Middleware
-
-- **Every middleware you add runs.** In 4.x, a second function of the same name, a second instance of one class or a second entry for one path could be left out. If your 4.x log had `already exists. Skipping...`, look at the middleware it named: it may run now. See [Order and repeats](../compat/features/middleware.mdx#order-and-repeats).
-- **Element names in XML answers are valid.** A key such as `unit price` is sent as `<unit_price>`. See [`XmlFormatOptions`](../compat/features/content-negotiation.mdx#xmlformatoptions).
-
-### Calls to other services
-
-- **`createProxy()` answers 400** to a path with a `.` or `..` segment, or one that cannot be decoded. Check that your `pathRewrite` returns a path that starts with a single `/`.
-- **A redirect to another origin** reaches the caller of the proxy as the 3xx it is, also one from `http` to `https`. Set `target` to the address the service redirects to.
-- **`ServiceClient` calls only the origin of its `baseUrl`.** For another service, create a client with that `baseUrl`. Put each value into a path with `encodeURIComponent()`.
-- **`ServiceClient` throws a 4xx at once**, except 408 and 429, which it tries again.
-- **An `ExpressoMiddleware` added to a `createMicroAPI()` application runs.** In 4.x it did not.
-
-See [Service Client](../compat/guides/micro-api.mdx#service-client) and [Gateway](../compat/guides/micro-api.mdx#gateway).
 
 ### Tests
 
@@ -257,6 +243,17 @@ See [Service Client](../compat/guides/micro-api.mdx#service-client) and [Gateway
 - **`expressots templates` is gone.** `containerize`, `cicd` and `migrate` never read those templates. Remove the command from your scripts.
 - **`expressots containerize --preset dev` is gone.** Use [`expressots containerize docker development`](../cli/containerize.mdx).
 - **`expressots generate` needs the adapter or `@expressots/core` in `package.json`.** Without them it writes nothing and names both. Run it in the folder of the application.
+
+### From 4.6.3 or earlier
+
+4.6.4 already does the following as 5.0 does. If your application runs on 4.6.4, there is nothing to do here. Otherwise look at these too; [Upgrading from 4.6.3 to 4.6.4](../compat/upgrade_guide.mdx#upgrading-from-463-to-464) says more about each.
+
+- **Every middleware you add runs.** If your log has `already exists. Skipping...`, look at the middleware it names: it may run now. See [Order and repeats](../compat/features/middleware.mdx#order-and-repeats).
+- **A typed parameter beside one that names a schema is checked:** a value that breaks its rules gets 400.
+- **Element names in XML answers are valid.** A key such as `unit price` is sent as `<unit_price>`. See [`XmlFormatOptions`](../compat/features/content-negotiation.mdx#xmlformatoptions).
+- **`createProxy()` answers 400** to a path with a `.` or `..` segment, or one that cannot be decoded. A redirect to another origin reaches the caller as the 3xx it is. See [Gateway](../compat/guides/micro-api.mdx#gateway).
+- **`ServiceClient` calls only the origin of its `baseUrl`**, and throws a 4xx at once, except 408 and 429. See [Service Client](../compat/guides/micro-api.mdx#service-client).
+- **An `ExpressoMiddleware` added to a `createMicroAPI()` application runs.**
 
 ## Move on to the v5 API
 

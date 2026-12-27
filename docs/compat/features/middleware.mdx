@@ -711,9 +711,8 @@ Pre-configured middleware bundles applied with a single call. See the [Middlewar
 ```typescript
 export class App extends AppExpress {
     async configureServices(): Promise<void> {
-        this.Middleware.applyPreset("api");         // REST API defaults
-        this.Middleware.applyPreset("production");  // Hardened production defaults
-        this.Middleware.applyPreset("development"); // Relaxed local-dev defaults
+        // Choose one: what a second preset sets up again adds nothing.
+        this.Middleware.applyPreset("api");
     }
 }
 ```

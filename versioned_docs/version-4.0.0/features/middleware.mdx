@@ -510,6 +510,30 @@ Patterns are those of Express 5: `/users/:id`, `/files/*rest`, `/files{/:name}`.
 
 In `createMicroAPI()`, a middleware also runs at the path exactly as written, without the prefix. With an empty or missing path it runs for every request.
 
+### Order and repeats {#order-and-repeats}
+
+Since 4.6.4, everything you give to `this.Middleware.add()` runs, in the order you add it. That includes two functions with the same name, two instances of one `ExpressoMiddleware` class, and two entries for one path:
+
+```typescript
+this.Middleware.add(new RateMiddleware("minute")); // RateMiddleware
+this.Middleware.add(new RateMiddleware("day"));    // RateMiddleware (2)
+```
+
+The second one is called `name (2)` in the [pipeline](#view-middleware-pipeline), in Studio and for `this.Middleware.remove("RateMiddleware (2)")`. Up to 4.6.3 it was left out, and the start log named it with `already exists. Skipping...`.
+
+Three things run only once. The log has a warning for each:
+
+- **The very same function or instance**, added again for the same path, or again without a path. The other middleware of its entry run.
+- **A second `parse()`, `security()`, `compress()`, `session()`, `logger()` or `static()`.** It adds nothing, and its options have no effect. Give all options in one call. For what a preset sets up, give them in the [overrides](#overriding-a-preset). The warning says how.
+- **A second upload handler of multer**, without a path or for the same path. The body of a request can be read only once. Handlers for different paths all stay:
+
+  ```typescript
+  this.Middleware.add({ path: "/photos", middlewares: [upload.single("photo")] });
+  this.Middleware.add({ path: "/reports", middlewares: [upload.single("report")] });
+  ```
+
+  Do not add one without a path beside one for a path: for that path, the first one reads the uploads and the second one fails. The warning names the path.
+
 ## Middleware in controller
 
 If you want to apply a middleware to all routes under a specific controller, you can add it to the `@controller()` decorator. You can pass as many middlewares as you want to the `@controller()` decorator.
@@ -664,9 +688,8 @@ Pre-configured middleware bundles applied with a single call. See the [Middlewar
 ```typescript
 export class App extends AppExpress {
     async configureServices(): Promise<void> {
-        this.Middleware.applyPreset("api");         // REST API defaults
-        this.Middleware.applyPreset("production");  // Hardened production defaults
-        this.Middleware.applyPreset("development"); // Relaxed local-dev defaults
+        // Choose one: what a second preset sets up again adds nothing.
+        this.Middleware.applyPreset("api");
     }
 }
 ```

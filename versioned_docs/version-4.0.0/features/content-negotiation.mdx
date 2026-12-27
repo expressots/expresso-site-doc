@@ -137,6 +137,12 @@ listUsers() {
 
 Fields: `rootElement` (default `"root"`), `itemElement` (default `"item"`), `attributes`, `prettyPrint` (default `false`), `xmlDeclaration` (default `true`), `attributeMap`.
 
+**Since 4.6.4, names are made valid for XML.** This holds for the root, the items, the attributes and the keys of your objects:
+
+- Each character that an XML name cannot have becomes `_`: the key `unit price` is sent as `<unit_price>`.
+- A name that begins with a digit, `-` or `.` gets `_` in front: `2nd` is sent as `<_2nd>`.
+- A valid name stays as it is, also with letters outside ASCII, such as `größe`.
+
 ### CsvFormatOptions
 
 ```ts

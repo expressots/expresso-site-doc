@@ -18,6 +18,12 @@ CreateUserDto declares validation rules, but class-transformer could not be load
 
 A request for a class that declares rules is answered with 500. Until 4.4.0 such a request was accepted unchecked, with a warning in development and nothing in production. A class that declares no rules has nothing to apply and is served as before.
 
+Since 4.6.4 it is also a warning at the start, in every environment, for a class [beside a parameter that names a schema](../../features/validation.mdx#a-type-beside-a-named-schema). The requests of that handler are served, and the value is not checked until you install the package:
+
+```text
+UserController.create does not check the rules of CreateUserDto: class-transformer could not be loaded.
+```
+
 ## Fix
 
 ```bash
