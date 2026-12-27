@@ -1498,7 +1498,8 @@ input:focus-visible,
 .navbar__link.header-get-started { display: inline-flex; gap: 8px; align-items: center; padding: 11px 15px; border-radius: 5px; background: #87f1a6; color: #122317; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .navbar__link.header-get-started:hover { background: #bef8ca; color: #122317; }
 .navbar__link.header-get-started::after { display: inline; position: static; content: '↗'; height: auto; background: none; transform: none; font-size: 15px; }
-@media(max-width: 996px) { .navbar, [data-theme="dark"] .navbar { height: 68px; padding: 0 24px; }.navbar__inner { height: 68px; }.navbar__brand { margin-right: 0; }.header-github-link { mask: none; background: none; }.navbar-sidebar .header-get-started { background: transparent; color: #b7c9ba; } }
+/* A backdrop-filter makes the bar the containing block of the fixed sidebar inside it, which is then only as high as the bar. Where the menu is a sidebar, a pseudo-element carries the blur. */
+@media(max-width: 996px) { .navbar, [data-theme="dark"] .navbar { height: 68px; padding: 0 24px; backdrop-filter: none; -webkit-backdrop-filter: none; }.navbar::before { content: ""; position: absolute; inset: 0; z-index: -1; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }.navbar__inner { height: 68px; }.navbar__brand { margin-right: 0; }.header-github-link { mask: none; background: none; }.navbar-sidebar .header-get-started { background: transparent; color: #b7c9ba; } }
 .navbar .dropdown > .navbar__link::after { content: ''; display: inline-block; position: static; width: 6px; height: 6px; margin-left: 1px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; background: transparent; transform: rotate(45deg) translateY(-2px); }
 
 /* Search and header actions share the landing page's quiet green surfaces. */
