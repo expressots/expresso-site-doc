@@ -18,10 +18,12 @@
         "capture-studio-screenshots": "node scripts/capture-studio-screenshots.mjs",
         "prebuild": "node scripts/generate-llms.mjs",
         "prestart": "node scripts/generate-llms.mjs",
-        "generate-llms": "node scripts/generate-llms.mjs"
+        "generate-llms": "node scripts/generate-llms.mjs",
+        "check-addresses": "node scripts/check-addresses.mjs"
     },
     "dependencies": {
         "@docusaurus/core": "^3.10.1",
+        "@docusaurus/plugin-client-redirects": "^3.10.1",
         "@docusaurus/preset-classic": "^3.10.1",
         "@docusaurus/remark-plugin-npm2yarn": "^3.10.1",
         "@docusaurus/theme-mermaid": "^3.10.1",
