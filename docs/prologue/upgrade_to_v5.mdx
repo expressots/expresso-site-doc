@@ -80,9 +80,11 @@ The two have changed places: `bootstrap()` now runs first. If a provider's `boot
 
 ### The text of a 4xx error in production
 
+This change is about problem documents: the answers you get with `setErrorHandler({ problemJson: true })`, or with no error handler registered. `setErrorHandler()` without `problemJson` answers as in 4.x, in every environment: an `AppError` with its status and text, and every other error with 500 and `An unexpected error occurred.`, also when it has a 4xx `status`.
+
 In production, the text of an error reaches the client only when it is meant for the client. An `AppError` is. A plain `Error` is not, also when it has a 4xx `status`: the status stays, the text goes to the log. In development you still see the text, so look for these errors in your code.
 
-For a `fileFilter`, the client reads `The upload could not be processed.` instead of your text. Use `AppError`:
+A refused upload has an answer of its own: always 400, whichever error handler you use. In production, when a `fileFilter` refuses a file with a plain `Error`, the client reads `The upload could not be processed.` instead of your text. Use `AppError`:
 
 ```typescript
 fileFilter: (_req, file, callback) => {
@@ -93,7 +95,7 @@ fileFilter: (_req, file, callback) => {
 },
 ```
 
-The `details`, `errorCode` and `validationErrors` of such an error are left out too. For your own errors, throw `new AppError(message, status)`. For an error of another package whose text the client should read, such as one of `passport` or `express-jwt`, set `expose: true` on it.
+In a problem document, the `details`, `errorCode` and `validationErrors` of a plain error are left out too. For your own errors, throw `new AppError(message, status)`. For an error of another package whose text the client should read, such as one of `passport` or `express-jwt`, set `expose: true` on it.
 
 ### `TimeoutInterceptor` on routes with guards
 
@@ -110,10 +112,16 @@ A provider with a custom scope, from `@provideInScope()`, `inScope()` or a modul
 ```typescript
 @provideSingleton(TenantCache)
 export class TenantCache {
-    private readonly entries = new Map<string, string>();
+    // One map for each tenant
+    private readonly tenants = new Map<string, Map<string, string>>();
 
     get(tenantId: string, key: string): string | undefined {
-        return this.entries.get(`${tenantId}:${key}`);
+        return this.tenants.get(tenantId)?.get(key);
+    }
+
+    set(tenantId: string, key: string, value: string): void {
+        const entries = this.tenants.get(tenantId) ?? new Map<string, string>();
+        this.tenants.set(tenantId, entries.set(key, value));
     }
 }
 ```
