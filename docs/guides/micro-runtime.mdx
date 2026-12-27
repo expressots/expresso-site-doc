@@ -192,14 +192,16 @@ await serve(app, { port: 3000 });
 
 `toNodeHandler(app)` gives a `node:http` request listener for a server you create yourself. Request and response bodies stream in both directions, each `Set-Cookie` stays its own header, and a request's `signal` aborts when the client goes away.
 
-`serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work for up to 10 seconds, runs the application's `stop()` if it has one, for up to as long again, and ends the process. A v4 application given as [`fallback`](#hand-requests-to-another-application) is stopped after it, within the same time. The exit status is 0, or 1 when something was cut off or failed.
+`serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work, runs the application's `stop()` if it has one, stops a v4 application given as [`fallback`](#hand-requests-to-another-application), and ends the process. The exit status is 0, or 1 when something was cut off, failed or took too long.
+
+All of this takes 8 seconds at most, or the `shutdown.timeout` you set. Of the 8 seconds, requests have 6.4 before they are cut off: the rest is kept for `stop()` and the `fallback`. [Stopping](../framework/application.mdx#stopping) has the details, also about a second signal.
 
 ```typescript
-await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds
-await serve(app, { port: 3000, shutdown: false });              // your own code handles signals
+await serve(app, { port: 3000, shutdown: { timeout: 20_000 } }); // milliseconds, for the whole stop
+await serve(app, { port: 3000, shutdown: false });               // your own code handles signals
 ```
 
-Pass `shutdown: false` if your code already handles these signals, since `serve()` ends the process. Keep twice the timeout below what your platform waits before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. Windows has no SIGTERM: there only Ctrl+C runs this.
+Pass `shutdown: false` if your code already handles these signals, since `serve()` ends the process. Keep the timeout below what your platform waits before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. The default suits both. Windows has no SIGTERM: there only Ctrl+C runs this.
 
 ### Requests and answers on Node
 

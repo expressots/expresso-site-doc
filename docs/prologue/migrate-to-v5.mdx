@@ -371,10 +371,17 @@ Blocked. The fix depends on the name. For `@Version`, put `/v1` in the path. For
 To move an upload, write the route for v5 by hand, in a `createModule([...])` that `createApp()` lists. Read the file from `body`, not from `request.formData()`:
 
 ```ts
-@POST("/avatar", { maxBodySize: 5 * 1024 * 1024 })
-upload({ body }: { body: unknown }) {
-  const { avatar } = body as { avatar: File };
-  return { size: avatar.size };
+import { POST, type Input } from "@expressots/core/next";
+import { z } from "zod";
+
+const Upload = {
+  body: z.object({ avatar: z.file() }), // zod 4
+  maxBodySize: 5 * 1024 * 1024,
+};
+
+@POST("/avatar", Upload)
+upload({ body }: Input<typeof Upload>): { size: number } {
+  return { size: body.avatar.size };
 }
 ```
 
