@@ -229,6 +229,13 @@ Request and transient scope work as before.
 - **`next.handle()` settles when the guards and the handler are done.** The times you measure are now those of the whole route. Code after it runs after the answer, so set a header before `next.handle()`.
 - **`logSlowCalls` and `logAllCalls` of `PerformanceInterceptor`, and `defaultTimeout` of `setupInterceptorsForExpress()`, are gone.** They had no effect. Remove them. For a time limit, put a `TimeoutInterceptor` on the route.
 
+### Content negotiation
+
+- **`@CsvOptions`, `@XmlOptions`, `@YamlOptions` and `formatDefaults` take effect.** 4.x ignored them. If your code has them, the CSV, XML and YAML of those routes change: look at the answers, and remove the options you do not want. See [the formatters](../compat/features/content-negotiation.mdx#built-in-formatters).
+- **YAML has every value.** 4.x wrote only the first line of a list under a key, of an object or a list inside a list, and of a string of several lines. Strings that YAML would read as something else are now in quotes, a `Date` is written as in JSON, and `undefined` is left out. Check clients that compare the text. See [`YamlFormatOptions`](../compat/features/content-negotiation.mdx#yamlformatoptions).
+- **A formatter or a `transform` that throws gives a 500**, with the cause in the log. In 4.x the answer was the data as JSON, with status 200. Fix the formatter, or catch the error in it.
+- **The options `attributeMap` (XML) and `lineWidth` (YAML) are gone.** They had no effect. Remove them: TypeScript reports them, and in JavaScript they are ignored.
+
 ### Tests
 
 - **Test helpers that cannot do what you ask now throw:** `attach()` and an SQL `UPDATE` ([EXP4006](../errors/codes/exp4006.mdx)), a mock without a value ([EXP4015](../errors/codes/exp4015.mdx)), and an application without a container ([EXP1014](../errors/codes/exp1014.mdx)). Follow the `Fix:` line of the message.
