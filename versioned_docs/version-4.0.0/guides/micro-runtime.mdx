@@ -207,6 +207,8 @@ A request gets 400 before any middleware runs, and is not logged, when:
 
 A target that is a full address, as in `GET http://host/orders`, is treated as its path. A [`fallback`](#hand-requests-to-another-application) gets `/orders`, too. An HTTP/1.0 request without a `Host` header is served.
 
+From 4.6.3, when the client closes the connection before its body was read, `ctx.body()`, `request.text()` and reading `request.body` reject, so the code after them runs. Put what must always run, such as releasing a connection, in a `finally`.
+
 For an answer:
 
 - **The length is set for you** when you return a string or a value that becomes JSON.
