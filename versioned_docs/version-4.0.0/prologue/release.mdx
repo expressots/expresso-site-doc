@@ -11,10 +11,11 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
-## 4.6.4 (2026-12-28) {#464}
+## 4.6.4 (2026-12-27) {#464}
 
 Corrections to 4.6.3. Read [Upgrading from 4.6.3 to 4.6.4](./upgrade_guide.mdx#upgrading-from-463-to-464) first: it lists what can change in a running application. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.4).
 
+- **[Security advisories](./upgrade_guide.mdx#security-advisories-for-464):** one. Read it: for one point, updating is not enough.
 - **Every middleware you add runs,** in the order you add it: also a second function of the same name, a second instance of one class and a second entry for one path. Before you update, search the start log of the version you have for `already exists. Skipping...`: the middleware it names [will run from now on](../features/middleware.mdx#order-and-repeats). What a second `parse()` or `security()` sets up still adds nothing, and an upload handler can still be skipped.
 - **[Gateway](../guides/micro-api.mdx#gateway):** a path with a `.` or `..` segment, or one that cannot be decoded, gets 400. A redirect to another origin goes to the caller.
 - **[`ServiceClient`](../guides/micro-api.mdx#service-client)** calls only the origin of its `baseUrl`. It throws a 4xx other than 408 and 429 at once, and also an answer that is not JSON.
