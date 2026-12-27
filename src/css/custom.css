@@ -1537,7 +1537,8 @@ html[data-theme="dark"] {
 .DocSearch-Modal .DocSearch-Input:focus, .DocSearch-Modal .DocSearch-Input:focus-visible { outline: none; box-shadow: none; border: 0; }
 .DocSearch-Modal .DocSearch-Input { font-size: 16px; color: #edf5ed; }
 .DocSearch-Modal .DocSearch-Footer { background: #1b2b1f; border-top: 1px solid #314838; box-shadow: none; }
-@media(max-width: 996px) { .navbar__items--right { gap: 4px; }.navbar .DocSearch-Button { min-width: 0; } }
+/* The menu has "Get started" too; in the bar it would cover the search button. */
+@media(max-width: 996px) { .navbar__items--right .header-get-started { display: none; }.navbar__items--right { gap: 4px; }.navbar .DocSearch-Button { min-width: 0; } }
 /* Keep GitHub with navigation, leaving room around the docs controls. */
 @media (min-width: 997px) {
     .navbar__items:not(.navbar__items--right) .header-github-link { margin: 0 12px 0 22px; }
