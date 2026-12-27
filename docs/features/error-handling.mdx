@@ -140,7 +140,7 @@ export class App extends AppExpress {
 
 With `enableExceptionFilters: true`, every imported class decorated with `@Catch()` is auto-discovered, including the built-in `AppErrorFilter`, `NotFoundFilter`, `ValidationErrorFilter`, and `GlobalExceptionFilter` shipped by `@expressots/core`. Custom filters are registered with the `@Catch()` decorator: see **[Exception filters](./exception-filters.mdx)**.
 
-Without `enableExceptionFilters`, `setErrorHandler()` installs a minimal default handler that responds with `{ "code": <status>, "error": "<message>" }` as plain JSON. With `problemJson: true` it answers with a [problem document](../errors/index.mdx) instead.
+Without `enableExceptionFilters`, `setErrorHandler()` installs a minimal default handler that responds with `{ "code": <status>, "error": "<message>" }` as plain JSON. An `AppError` keeps its status and message. Since 5.0, so does a request that middleware refuses with a 4xx error marked `expose: true`, and [a request that could not be read](../errors/index.mdx#a-request-that-could-not-be-read) is a 4xx such as 400 or 413 with a fixed text. Any other error is a 500. With `problemJson: true` it answers with a [problem document](../errors/index.mdx) instead.
 
 `showStackTrace` controls whether stack traces are written to the logs. `GlobalExceptionFilter` additionally includes the stack in the response body when `NODE_ENV` is `development` or `test`.
 

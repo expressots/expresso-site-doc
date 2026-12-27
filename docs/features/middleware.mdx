@@ -524,6 +524,37 @@ Patterns are those of Express 5: `/users/:id`, `/files/*rest`, `/files{/:name}`.
 
 In `createMicroAPI()`, a middleware also runs at the path exactly as written, without the prefix. With an empty or missing path it runs for every request.
 
+### Order and repeats {#order-and-repeats}
+
+Everything you give to `this.Middleware.add()` runs, in the order you add it. That includes two functions with the same name, two instances of one `ExpressoMiddleware` class, and two entries for one path:
+
+```typescript
+this.Middleware.add(new RateMiddleware("minute")); // RateMiddleware
+this.Middleware.add(new RateMiddleware("day"));    // RateMiddleware (2)
+```
+
+The second one is called `name (2)` in the [pipeline](#view-middleware-pipeline), in Studio and for `this.Middleware.remove("RateMiddleware (2)")`.
+
+Three things run only once. The log has a warning for each:
+
+- **The very same function or instance**, added again for the same path, or again without a path. The other middleware of its entry run.
+- **A second `parse()`, `security()`, `compress()`, `session()`, `logger()` or `static()`.** It adds nothing, and its options have no effect. Give all options in one call. For what a preset sets up, give them in the overrides:
+
+  ```typescript
+  this.Middleware.applyPreset("api", {
+      security: { cors: { origin: "https://myapp.com" } },
+  });
+  ```
+
+- **A second upload handler of multer**, without a path or for the same path. The body of a request can be read only once. Handlers for different paths all stay:
+
+  ```typescript
+  this.Middleware.add({ path: "/photos", middlewares: [upload.single("photo")] });
+  this.Middleware.add({ path: "/reports", middlewares: [upload.single("report")] });
+  ```
+
+  Do not add one without a path beside one for a path: for that path, the first one reads the uploads and the second one fails. The warning names the path.
+
 ## Middleware in controller
 
 If you want to apply a middleware to all routes under a specific controller, you can add it to the `@controller()` decorator. You can pass as many middlewares as you want to the `@controller()` decorator.
@@ -562,11 +593,13 @@ export class AppController {
 To create a custom class-based middleware, you need to extend the `ExpressoMiddleware` class and implement the `use` method. The `use`
 method is the entry point of the middleware, and it receives the `Request`, `Response`, and `NextFunction` objects.
 
-Use the CLI to create a new middleware class:
+In a v4 project, the CLI creates a new middleware class:
 
 ```bash
 expressots g mi middleware-name
 ```
+
+In a v5 project this command is refused, because v5 takes [middleware functions](../v5-preview/middleware.mdx).
 
 ```ts title="Scaffold output"
 import { ExpressoMiddleware, provide } from "@expressots/core";

@@ -82,7 +82,7 @@ The two have changed places: `bootstrap()` now runs first. If a provider's `boot
 
 ### The text of a 4xx error in production
 
-This change is about problem documents: the answers you get with `setErrorHandler({ problemJson: true })`, or with no error handler registered. `setErrorHandler()` without `problemJson` answers as in 4.x, in every environment: an `AppError` with its status and text, and every other error with 500 and `An unexpected error occurred.`, also when it has a 4xx `status`.
+This change is about problem documents: the answers you get with `setErrorHandler({ problemJson: true })`, or with no error handler registered. `setErrorHandler()` without `problemJson` answers an `AppError` with its status and text, in every environment. Any other error is a 500 with `An unexpected error occurred.`, also when it has a 4xx `status`, unless it has `expose: true` or is about [a body that was refused](#refused-request-bodies).
 
 In production, the text of an error reaches the client only when it is meant for the client. An `AppError` is. A plain `Error` is not, also when it has a 4xx `status`: the status stays, the text goes to the log. In development you still see the text, so look for these errors in your code.
 
@@ -98,6 +98,52 @@ fileFilter: (_req, file, callback) => {
 ```
 
 In a problem document, the `details`, `errorCode` and `validationErrors` of a plain error are left out too. For your own errors, throw `new AppError(message, status)`. For an error of another package whose text the client should read, such as one of `passport` or `express-jwt`, set `expose: true` on it.
+
+### Refused request bodies
+
+**The status changes** when you call `setErrorHandler()` without `problemJson: true`. These were a 500 in 4.x:
+
+| The request | 5.0 |
+| --- | --- |
+| Its body is broken, such as invalid JSON | 400 |
+| Its body is too large | 413 |
+| A parameter in its path cannot be decoded | 400 |
+| Middleware refused it with a 4xx error that has `expose: true` | The status of the error, with its message |
+
+```json
+{ "code": 413, "error": "The request body is too large. Send a smaller body, or split it over several requests." }
+```
+
+With `enableExceptionFilters: true`, the answer is a problem document with the same status.
+
+**The text changes** with every error handler of the framework, and without one. What the body parser refuses is answered with [a fixed text](../errors/index.mdx#a-request-that-could-not-be-read), and nothing else of the error. The status stays.
+
+- **A client that expects 500** for such a request has to expect the 4xx.
+- **A client that compares the text**, such as `request entity too large`, has to compare the status.
+- **An error thrown in the `verify` option of the parser** no longer sends its message, also when it is made with `http-errors`. Only an `AppError` keeps its message, `errorCode` and `details`:
+
+```typescript
+this.Middleware.parse({
+    json: {
+        verify: (req, _res, buffer) => {
+            if (!isSigned(req, buffer)) throw new AppError("The signature is not valid", 401);
+        },
+    },
+});
+```
+
+Each refused body is one line in the log, a warning without a stack, such as `Refused POST /orders with 413: entity.too.large: request entity too large`. An alert that looks for an error or a stack there has to look for this line.
+
+### 401 for a caller who is not signed in
+
+The guards for a role, a permission, a policy or an owner answer a caller who is not signed in with 401 and `WWW-Authenticate: Bearer`. In 4.x they answered 403. A caller who is signed in and not allowed still gets 403.
+
+This is about `@RequireRoles()`, `@RequirePermissions()`, `@RequireOwnership()`, and the guards `RequireRole()`, `RequirePermission()`, `RequireResourceOwner()` and `RequirePolicy()`.
+
+- **A client or test that expects 403** for an anonymous caller has to expect 401.
+- **A client that signs in again on 401** now does so on these routes too.
+
+See [What a refusal says](../features/guards.mdx#what-a-refusal-says).
 
 ### `TimeoutInterceptor` on routes with guards
 
@@ -173,6 +219,7 @@ Request and transient scope work as before.
 ### Validation
 
 - **Validation by class needs `class-validator` and `class-transformer`.** If one is missing, a route with `ValidateDTO()` or with a class that has rules stops the start with [EXP3002](../errors/codes/exp3002.mdx). Install both.
+- **A typed parameter beside one that names a schema is validated too.** In `create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto)`, `dto` is now validated by its type, `CreateUserDto`: a value that breaks its rules gets 400. The handler receives `dto` as its class made it: values are converted to the declared types, and fields with `@Exclude()` are left out. See [A type beside a named schema](../features/validation.mdx#a-type-beside-a-named-schema).
 
 ### Interceptors
 
@@ -180,6 +227,21 @@ Request and transient scope work as before.
 - **`priority` in `@Interceptor()` always counts**, so the order can change. If your 4.x log had EXP4017, look at the interceptors it named, and see [Execution order](../features/interceptors.mdx#execution-order).
 - **`next.handle()` settles when the guards and the handler are done.** The times you measure are now those of the whole route. Code after it runs after the answer, so set a header before `next.handle()`.
 - **`logSlowCalls` and `logAllCalls` of `PerformanceInterceptor`, and `defaultTimeout` of `setupInterceptorsForExpress()`, are gone.** They had no effect. Remove them. For a time limit, put a `TimeoutInterceptor` on the route.
+
+### Middleware
+
+- **Every middleware you add runs.** In 4.x, a second function of the same name, a second instance of one class or a second entry for one path could be left out. If your 4.x log had `already exists. Skipping...`, look at the middleware it named: it may run now. See [Order and repeats](../features/middleware.mdx#order-and-repeats).
+- **Element names in XML answers are valid.** A key such as `unit price` is sent as `<unit_price>`. See [`XmlFormatOptions`](../features/content-negotiation.mdx#xmlformatoptions).
+
+### Calls to other services
+
+- **`createProxy()` answers 400** to a path with a `.` or `..` segment, or one that cannot be decoded. Check that your `pathRewrite` returns a path that starts with a single `/`.
+- **A redirect to another origin** reaches the caller of the proxy as the 3xx it is, also one from `http` to `https`. Set `target` to the address the service redirects to.
+- **`ServiceClient` calls only the origin of its `baseUrl`.** For another service, create a client with that `baseUrl`. Put each value into a path with `encodeURIComponent()`.
+- **`ServiceClient` throws a 4xx at once**, except 408 and 429, which it tries again.
+- **An `ExpressoMiddleware` added to a `createMicroAPI()` application runs.** In 4.x it did not.
+
+See [Service Client](../guides/micro-api.mdx#service-client) and [Gateway](../guides/micro-api.mdx#gateway).
 
 ### Tests
 
