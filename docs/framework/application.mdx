@@ -186,28 +186,38 @@ For a line for each request, use [`requestLog()`](./middleware.mdx#request-log).
 `serve()` does this on SIGTERM and SIGINT. It:
 
 1. stops accepting requests,
-2. finishes those in progress and their `waitUntil()` work, for up to 10 seconds, and cuts off what is left,
-3. runs [`app.stop()`](#appstop), then stops a v4 application [behind this one](../prologue/beside-v4.mdx#stopping): for up to 10 seconds more, together,
-4. ends the process.
+2. finishes those in progress and their `waitUntil()` work, and cuts off what is left when their time is up,
+3. runs [`app.stop()`](#appstop),
+4. stops a v4 application [behind this one](../prologue/beside-v4.mdx#stopping),
+5. ends the process.
 
 So `shutdown()` runs in a container, and you write no signal handler.
+
+**All of this takes 8 seconds at most**, or the `shutdown.timeout` you set. One second, or a tenth of a timeout below 10 seconds, is kept back for each of steps 3 and 4. So a request that never ends leaves time for `stop()`, and a `stop()` that hangs leaves time for v4. Each step has until this moment after the signal:
+
+| `timeout` | Requests | `app.stop()` | The v4 application |
+| --------- | -------- | ------------ | ------------------ |
+| `8_000`, the default | 6.4 s | 7.2 s | 8 s |
+| `20_000` | 18 s | 19 s | 20 s |
 
 `serve()` handles the signals from the moment you call it. During the start, a signal calls [`app.stop()`](#appstop) at once:
 
 - **No port is opened.** The `bootstrap()` that is running may end, and no other one is called.
-- **One `shutdown.timeout` holds for everything**: the rest of the start, `stop()` and the v4 application behind this one. v4 is stopped after v5, or beside it when the start still hangs at half of the timeout.
-- **When the timeout runs out**, the log names what was too slow, and the process ends with status 1. Give a `bootstrap()` that can hang a time limit of its own.
-- **A second signal** ends the process at once.
+- **The same timeout holds for everything**: the rest of the start, `stop()` and the v4 application behind this one. v4 is stopped after v5, or at 7.2 of the 8 seconds when the start or `stop()` still hangs then.
+- **Give a `bootstrap()` that can hang** a time limit of its own.
+- **A second signal**, SIGTERM or SIGINT, ends the process at once.
+
+After the start, only a second Ctrl+C (SIGINT) ends the process at once. A repeated SIGTERM does not, so no request is lost to it.
 
 The option `shutdown` sets the time, or leaves the signals to you:
 
 ```ts
-await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds, for step 2 and again for step 3
-await serve(app, { port: 3000, shutdown: false });              // leave signals to your own code
+await serve(app, { port: 3000, shutdown: { timeout: 20_000 } }); // milliseconds, for the whole stop
+await serve(app, { port: 3000, shutdown: false });               // leave signals to your own code
 ```
 
-- **The exit status** is 0, or 1 when something was cut off, or step 3 failed or took too long.
-- **Keep twice the timeout below what the platform waits** before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. The default suits Kubernetes; for `docker stop`, set 4 seconds or give it more time with `docker stop -t 30`.
+- **The exit status** is 0, or 1 when something was cut off, failed or took too long. The log names what did not finish.
+- **Keep the timeout below what the platform waits** before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. The default suits both. If your requests need longer, set `20_000` on Kubernetes; with Docker, also give it more time, as in `docker stop -t 30`.
 - **Pass `shutdown: false` if your code already handles these signals**, since `serve()` ends the process when it has finished. A v4 application [behind this one](../prologue/beside-v4.mdx) does not need it.
 - **Windows has no SIGTERM:** there only Ctrl+C runs this.
 

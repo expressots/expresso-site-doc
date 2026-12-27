@@ -192,6 +192,7 @@ Request and transient scope work as before.
 - **An error in `postServerInitialization()`** closes the port again and ends the process. Catch what the application can run without.
 - **With `getRequestListener()`, a `bootstrap()` that never settles** ends the process with status 1, not 0. The message names the provider.
 - **`SIGTERM` waits for running requests.** Requests have 8 seconds, and everything together has 10. A second signal ends the process at once. For more time, pass `bootstrap(App, { shutdown: { timeout: 30_000 } })`, and let your platform wait longer than that.
+- **`serve()` of `@expressots/micro` stops within one time limit**, 8 seconds by default. In 4.6 `shutdown.timeout` was 10 seconds and held twice, for the requests and again for `stop()`. If you set it to half of what your platform waits, or your requests need more than 6.4 seconds, [set the time of the whole stop](../framework/application.mdx#stopping).
 - **The banner is JSON in production.** If something reads the old text, set `EXPRESSOTS_LOG=text`.
 - **`bootstrap()` logs a missing variable or `.env` file itself** ([EXP4008](../errors/codes/exp4008.mdx)), and still rejects. A `catch` that prints the error prints it a second time: remove that line.
 - **`listen()` without `bootstrap()`, under `NODE_ENV=test`,** has the environment `test`, not `development`. Check code that asks `isDevelopment()`.

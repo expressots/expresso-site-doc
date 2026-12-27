@@ -261,7 +261,7 @@ Then look for what 5.0 does differently from 4.6's v5 API. These stop the start,
 - **`app.use("/admin/*", …)` of `micro()`** and other patterns there ([EXP4006](../errors/codes/exp4006.mdx)): write the plain prefix, `"/admin"`.
 - **Options that do not exist or are written but undefined** ([EXP4006](../errors/codes/exp4006.mdx)), such as `guards` from two files that import each other.
 
-These change an answer or a log:
+These change an answer, a log or the stop:
 
 - **Without `NODE_ENV`, the application is in production**: general error texts, JSON logs and no Studio. 4.6 took it for development on Node, Bun and Deno. `expressots dev` sets `development`; otherwise set it yourself. See [The environment](../framework/application.mdx#the-environment).
 - **`authenticate()` must await what goes into `details`**: a promise there is a 500 with [EXP4016](../errors/codes/exp4016.mdx).
@@ -270,6 +270,7 @@ These change an answer or a log:
 - **`ctx.query` and the fields of a form are objects without a prototype.** Write `Object.hasOwn(query, "page")`, not `query.hasOwnProperty("page")`. In a test compare with `toEqual`, not `toStrictEqual`.
 - **Bytes, a stream and a `Blob` without a type** are sent as `application/octet-stream`. Return a `Response` for another type.
 - **A malformed multipart body** is a 400, and TRACE is answered with 400.
+- **`serve()` stops within one time limit**, 8 seconds by default, no longer 10 for the requests and 10 more for `stop()`. If you set `shutdown.timeout`, give it the time of [the whole stop](../framework/application.mdx#stopping).
 
 If the project is on a version before 4.6.4, read what [4.6.1, 4.6.2, 4.6.3 and 4.6.4](../compat/upgrade_guide.mdx) changed too.
 
