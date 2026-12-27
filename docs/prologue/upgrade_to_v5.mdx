@@ -1,0 +1,220 @@
+---
+sidebar_position: 1.5
+title: Upgrade from 4.x to 5.0
+description: Move a 4.x application to ExpressoTS 5.0 with one line in package.json, see what can break and what to do about it, and go on to the v5 API afterwards.
+keywords: [migration, migrate, upgrade, v4, v5, compat, "@expressots/compat", breaking changes]
+---
+
+# Upgrade from 4.x to 5.0
+
+In 5.0, `@expressots/core` is the [v5 API](../v5-preview/overview.mdx). The API of 4.x goes on as `@expressots/compat`. Your application keeps its code: one line in `package.json` gives it the 4.x API under the name it already imports.
+
+## Move with one line
+
+You need Node.js 22 or later. Change `@expressots/core` in `package.json`, and give the adapter version 5:
+
+```json title="package.json"
+{
+    "dependencies": {
+        "@expressots/core": "npm:@expressots/compat@^5.0.0",
+        "@expressots/adapter-express": "^5.0.0"
+    }
+}
+```
+
+- **Your imports stay as they are.** `import { bootstrap } from "@expressots/core"` now loads `@expressots/compat`.
+- **Other ExpressoTS packages** that your `package.json` lists, such as `@expressots/shared` and `@expressots/cli`, go to `^5.0.0` too. Do not add one that is not there.
+- **`@expressots/core` must be listed**, also when only the adapter was. The adapter needs it beside it.
+
+Then install, check and test:
+
+```bash
+node --version           # 22 or later
+npm install
+npx expressots check     # builds the application without starting it
+npm test
+```
+
+Start the application once with the settings of production as well. Some changes below show only there.
+
+| You see | What to do |
+| --- | --- |
+| EXP1012, or a compile error at an import from `@expressots/core` | The line for `@expressots/core` is not the one above. Correct it and install again. |
+| EXP4018 | The adapter is older than 5. Set `@expressots/adapter-express` to `^5.0.0`. |
+
+:::caution A library that contains only providers gets no message
+`@provide()` and `@provideSingleton()` exist in both APIs. A package that uses nothing else therefore compiles without the line above, and nothing names the mistake. Its providers are then registered for v5 only, and a 4.x application does not find them. Check the `package.json` of each such library yourself.
+:::
+
+## What to look at first
+
+These changes can stop the start of a common application, or change an answer without an error in your code.
+
+### Other websites need your permission
+
+`security()` and the presets allow no other website to read an answer until `cors.origin` names it. If your frontend has another origin than your API, name it:
+
+```typescript title="app.ts"
+async configureServices(): Promise<void> {
+    this.Middleware.applyPreset("api", {
+        security: { cors: { origin: "https://myapp.com", credentials: true } },
+    });
+}
+```
+
+- **Nothing is named:** the log says so at every start, with the code EXP4021. It also does when `origin` comes from a variable that is not set.
+- **A public API** that every website may read: set `cors: true`.
+- **The presets `relaxed` and `development`** accept every website.
+
+### A provider that calls its own application
+
+The port now opens after every provider's `bootstrap()` has ended. In `bootstrap()`, a call to the application's own address is refused and the start fails. The message names the fix: make the call in `postServerInitialization()`, which runs when the port is open. It is a method of your `App` class, not of the provider:
+
+```typescript title="app.ts"
+protected async postServerInitialization(): Promise<void> {
+    await this.Provider.get(CacheWarmer).warmUp(); // was in CacheWarmer.bootstrap()
+}
+```
+
+The two have changed places: `bootstrap()` now runs first. If a provider's `bootstrap()` uses something that `postServerInitialization()` prepares, prepare it in `configureServices()`.
+
+### The text of a 4xx error in production
+
+In production, the text of an error reaches the client only when it is meant for the client. An `AppError` is. A plain `Error` is not, also when it has a 4xx `status`: the status stays, the text goes to the log. In development you still see the text, so look for these errors in your code.
+
+For a `fileFilter`, the client reads `The upload could not be processed.` instead of your text. Use `AppError`:
+
+```typescript
+fileFilter: (_req, file, callback) => {
+    if (!file.mimetype.startsWith("image/")) {
+        return callback(new AppError("Only images", 400));
+    }
+    callback(null, true);
+},
+```
+
+The `details`, `errorCode` and `validationErrors` of such an error are left out too. For your own errors, throw `new AppError(message, status)`. For an error of another package whose text the client should read, such as one of `passport` or `express-jwt`, set `expose: true` on it.
+
+### `TimeoutInterceptor` on routes with guards
+
+`TimeoutInterceptor` now answers 408 on routes with guards too, and the time of the guards counts. Its limit is 30 seconds unless you set another. Give a slow route, such as a report or an export, its own:
+
+```typescript
+@UseInterceptors(new TimeoutInterceptor({ timeout: 120_000 }))
+```
+
+### Custom scopes stop the start
+
+A provider with a custom scope, from `@provideInScope()`, `inScope()` or a module, stops the start with [EXP4013](../errors/codes/exp4013.mdx). In a lazy module, it stops the loading of that module. The message names every such class. Make it a singleton, and pass the id of the tenant or user in each call:
+
+```typescript
+@provideSingleton(TenantCache)
+export class TenantCache {
+    private readonly entries = new Map<string, string>();
+
+    get(tenantId: string, key: string): string | undefined {
+        return this.entries.get(`${tenantId}:${key}`);
+    }
+}
+```
+
+Request and transient scope work as before.
+
+## Everything else, by topic
+
+### Packages
+
+- **Node.js 20 is no longer supported.** Use 22 or later, also in your Dockerfile and your CI.
+- **`AppFactory` is gone.** It only threw an error that named `bootstrap()`. Call [`bootstrap(App)`](../core/bootstrap.mdx).
+- **`setEngine()` is gone.** Use `this.Middleware.render()`.
+- **`initializePathResolution()` has no effect in an ES module application**, and now says so. The message has the `imports` to put into `package.json`.
+- **`micro()` types its request as `MicroRequest`**, which `@expressots/adapter-express` exports. Handlers typed with `express.Request` still compile.
+
+### Start and stop
+
+- **The port opens later**, when all providers are ready. If your platform waits only a short time for the port, give it more. A provider that takes longer than 10 seconds is named in the log.
+- **An error in `postServerInitialization()`** closes the port again and ends the process. Catch what the application can run without.
+- **With `getRequestListener()`, a `bootstrap()` that never settles** ends the process with status 1, not 0. The message names the provider.
+- **`SIGTERM` waits for running requests.** Requests have 8 seconds, and everything together has 10. A second signal ends the process at once. For more time, pass `bootstrap(App, { shutdown: { timeout: 30_000 } })`, and let your platform wait longer than that.
+- **The banner is JSON in production.** If something reads the old text, set `EXPRESSOTS_LOG=text`.
+- **`bootstrap()` logs a missing variable or `.env` file itself** ([EXP4008](../errors/codes/exp4008.mdx)), and still rejects. A `catch` that prints the error prints it a second time: remove that line.
+- **`listen()` without `bootstrap()`, under `NODE_ENV=test`,** has the environment `test`, not `development`. Check code that asks `isDevelopment()`.
+- **`@unmanaged()` parameters** stop the start with [EXP1002](../errors/codes/exp1002.mdx) in two cases: one stands before a parameter that the container fills, or a base class has them and the class below it has parameters without a decorator. Move them to the end, or add `@inject()` to the others.
+
+### Errors
+
+- **Without `setErrorHandler()`**, an error in production is answered with a [problem document](../errors/index.mdx), not with an HTML page. If a client reads the page, register your own handler with `setErrorHandler()`: it still wins.
+- **With `problemJson`**, a refused upload, rate limit, format or DTO no longer repeats the members `error`, `message`, `errorMessage` and `DTO`. Read `detail`, `errors` and `availableTypes`. Without `problemJson`, these answers stay as they are.
+- **`showStackTrace` in production** leaves out the stack of an error whose text is not sent. Read it in the log.
+- **Every 5xx is in the log.** Remove a log line of your own that repeats it.
+
+### Security
+
+- **`security()` finds `helmet`, `cors` and `express-rate-limit` in more projects.** It now also looks from your entry file. If the log named one of them with [EXP4011](../errors/codes/exp4011.mdx) until now, its headers and limits apply from 5.0 on. Test your frontend with them.
+- **`security` in the overrides of `applyPreset()`** is merged with the preset, setting by setting. The rate limit and headers of the preset stay when you set only `cors`. To leave one out, write `rateLimit: false` or `headers: false`. EXP4010 is no longer raised.
+
+### Authorization
+
+- **`SecurityContext`, `ISecurityContext`, `PermissionPreloaderMiddleware` and `defaultAuthorizationConfig` are gone.** Load the permissions in `getUser()` and answer in the principal's `hasPermission()`: see [the `AuthProvider` contract](../features/authorization.mdx#the-authprovider-contract).
+- **The options `enableCaching`, `enablePreloading`, `scopeExtractors` and `defaultGuardPriority` are gone.** They had no effect. Remove them. In JavaScript, a warning in development names each and what replaces it.
+- **A subclass of `PermissionGuard` that the container makes** now asks the principal. It refused everybody in 4.x. Check who `hasPermission()` lets in before you deploy.
+- **A class that extends `GuardCache` and overrides a method** stops the start with EXP4019. Implement `IGuardCache` instead: see [Guard caching](../features/guards.mdx#guard-caching).
+
+### Validation
+
+- **Validation by class needs `class-validator` and `class-transformer`.** If one is missing, a route with `ValidateDTO()` or with a class that has rules stops the start with [EXP3002](../errors/codes/exp3002.mdx). Install both.
+
+### Interceptors
+
+- **An interceptor that cannot run stops the start** with [EXP4017](../errors/codes/exp4017.mdx). The message names the route and the fix.
+- **`priority` in `@Interceptor()` always counts**, so the order can change. If your 4.x log had EXP4017, look at the interceptors it named, and see [Execution order](../features/interceptors.mdx#execution-order).
+- **`next.handle()` settles when the guards and the handler are done.** The times you measure are now those of the whole route. Code after it runs after the answer, so set a header before `next.handle()`.
+- **`logSlowCalls` and `logAllCalls` of `PerformanceInterceptor`, and `defaultTimeout` of `setupInterceptorsForExpress()`, are gone.** They had no effect. Remove them. For a time limit, put a `TimeoutInterceptor` on the route.
+
+### Tests
+
+- **Test helpers that cannot do what you ask now throw:** `attach()` and an SQL `UPDATE` ([EXP4006](../errors/codes/exp4006.mdx)), a mock without a value ([EXP4015](../errors/codes/exp4015.mdx)), and an application without a container (EXP1014). Follow the `Fix:` line of the message.
+- **A missing snapshot fails the test when `CI` is set.** Commit your snapshot files.
+- **`cleanup()` and `close()` put back all of `process.env`**, also `NODE_ENV` and what the application set. Set what the next test needs in its own `env`.
+- **`cleanup()` and `close()` run `shutdown()` of the providers and `serverShutdown()`.** If a test must not do that, use `createTestApp(App, { shutdown: false })`.
+- **`verifyAllMocks()` and options without effect are deprecated.** Your editor marks them. Remove them when you have time.
+
+### Command line tool
+
+- **`expressots new` writes a v5 project.** For a 4.x one, use `expressots new <name> --compat`. The options `-t`, `-s`, `-e` and `--target` need `--compat`.
+- **`expressots templates` is gone.** `containerize`, `cicd` and `migrate` never read those templates. Remove the command from your scripts.
+- **`expressots containerize --preset dev` is gone.** Use [`expressots containerize docker development`](../cli/containerize.mdx).
+- **`expressots generate` needs the adapter or `@expressots/core` in `package.json`.** Without them it writes nothing and names both. Run it in the folder of the application.
+
+## Move on to the v5 API
+
+You can stay on `@expressots/compat`. To move, use [`expressots upgrade`](../cli/upgrade.mdx): it shows what each module becomes and moves those that are ready. The others stay on the 4.x API, in the same process and on the same port. [Migrate to v5](../v5-preview/migrate-to-v5.mdx) has the steps and the fix of each finding.
+
+Keep the line `npm:@expressots/compat` while any module is on the 4.x API. When none is left, set `@expressots/core` to `^5.0.0`.
+
+### What changes without an error
+
+These compile, and the application starts. `upgrade` handles or reports each one. If you move code by hand, look for them yourself.
+
+- **The status is 200 for every method.** It is 204 when the handler returns nothing. In 4.x, `POST` answers 201, and `PUT`, `PATCH` and `DELETE` answer 204. `upgrade` writes the old `status` on each such route.
+- **There is no `ETag`**, so no 304 either. A client gets the whole answer each time.
+- **`?a[b]=1` is a key named `a[b]`**, not a nested object. A `query` schema that expects the object answers 400. Send plain keys.
+- **A returned string is `text/plain`.** In 4.x it is HTML. For HTML, return a `Response` with that `content-type`.
+- **A body may have 1 MiB.** The `api` preset allows 10 MB. A larger body is answered with 413, which names the limit. `upgrade` carries your old limit over; by hand, see [Body size and uploads](../v5-preview/routes.mdx#body-size-and-uploads).
+- **Without `NODE_ENV`, the application is in production.** In 4.x it is in development. `expressots dev` and the `dev` script of a new project set `development`. Set it yourself where you start the application in another way.
+
+### The other changes
+
+| In 4.x | In v5 | How you notice |
+| --- | --- | --- |
+| `AuthProvider` with a principal for everybody | [`Authenticator`](../v5-preview/guards.mdx), which returns `undefined` for a caller who is not signed in | **Check this one yourself** |
+| `new AppError(message, status, service, options)` | `new AppError(message, status, options)` | Compile error; in JavaScript, nothing |
+| `await principal.isInRole()`, `isAuthenticated()` | `principal.isInRole()` without `await`; there is no `isAuthenticated()` | Compile error |
+| `@Get`, `@Http(n)`, `CreateModule`, `@OnEvent` | The [v5 names](../v5-preview/overview.mdx#from-v4-to-v5) | Compile error |
+| `@param()`, `@body()` and the other parameter decorators | The object that the handler receives | Compile error |
+| `@inject(X)` in the constructor | A field with `inject(X)` | [EXP1005](../errors/codes/exp1005.mdx) when the file is loaded |
+| `@provide(X)` | `@provide()`, with the same scope | `upgrade` rewrites it |
+| Guard decorators | `guards` in the options of the route | `upgrade` reports your own guards |
+| State of a controller on `this` | A provider that holds it: controllers are frozen | An error at the first write |
+| `class-validator` and yup schemas | They work if they follow Standard Schema | `upgrade` reports the others |
+| `@response()`, `@next()`, Express middleware, `@provideInScope()`, permissions, exception filters, views, lazy modules, content negotiation | None. These modules [stay on the 4.x API](../v5-preview/beside-v4.mdx) | `upgrade` keeps them there |
