@@ -44,6 +44,7 @@ tsx watch --clear-screen=false --env-file-if-exists=.env \
   ./<sourceRoot>/<entryPoint>.ts   # ./src/main.ts in a new project
 ```
 
+- `--env-file-if-exists` is there in a v5 project only: see [`.env` files](#env-files).
 - `tsx watch` is **tsx's built-in watch mode** with no `nodemon`, no `SIGTERM` quirks on Windows. Reloads are sub-second.
 - **Path aliases just work.** `tsx` resolves aliases such as `@providers/...` straight from `tsconfig.json` (even without a `baseUrl`), so there is no `tsconfig-paths/register` preload. Production gets the same aliases rewritten to relative paths at `build` time.
 - **Logs persist across reloads.** `--clear-screen=false` keeps tsx's `Restarting... <file>` line visible, so you always see _what_ triggered a reload.
@@ -126,10 +127,6 @@ The CLI empties `outDir` first. After `tsc` it:
 
 - Replaces `require("@alias/<path>")` imports with relative paths in every emitted `.js` file, **for opinionated projects only**, so the compiled bundle runs without `tsconfig-paths/register`.
 - Copies `package.json` into `outDir` so production tooling (`npm prune --production`, `npm start`, etc.) can resolve dependencies.
-
-:::note Why the rewrite
-`build` rewrites the aliases, so production needs nothing for them at run time.
-:::
 
 ## prod
 

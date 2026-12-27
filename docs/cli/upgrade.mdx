@@ -216,7 +216,7 @@ npm install "@expressots/core@^5.0.0"
 ```
 
 :::caution Not a plain `npm install`
-After that last run, a plain `npm install` keeps the compat package in the place of core, because both have a version 5. Your files do not compile until the right one is installed. If the application starts all the same, it stops with `EXP4022`, which has the command too.
+After that last run, a plain `npm install` keeps the compat package in the place of core, because both have a version 5. Your files do not compile until the right one is installed. [`expressots check`](./check.mdx#wiring-mistakes) then fails with `EXP4022`, which has the command too.
 :::
 
 ### A project from the 4.6 preview
@@ -234,7 +234,7 @@ It writes `@expressots/core` `^5.0.0` and imports from `@expressots/core` instea
 
 ### Custom scopes
 
-5.0 refuses to start with a custom scope ([EXP4013](../errors/codes/exp4013.mdx)). `upgrade` names each class that has one, also when its module cannot move yet. Use `@provideSingleton()`, and pass the id of the tenant or user in each call: see [the example](../prologue/upgrade_to_v5.mdx#custom-scopes-stop-the-start).
+5.0 refuses to start with a custom scope ([EXP4013](../errors/codes/exp4013.mdx)). `upgrade` names each class that has one. Use `@provideSingleton()`, and pass the id of the tenant or user in each call: see [the example](../prologue/upgrade_to_v5.mdx#custom-scopes-stop-the-start).
 
 ### CORS
 
