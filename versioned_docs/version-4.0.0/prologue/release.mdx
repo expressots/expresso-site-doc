@@ -11,6 +11,17 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
+## 4.6.3 (2026-12-27) {#463}
+
+Corrections to 4.6.2. Read [Upgrading from 4.6.2 to 4.6.3](./upgrade_guide.mdx#upgrading-from-462-to-463) first: it lists the two answers that change. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.3).
+
+- **[Security advisories](./upgrade_guide.mdx#security-advisories-for-463):** two. They say who should update.
+- **Validators, in production:** when a validator throws an error that has a `code`, the 400 says [`Validation failed unexpectedly`](../features/validation.mdx#when-a-validator-throws), and the error is in the log. To send the text of an error class of your own that has a `code`, throw an `AppError`. Development shows the same texts as before.
+- **v5 preview, failed validation:** in each error, [`field` is cut to 200 characters and `message` to 500](../v5-preview/routes.mdx#the-validation-error).
+- **Dependencies:** when one fails at once while another one is still being made, the caller gets the first error, as before. If the other one fails too, its error is [logged once](../core/lifecycle.mdx#postconstruct), and the application goes on.
+- **`@expressots/micro` and the v5 preview on Node:** when a client closes the connection before its body was read, [reading the body now rejects](../guides/micro-runtime.mdx#requests-and-answers-on-node), so the code after it runs.
+- **`@expressots/micro` and the v5 preview:** a body that arrives in small pieces takes less memory.
+
 ## 4.6.2 (2026-12-26) {#462}
 
 Corrections to 4.6.1. Read [Upgrading from 4.6.1 to 4.6.2](./upgrade_guide.mdx#upgrading-from-461-to-462) first: it lists what can change for your application, also with [Express 5.3.0](./upgrade_guide.mdx#express-530-what-a-v4-application-sees-differently) and [`router` 2.3.0](./upgrade_guide.mdx#router-230). The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.2).

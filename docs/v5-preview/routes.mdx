@@ -106,6 +106,8 @@ upload({ body }: { body: unknown }) {
 
 A body over the limit is answered with 413. Guards run first, so a refused caller is answered with no byte of the body read. The body is held in memory whole: for large files, let the client upload to your storage with a signed URL.
 
+From 4.6.3, on Node, when the client closes the connection before its body was read, [reading it rejects](../guides/micro-runtime.mdx#requests-and-answers-on-node).
+
 A route's limit is a whole number of bytes above 0. The application's may also be `0`, which means no limit. Anything else stops the start with [EXP4006](../errors/codes/exp4006.mdx), such as the `NaN` that `Number(process.env.MAX_BODY)` gives when the variable is unset.
 
 An application middleware that reads the body does so under the application's limit. A body over that is refused on every route, and a route's smaller limit is applied after. A route's own middleware has the route's limit but runs before the guards: do not read the body there on a guarded upload.
@@ -180,6 +182,8 @@ A request that breaks a route's schema is answered with 400 before the handler r
 It is the shape a v4 application answers, plus `in`: which part of the request was wrong. A submitted value is never sent back.
 
 From 4.6.2, an answer lists at most 100 errors, for all parts of the request together. With more, `detail` is `More than 100 validation errors`. The schema still reads the whole body, so a smaller [`maxBodySize`](#body-size-and-uploads) on a route keeps that work small.
+
+From 4.6.3, in each error `field` is cut to 200 characters and `message` to 500, also a message you wrote in the schema.
 
 ## Without decorators
 

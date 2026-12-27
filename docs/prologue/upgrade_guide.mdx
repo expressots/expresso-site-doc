@@ -12,7 +12,7 @@ import TabItem from "@theme/TabItem";
 
 On 4.x already, and moving to 5.0? Go to [Upgrade from 4.x to 5.0](./upgrade_to_v5.mdx).
 
-Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462).
+Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462). On 4.6.2? Go to [Upgrading from 4.6.2 to 4.6.3](#upgrading-from-462-to-463).
 
 :::info
 v4.0.0 is officially released. Install the latest packages: `npm install @expressots/core @expressots/adapter-express`.
@@ -334,6 +334,22 @@ pnpm test
 
 </TabItem>
 </Tabs>
+
+## Upgrading from 4.6.2 to 4.6.3
+
+4.6.3 comes with [two security advisories](#security-advisories-for-463).
+
+In `package.json`, set every one of these packages that your project has to `4.6.3`, all together, and install again: `@expressots/core`, `@expressots/adapter-express`, `@expressots/shared`, `@expressots/micro`, `@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent`. Projects pin exact versions, so `npm update` changes nothing.
+
+Most applications need no change. Two answers to a failed validation are different:
+
+- **Validators, in production:** when a validator throws an error that has a `code`, the 400 says `Validation failed unexpectedly`, and the error is in the log. If you have an error class of your own with a `code` and want its text sent, [throw an `AppError`](../features/validation.mdx#when-a-validator-throws). Development shows the same texts as before, so test this with `NODE_ENV=production`.
+- **v5 preview:** in each error, [`field` is cut to 200 characters and `message` to 500](../v5-preview/routes.mdx#the-validation-error). Look here if a client or a test compares longer ones.
+
+### Security advisories for 4.6.3
+
+- v4 applications with `@expressots/core` 4.0.0 to 4.6.2: update to 4.6.3. [GHSA-49gp-q2mv-27vr](https://github.com/expressots/expressots/security/advisories/GHSA-49gp-q2mv-27vr)
+- Applications with `@expressots/micro` 4.5.0 to 4.6.2, or on the v5 preview from 4.6.0 to 4.6.2: update `@expressots/core` and `@expressots/micro` to 4.6.3. [GHSA-w5p3-9235-gj88](https://github.com/expressots/expressots/security/advisories/GHSA-w5p3-9235-gj88)
 
 ## Upgrading from 4.6.1 to 4.6.2
 

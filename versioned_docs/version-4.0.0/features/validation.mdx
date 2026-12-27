@@ -349,7 +349,7 @@ this.Middleware.addValidation({
 });
 ```
 
-A message you write in a schema is sent as written. If a transform throws a `SyntaxError` or a `TypeError`, the message is `Validation failed unexpectedly`. Throw an `Error` to send your own.
+A message you write in a schema is sent as written.
 
 This is the default format, `helpful`. Switch it with the `errorFormat` config option (`"helpful"`, `"simple"`, or `"rfc7807"`):
 
@@ -358,6 +358,34 @@ this.Middleware.addValidation({ errorFormat: "simple" });
 ```
 
 `errorFormat` changes the body, not the `Content-Type`: `"rfc7807"` without `problemJson: true` is still sent as `application/json`.
+
+### When a validator throws
+
+When a validator or a transform throws, the answer is a 400 too. What its `message` says depends on the error:
+
+| Thrown | `message` in the answer |
+| --- | --- |
+| An `AppError` | Its text |
+| An `Error` without a `code` | Its text |
+| An error with a `code`, as those of system calls and many libraries have | From 4.6.3, `Validation failed unexpectedly` in production, and its text in development. Up to 4.6.2, its text everywhere |
+| A `SyntaxError` or a `TypeError` | `Validation failed unexpectedly` |
+
+From 4.6.3, an error whose text is not sent is in the log, as `A validator threw an error`.
+
+To send a text of your own, throw an `AppError`, also in place of an error class of your own that has a `code`:
+
+```typescript
+import { AppError, StatusCode } from "@expressots/core";
+
+const CouponSchema = z.object({ coupon: z.string() }).transform((order) => {
+    if (order.coupon === "SUMMER") {
+        throw new AppError("This coupon has ended", StatusCode.BadRequest);
+    }
+    return order;
+});
+```
+
+The answer is a 400, whatever status the `AppError` has.
 
 ## See also
 
