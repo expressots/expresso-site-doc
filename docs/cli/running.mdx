@@ -51,7 +51,7 @@ tsx watch --clear-screen=false \
 - The process inherits stdio; press `Ctrl+C` to stop. Saved files trigger a fast restart.
 - **`tsx` is the project's own.** Run `npm run dev` or `npx expressots dev`, which find it. A globally installed `expressots dev` stops with `spawn tsx ENOENT` when `tsx` is not on your `PATH`.
 
-`dev` sets no `NODE_ENV`. With none in your shell or `.env`, the application runs as in development. With `NODE_ENV=production` it runs as in production, also under `dev`. See [`.env` files](#env-files).
+With no `NODE_ENV` in your shell or `.env`, the application runs as in development. In a v5 project, `dev` sets `NODE_ENV=development` for that, since 5.0; in a v4 one it sets nothing, because v4's API takes a `NODE_ENV` that is not set for development. With `NODE_ENV=production` it runs as in production, also under `dev`. See [`.env` files](#env-files).
 
 #### File watching on Windows and synced/network drives
 
@@ -163,7 +163,7 @@ From 4.6, `prod` sets `NODE_ENV=production`, so the Studio agent and other devel
 A `NODE_ENV=development` in a `.env` file does not change it: [the shell's `NODE_ENV` wins](../core/bootstrap.mdx#file-loading-order).
 
 :::caution Without the CLI, set it yourself
-`node dist/src/main.js` with no `NODE_ENV` runs as in development: if `@expressots/studio-agent` is installed, it starts and records request bodies. In a container or a process manager, set `NODE_ENV=production`.
+`node dist/src/main.js` with no `NODE_ENV` runs as in development in a project on v4's API: if `@expressots/studio-agent` is installed, it starts and records request bodies. In a container or a process manager, set `NODE_ENV=production`. A v5 application without `NODE_ENV` runs as in production since 5.0.
 :::
 
 A [v5 preview](../v5-preview/overview.mdx#try-the-template) project builds to `dist/main.js`, where `expressots prod` does not look. Use its own script, `npm run prod`, which sets `NODE_ENV=production` too.

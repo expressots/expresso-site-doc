@@ -81,7 +81,7 @@ The UI opens automatically at [http://localhost:3333](http://localhost:3333). It
 The studio-agent only loads when **all** of the following are true:
 
 1. `@expressots/studio-agent` is installed in `node_modules`.
-2. `NODE_ENV === "development"` **or** `NODE_ENV` is not set.
+2. `NODE_ENV` is `development`. On v4's API it may also be not set. In a v5 project, not set counts as production since 5.0, and `expressots dev` sets `development`.
 3. `EXPRESSOTS_STUDIO` is not equal to `"false"`.
 
 Production deployments (`NODE_ENV=production`) never import the agent module, so there is zero runtime overhead in production.
@@ -220,7 +220,7 @@ The agent writes a SQLite file and a security cache under `.studio/`, and a `.gi
 2. Confirm you're running in development mode:
 
     ```bash
-    echo $NODE_ENV   # should be "development" or empty
+    echo $NODE_ENV   # "development"; empty only on v4's API or under expressots dev
     ```
 
 3. Run with debug logs:

@@ -35,7 +35,15 @@ The result is a value:
 
 1. `createApp(..., { environment })`.
 2. `NODE_ENV`.
-3. The runtime: production on AWS Lambda and Cloudflare Workers, development elsewhere.
+3. Neither: production, on every runtime. An empty `NODE_ENV` counts as not set.
+
+:::info Changed in 5.0
+Before 5.0, an application without `NODE_ENV` was in development on Node, Bun and Deno. Now only a written `development` or `test` shows details, prints text logs and development warnings, and lets Studio start.
+
+- **`expressots dev`** sets `development` for a v5 project when nothing is set. If you start the application another way while you develop, write `NODE_ENV=development` in `.env`.
+- **`node --test` and `deno test`** set no `NODE_ENV`, so a test sees the texts of production, unless it uses [`createTestApp()`](./testing.mdx). Jest, Vitest and `bun test` set `test`.
+- **An application on v4's API** keeps its rule: not set is development.
+:::
 
 `micro()` follows the same rule. From 4.6.2, in production [only a message meant for the client](./routes.mdx#what-a-handler-returns) is sent. The message of a failed `bootstrap()` is held back more strictly: see [The life cycle](#the-life-cycle).
 
@@ -167,7 +175,7 @@ In development it prints no "Listening on". Print your own there, and only there
 const port = Number(process.env.PORT ?? 3000);
 
 serve(app, { port }).then(() => {
-  if (process.env.NODE_ENV !== "production") console.log(`Listening on http://localhost:${port}/api`);
+  if (process.env.NODE_ENV === "development") console.log(`Listening on http://localhost:${port}/api`);
 });
 ```
 

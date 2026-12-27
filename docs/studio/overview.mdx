@@ -43,7 +43,7 @@ Studio is split into two publishable packages plus a local database so productio
 | `@expressots/studio`          | Standalone dev process     | Boots the Web UI, probes the agent, opens the browser, owns the CLI.                               |
 | `@expressots/studio-agent`    | **Inside your app process** | Instrumentation middleware, SQLite recorder, log capture, DI snapshot, security engine, WebSocket server. |
 
-`@expressots/adapter-express` dynamically imports `@expressots/studio-agent` **only when it is installed and `NODE_ENV=development`**, so production deployments never load the agent code and never pay the runtime cost.
+`@expressots/adapter-express` dynamically imports `@expressots/studio-agent` **only when it is installed and the application runs in [development](./installation.mdx#activation-rules)**, so production deployments never load the agent code and never pay the runtime cost.
 
 ## Features
 
@@ -79,7 +79,7 @@ Open **Settings** from the sidebar footer to tune theme, retention limits, repla
 
 Studio is built to disappear in production and stay out of the hot path in development:
 
-- **Production builds**: the studio-agent module is never imported because `NODE_ENV !== "development"`. There is zero overhead, zero added port, zero file I/O.
+- **Production builds**: the studio-agent module is never imported when `NODE_ENV=production`. There is zero overhead, zero added port, zero file I/O.
 - **Recording**: writes to a local SQLite file (`.studio/studio.db`) via prepared statements; writes are batched and never block the request thread.
 - **Security scans**: `npm audit` runs as an async child process; results are cached on disk; the engine re-runs only when the lockfile changes or a fix completes.
 - **Logs / metrics**: kept in a bounded in-memory ring buffer; oldest entries are dropped first.

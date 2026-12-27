@@ -4,8 +4,6 @@ title: App
 description: The App class is the core of an ExpressoTS application.
 ---
 
-import imgAppLifecycle from "./img/app-life-cycle.png";
-
 # Application
 
 The `App` class is the core of an ExpressoTS application, managing server creation, configuration, and lifecycle.
@@ -147,13 +145,20 @@ async serverShutdown(): Promise<void> {
 
 ## Hooks execution order
 
-<div style={{ textAlign: "center" }}>
-    <img
-        src={imgAppLifecycle}
-        style={{ width: "100%", maxWidth: "960px" }}
-        alt="Application lifecycle hooks and framework events"
-    />
-</div>
+```mermaid
+flowchart TD
+    A["bootstrap(App)"] --> B["globalConfiguration()"]
+    B --> C["Container and modules"]
+    C --> D["configureServices()"]
+    D --> E["bootstrap() of every provider"]
+    E --> F["The port opens"]
+    F --> G["postServerInitialization()"]
+    G --> H["Application running"]
+    H -->|"SIGTERM, SIGINT"| I["The port closes, requests in progress are finished"]
+    I --> J["shutdown() of every provider"]
+    J --> K["serverShutdown()"]
+    K --> L["Process ends"]
+```
 
 ---
 

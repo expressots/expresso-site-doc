@@ -48,7 +48,7 @@ curl -i localhost:3000/api/users                                            # 40
 curl localhost:3000/api/users -H "authorization: Bearer $MEMBER_TOKEN"      # 200
 ```
 
-`npm run build`, then `npm run prod`, runs it with `NODE_ENV=production`, so without the Studio agent. Started another way, such as `node dist/main.js`, it needs `NODE_ENV=production` in its environment: without it the agent starts and records request bodies. Use `npm run prod` here, not `expressots prod`, which looks for `dist/src/main.js` while this template builds `dist/main.js`.
+`npm run build`, then `npm run prod`, runs it with `NODE_ENV=production`, so without the Studio agent. Started another way, such as `node dist/main.js`, it is in production too when `NODE_ENV` is not set. Before 5.0 it was in development then, and the agent started. Use `npm run prod` here, not `expressots prod`, which looks for `dist/src/main.js` while this template builds `dist/main.js`.
 
 `npm test` runs `expressots check` first, then the tests. A wiring mistake prints its EXP code and its fix, and no test runs. In CI, set the variables of `src/env.ts`: see [Tests in CI](../cli/cicd.mdx#tests-in-ci). With Bun, use `bun run test`: `bun test` skips the script, and with it the check.
 

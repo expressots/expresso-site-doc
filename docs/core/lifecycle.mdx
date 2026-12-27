@@ -4,8 +4,6 @@ title: Lifecycle Hooks
 description: Manage application and provider lifecycle with hooks.
 ---
 
-import imgAppLifecycle from "./img/app-life-cycle.png";
-
 # Lifecycle Hooks
 
 Lifecycle hooks allow you to run code at specific points during your application's startup and shutdown phases. ExpressoTS provides two complementary lifecycle systems that serve different purposes:
@@ -17,13 +15,20 @@ Understanding when to use each system is key to building robust, production-read
 
 ## Overview
 
-<div style={{ textAlign: "center" }}>
-    <img
-        src={imgAppLifecycle}
-        style={{ width: "100%", maxWidth: "960px" }}
-        alt="Application lifecycle hooks and framework events"
-    />
-</div>
+```mermaid
+flowchart TD
+    A["bootstrap(App)"] --> B["globalConfiguration()"]
+    B --> C["Container and modules"]
+    C --> D["configureServices()"]
+    D --> E["bootstrap() of every provider"]
+    E --> F["The port opens"]
+    F --> G["postServerInitialization()"]
+    G --> H["Application running"]
+    H -->|"SIGTERM, SIGINT"| I["The port closes, requests in progress are finished"]
+    I --> J["shutdown() of every provider"]
+    J --> K["serverShutdown()"]
+    K --> L["Process ends"]
+```
 
 ### Startup sequence
 

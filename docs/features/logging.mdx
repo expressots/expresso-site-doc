@@ -229,6 +229,8 @@ this.logger.configure({
 
 #### Production Format (JSON)
 
+Since 5.0, the banner and every log line are JSON in production, without a setting. `EXPRESSOTS_LOG=text` gives text. To set the format yourself:
+
 ```typescript
 this.logger.configure({
     transports: [ConsoleTransport.forProduction()]
