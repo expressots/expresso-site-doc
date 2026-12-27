@@ -16,7 +16,7 @@ CreateUserDto declares validation rules, but class-transformer could not be load
   Code: EXP3002
 ```
 
-A request for a class that declares rules is answered with 500. Until 4.4.0 such a request was accepted unchecked, with a warning in development and nothing in production. A class that declares no rules has nothing to apply and is served as before.
+Since 5.0, the application does not start when `ValidateDTO()` or a route is validated by a class that declares rules. In 4.x it started, and answered such a request with 500. A class that declares no rules has nothing to apply and is served as before.
 
 ## Fix
 

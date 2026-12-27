@@ -105,7 +105,7 @@ Only `limits` count. `destination` has no effect on `@FileUpload()` in v4, so gi
 | --- | --- |
 | A file is over `fileSize` | 400 `File too large` |
 | A field you did not name, or more files than `maxCount` | 400 `Unexpected file field` |
-| Your `fileFilter` calls back with an error | 400 with the message of that error |
+| Your `fileFilter` calls back with an error | 400 with the message of that error. Since 5.0, production sends it only for an `AppError` or an error with `expose: true`, and a general text otherwise |
 | The form cannot be read | 400 with what the form's parser says |
 | The files cannot be stored: a full disk, a missing folder, an error of a cloud storage | 400 `The upload could not be processed.` |
 | No file, or one that `fileFilter` skipped | The handler runs, so check `req.file` |

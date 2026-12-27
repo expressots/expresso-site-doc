@@ -150,8 +150,8 @@ A principal has one `isResourceOwner()` for all resources. When posts and invoic
 
 `@RequirePermissions()` asks the principal's `hasPermission()`. Load the permissions in your AuthProvider's [`getUser()`](#auth-provider) and answer from there, or ask your `IPermissionService` with the user's id and the tenant's: `permissions.hasPermission(userId, "documents:read", tenantId)`.
 
-:::note Deprecated: `SecurityContext` and `PermissionPreloaderMiddleware`
-No built-in guard is filled from `SecurityContext`, and the middleware does nothing. Remove both.
+:::note Removed in 5.0
+`SecurityContext`, `ISecurityContext` and `PermissionPreloaderMiddleware` are gone. They filled no built-in guard.
 :::
 
 ## What a Refusal Says
@@ -347,7 +347,7 @@ export class ExpensiveGuard implements IGuard {
 
 When the guard lets a request in, its answer is kept for that request: with the guard on a controller and on its route, the check runs once. The next request is checked again. For a guard you make with `new`, set [`cacheable` as a property](./authorization.mdx#deprecated-options).
 
-To keep the results of cacheable guards yourself, bind your own `IGuardCache` before `setupAuthorizationForExpress()`. Implement the interface and do not extend `GuardCache`: the framework calls no method of a class that does. The `scope` it receives is an opaque string that belongs to one request. When the response of that request closes, the framework calls `clearScope(scope)` once: delete everything you stored under that scope there.
+To keep the results of cacheable guards yourself, bind your own `IGuardCache` before `setupAuthorizationForExpress()`. Implement the interface and do not extend `GuardCache`: since 5.0, a class that extends it and overrides a method stops the start ([EXP4019](../errors/codes/exp4019.mdx)). The `scope` it receives is an opaque string that belongs to one request. When the response of that request closes, the framework calls `clearScope(scope)` once: delete everything you stored under that scope there.
 
 ## Roles That Include Other Roles
 

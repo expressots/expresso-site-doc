@@ -59,9 +59,9 @@ Projects created with `expressots new` call it already, from 4.4.0.
 
 ### Refusals that follow `problemJson`
 
-With `setErrorHandler({ problemJson: true })`, these refusals are problem documents too, since 4.6.1. Without it they keep their own shape in 4.x.
+With `setErrorHandler({ problemJson: true })`, these refusals are problem documents too, since 4.6.1. Without it they keep their own shape.
 
-| Refusal | Status | What to read | Old members, until 5.0 |
+| Refusal | Status | What to read | Members gone in 5.0 |
 | ------- | ------ | ------------ | ---------------------- |
 | [`@FileUpload()`](../guides/file-upload.mdx) refuses an upload | 400 | `detail`, such as `File too large` | `error` |
 | [Content negotiation](../features/content-negotiation.mdx) with `strictMode: true` | 406 | `availableTypes`, the formats the route offers | `error`, `message` |
@@ -75,20 +75,18 @@ With `setErrorHandler({ problemJson: true })`, these refusals are problem docume
     "status": 406,
     "detail": "The requested content type is not supported",
     "instance": "/report",
-    "availableTypes": ["text/csv"],
-    "error": "Not Acceptable",
-    "message": "The requested content type is not supported"
+    "availableTypes": ["text/csv"]
 }
 ```
 
 - `about:blank` means that the status says it all.
 - A rate limit with a `handler` or `message` of your own keeps your answer.
-- **Clients can go on reading the old members in 4.x.** New code reads `detail` and `errors`, because 5.0 drops the old ones.
+- **5.0 drops the members of the last column.** 4.x sends them beside the new ones. Let clients read `detail` and `errors`.
 - **One member changes its value:** `errorCode` of `ValidateDTO` is `"EXP3003"` and no longer `400`. The number is in `status`.
 
 ### With no error handler registered
 
-An application of either kind that never calls `setErrorHandler` answers an uncaught error with a problem document **outside production only**. In production it answers as it did before 4.4.0, with Express's own HTML page. That default is planned to change in 5.0.0; until then, call `setErrorHandler({ problemJson: true })` to get the same answer everywhere.
+An application of either kind that never calls `setErrorHandler` answers an uncaught error with a problem document, in every environment. Until 5.0 it did so outside production only, and production sent Express's own HTML page. An error handler you set still wins.
 
 This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, such as an AWS Lambda function that runs a server of its own, answers with a problem document without a `stack`. An unexpected error has a fixed `detail`.
 
@@ -96,7 +94,7 @@ This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, 
 
 - Throw `new AppError(message, status)`, or one of its helpers such as `AppError.notFound("User", id)`, for a failure you expect. Its message is sent as `detail`.
 - Any other error without a 4xx status is answered with 500 and written to the log. Its message is sent as `detail` outside production only; in production `detail` is `An unexpected error occurred.`
-- An error from middleware that carries a 4xx status, such as the body parser's error for malformed JSON, keeps that status. With `problemJson: true`, its message is sent as `detail`, in production too. To keep the message private, set `expose: false` on the error; on an `AppError` that has no effect. For a body or a path that cannot be read, `detail` is a text of the framework.
+- An error that is no `AppError` and carries a 4xx status keeps that status. Since 5.0, production sends its message only when the error has `expose: true`, as the errors of `http-errors` with a 4xx status have. Otherwise `detail` is the general text above, `details`, `errorCode` and `validationErrors` are left out, and the log has the whole error. For a body or a path that cannot be read, `detail` is a text of the framework.
 
 ## Problem types
 
@@ -132,7 +130,9 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP1009`](./codes/exp1009.mdx) | Two routes answer the same request (v5 preview) | Routing |
 | [`EXP1010`](./codes/exp1010.mdx) | Controller field shared between requests (v5 preview) | Dependency injection |
 | [`EXP1011`](./codes/exp1011.mdx) | Sign-in is not configured (v5 preview) | Configuration and boot |
+| [`EXP1012`](./codes/exp1012.mdx) | A v4 name without v4's package (from 5.0) | Configuration and boot |
 | [`EXP1013`](./codes/exp1013.mdx) | More than one binding matches (from 4.6.1) | Dependency injection |
+| [`EXP1014`](./codes/exp1014.mdx) | The application has no container (from 5.0) | Testing |
 | [`EXP2001`](./codes/exp2001.mdx) | Request body was not parsed | HTTP and routing |
 | [`EXP2002`](./codes/exp2002.mdx) | Unhandled error in a request handler | HTTP and routing |
 | [`EXP2003`](./codes/exp2003.mdx) | Route not found | HTTP and routing |
@@ -154,15 +154,18 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4007`](./codes/exp4007.mdx) | Not possible on a v5 test application (v5 preview) | Testing |
 | [`EXP4008`](./codes/exp4008.mdx) | A required environment variable or its `.env` file is missing | Configuration and boot |
 | [`EXP4009`](./codes/exp4009.mdx) | Class registered twice (from 4.6.0) | Dependency injection |
-| [`EXP4010`](./codes/exp4010.mdx) | Preset overrides drop security settings (from 4.6.1) | Configuration and boot |
+| [`EXP4010`](./codes/exp4010.mdx) | Preset overrides drop security settings (4.6.1 to 4.x only) | Configuration and boot |
 | [`EXP4011`](./codes/exp4011.mdx) | Package of a security middleware is not installed (from 4.6.1) | Configuration and boot |
 | [`EXP4012`](./codes/exp4012.mdx) | The `csrf` option does nothing (from 4.6.1) | Configuration and boot |
-| [`EXP4013`](./codes/exp4013.mdx) | Custom scope is shared by the application (from 4.6.1) | Dependency injection |
+| [`EXP4013`](./codes/exp4013.mdx) | Custom scopes are refused (from 4.6.1, a warning until 5.0) | Dependency injection |
 | [`EXP4014`](./codes/exp4014.mdx) | Middleware path fits no route (from 4.6.1) | Configuration and boot |
 | [`EXP4015`](./codes/exp4015.mdx) | `createTestApp()` cannot do what an option asks (from 4.6.1) | Testing |
 | [`EXP4016`](./codes/exp4016.mdx) | Authenticator gave an error or an object without details (v5 preview) | HTTP and routing |
 | [`EXP4017`](./codes/exp4017.mdx) | Interceptor does not run as written (from 4.6.1) | Configuration and boot |
+| [`EXP4018`](./codes/exp4018.mdx) | Two versions of v4 in one application (from 5.0) | Configuration and boot |
+| [`EXP4019`](./codes/exp4019.mdx) | A class extends `GuardCache` (from 5.0) | Configuration and boot |
+| [`EXP4021`](./codes/exp4021.mdx) | No CORS origin is named (from 5.0) | Configuration and boot |
 
 Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
 
-`EXP4010` to `EXP4014` and `EXP4017` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off.
+`EXP4011`, `EXP4012`, `EXP4014`, `EXP4021` and the warning of `EXP4017` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off.

@@ -1,26 +1,29 @@
 ---
-title: "EXP4013: Custom scope is shared by the application"
-description: "ExpressoTS framework code EXP4013: custom scope is shared by the application. What it means and how to fix it."
+title: "EXP4013: Custom scopes are refused"
+description: "ExpressoTS framework code EXP4013: custom scopes are refused. What it means and how to fix it."
 ---
 
-# EXP4013: Custom scope is shared by the application
+# EXP4013: Custom scopes are refused
 
-Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off. New in 4.6.1.
+Raised as an error, in every environment. The application does not start. From 4.6.1 it was a warning, and 5.0 made it an error.
 
 A provider has a custom scope, such as `@provideInScope(TenantCache, "tenant")`. That gives one instance for the application, not one for each tenant.
 
 ```text
 TenantCache (scope "tenant") has one instance, shared by all requests and all users.
+  Requested by: App
   Why: a custom scope has one instance for its name, not one for each value such as each tenant.
-  Fix: do not keep a user's or customer's data in it: pass the id in each call. Use @provideSingleton() if one instance for the whole application is meant: that is the same without this warning.
+  Fix: register it with @provideSingleton(), or bind(X).to(X).inSingletonScope(), and pass the tenant's or user's id in each call. Keep no user's or customer's data in a field.
   Code: EXP4013
 ```
 
-A scope given in a module, by `ProviderManager` or with `inScope()` on a binding is named too.
+The message names every such class. A lazy module with one is refused when it is loaded.
+
+A scope given in a module, by `ProviderManager` or with `inScope()` on a binding is refused too.
 
 ## Fix
 
-Keep no user's or customer's data in the provider without its id, and pass the id in each call. This example keeps one map for each tenant. `@provideSingleton()` is the same without the warning:
+Register the class with `@provideSingleton()`, and pass the tenant's or user's id in each call. The class still has one instance, so keep no user's or customer's data in it without its id. This example keeps one map for each tenant:
 
 ```typescript
 @provideSingleton(TenantCache)
@@ -38,8 +41,8 @@ export class TenantCache {
 }
 ```
 
-`@provideInScope()` is deprecated. See [Dependency injection](../../core/di.mdx#custom-scope) for the scopes.
+See [Dependency injection](../../core/di.mdx#custom-scope) for the scopes.
 
-[`expressots check`](../../cli/check.mdx) lists this warning with its code, and does not fail because of it.
+[`expressots check`](../../cli/check.mdx) fails with this error and its code, so it can be caught in CI before a deploy.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

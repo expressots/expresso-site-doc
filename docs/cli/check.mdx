@@ -81,14 +81,14 @@ From 4.6.0, the framework's [development warnings](../errors/index.mdx#framework
 { "ok": true, "warnings": [{ "code": "EXP3001", "summary": "…", "why": "…", "fix": "…" }] }
 ```
 
-A warning does not fail the check: the exit status stays 0. Without `--json`, warnings are printed as text. In a v4 project this needs `@expressots/core` 4.6 or later, and a warning that has no code is only in the text.
+A warning does not fail the check: the exit status stays 0. What stops a start fails the check too, such as a custom scope ([`EXP4013`](../errors/codes/exp4013.mdx)) or packages that do not fit together ([`EXP1012`](../errors/codes/exp1012.mdx), [`EXP4018`](../errors/codes/exp4018.mdx)). Without `--json`, warnings are printed as text. In a v4 project this needs `@expressots/core` 4.6 or later, and a warning that has no code is only in the text.
 
 In a [v5 preview](#v5-preview-applications) project, `warnings` names:
 
 - Controllers in no module, with the code [EXP4002](../errors/codes/exp4002.mdx). `controllers` lists each with its `name`, `file` and `line`.
 - When the application has `authenticate`, routes that change data and have no guard. This one has no code.
 
-`NODE_ENV=production` and `EXPRESSOTS_DEV_WARNINGS=off` turn off the development warnings, but not `EXP4002`, nor `EXP4010` to `EXP4014` and `EXP4017` in a v4 project.
+`NODE_ENV=production` and `EXPRESSOTS_DEV_WARNINGS=off` turn off the development warnings, but not `EXP4002`, nor `EXP4011`, `EXP4012`, `EXP4014`, `EXP4017` and `EXP4021` in a v4 project.
 
 ## What runs and what does not
 

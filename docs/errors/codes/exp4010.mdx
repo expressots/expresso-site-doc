@@ -5,9 +5,9 @@ description: "ExpressoTS framework code EXP4010: preset overrides drop security 
 
 # EXP4010: Preset overrides drop security settings
 
-Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off. New in 4.6.1.
+Logged as a warning at every start, in every environment, from 4.6.1 to the last 4.x. **5.0 no longer logs it**: there, the `security` you pass is [merged into the preset's](../../features/middleware.mdx#overriding-a-preset), setting by setting, and a setting you do not name stays.
 
-The `security` you pass to `applyPreset()` takes the place of the preset's as a whole. A setting that the preset has, and yours does not name, is gone.
+In 4.x, the `security` you pass to `applyPreset()` takes the place of the preset's as a whole. A setting that the preset has, and yours does not name, is gone.
 
 ```text
 The overrides of the "api" preset drop its rate limit.
@@ -18,7 +18,7 @@ The overrides of the "api" preset drop its rate limit.
 
 ## Fix
 
-Repeat what you want to keep:
+In 4.x, repeat what you want to keep. In 5.0 this is still right, and no longer needed:
 
 ```typescript
 this.Middleware.applyPreset("api", {

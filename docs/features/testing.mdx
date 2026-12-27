@@ -44,7 +44,7 @@ describe("UserController", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
@@ -79,7 +79,9 @@ const {
 - `env`: environment variables for the test. `NODE_ENV` is always `test`.
 - `port`: 0 by default, which takes a free port.
 - `autoCleanup`: set it to `false` when you call `createTestApp()` inside `beforeAll()`, and call `cleanup()` in `afterAll()`.
-- `shutdown`: with `true`, `cleanup()` also stops what the providers opened, as the next section shows.
+- `shutdown`: on by default since 5.0: `cleanup()` also stops [what the providers opened](#closing-what-the-application-opened). With `false` it only closes the server.
+
+Since 5.0, a mock without a value is refused ([EXP4015](../errors/codes/exp4015.mdx)). So is an application whose class has no container, because mocks and overrides could not reach it ([EXP1014](../errors/codes/exp1014.mdx)).
 
 **Deprecated: `skipModules` and `enableLogging`**
 
@@ -94,21 +96,21 @@ From 4.6.2, requests to `baseUrl` always come from the same client address withi
 
 ### Closing what the application opened
 
-Without `shutdown`, `cleanup()` only closes the HTTP server. A database pool, a timer or a queue connection that a provider opened stays open, and Jest then reports that it did not exit. Since 4.6.1, pass `shutdown: true` to stop the application as a signal does:
+`cleanup()` stops the application as a signal does, so no database pool, timer or queue connection of a provider stays open:
 
 ```typescript
 let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
 beforeAll(async () => {
-    testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
+    testApp = await createTestApp(App, { autoCleanup: false });
 });
 
 afterAll(() => testApp.cleanup());
 ```
 
-`cleanup()` then runs every provider's `shutdown()` and the application's `serverShutdown()`, closes the server and removes its signal handlers. An error in a `shutdown()` is logged with the provider's name. If the start fails, what had started is shut down before `createTestApp()` rejects.
+It runs every provider's `shutdown()` and the application's `serverShutdown()`, closes the server, removes its signal handlers and puts back all of `process.env`. An error in a `shutdown()` is logged with the provider's name. If the start fails, what had started is shut down before `createTestApp()` rejects.
 
-An application without `stop()` is refused with [EXP4015](../errors/codes/exp4015.mdx): update `@expressots/adapter-express` to the version of `@expressots/core`. ExpressoTS 5.0 shuts down by default.
+Until 5.0 this needed `shutdown: true`. If a test of yours must not run these hooks, pass `shutdown: false`. `shutdown: true` for an application without `stop()` is refused with [EXP4015](../errors/codes/exp4015.mdx).
 
 :::tip v5 preview
 From 4.6.0, `createTestApp()` also takes a v5 application: `createTestApp(app)`, answered in process with no port. `autoCleanup` is off there, so call `cleanup()` in `afterAll`. See [Testing](../v5-preview/testing.mdx) in the v5 preview for what differs.
@@ -321,7 +323,8 @@ import { snapshotRequest } from "@expressots/core";
 describe("API Snapshots", () => {
     test("GET /users matches snapshot", async () => {
         await snapshotRequest(testApp).get("/users").expectSnapshot();
-        // Creates snapshot on first run, compares on subsequent runs
+        // Creates the snapshot on the first run, compares on later runs.
+        // Where CI is set, a missing snapshot fails: commit it.
     });
 
     test("POST /users response structure", async () => {
@@ -524,7 +527,7 @@ describe("API Tests", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
@@ -818,6 +821,8 @@ describe("Database Integration", () => {
 });
 ```
 
+`createTestDatabase()` keeps its records in memory. Its `query()` knows simple `SELECT`, `INSERT` and `DELETE` statements. Since 5.0, an `UPDATE` throws [EXP4006](../errors/codes/exp4006.mdx), and so does `attach()` on a test request. To test an upload, call `fetch()` with a `FormData` body on `baseUrl`.
+
 ## Testing Troubleshooting
 
 ### Tests Timing Out
@@ -958,7 +963,7 @@ describe("User API", () => {
     let testApp: Awaited<ReturnType<typeof createTestApp>>;
 
     beforeAll(async () => {
-        testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {

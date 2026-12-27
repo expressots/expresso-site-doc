@@ -1,0 +1,51 @@
+---
+title: "EXP4018: Two versions of v4 in one application"
+description: "ExpressoTS framework code EXP4018: two versions of v4 in one application. What it means and how to fix it."
+---
+
+# EXP4018: Two versions of v4 in one application
+
+Raised as an error, in every environment. The application does not start. New in 5.0.
+
+`@expressots/compat` 5 is installed as `@expressots/core`, and `@expressots/adapter-express` is still below 5. An adapter below 5 brings a core 4 of its own. That core does not read the decorators of the other one, so an `@OnEvent()` handler, for example, would never run.
+
+```text
+@expressots/adapter-express is below 5, beside @expressots/compat 5.
+  Why: It brings a core 4 of its own, which does not read the decorators of this one: an @OnEvent handler would never run.
+  Fix: Set "@expressots/adapter-express" and "@expressots/shared" to "^5.0.0" in package.json and install.
+  Code: EXP4018
+```
+
+## Example
+
+Only core was updated:
+
+```json title="package.json"
+{
+    "dependencies": {
+        "@expressots/adapter-express": "^4.6.3",
+        "@expressots/core": "npm:@expressots/compat@^5.0.0",
+        "@expressots/shared": "^4.6.3"
+    }
+}
+```
+
+## Fix
+
+Update the three packages together, and install:
+
+```json title="package.json"
+{
+    "dependencies": {
+        "@expressots/adapter-express": "^5.0.0",
+        "@expressots/core": "npm:@expressots/compat@^5.0.0",
+        "@expressots/shared": "^5.0.0"
+    }
+}
+```
+
+If the error stays, run `npm ls @expressots/adapter-express`. It shows which version is installed, and which package asks for it.
+
+[`expressots check`](../../cli/check.mdx) fails with this code too, and names both versions.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).
