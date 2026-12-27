@@ -488,9 +488,11 @@ export class App extends AppExpress {
 Use the `add()` method for custom middleware:
 
 ```typescript
+import type { NextFunction, Request, Response } from "express";
+
 // Function middleware
-this.Middleware.add((req, res, next) => {
-    req.requestTime = Date.now();
+this.Middleware.add((req: Request, res: Response, next: NextFunction) => {
+    res.locals.requestTime = Date.now();
     next();
 });
 
@@ -725,24 +727,22 @@ Built-in middleware profiler:
 export class App extends AppExpress {
     async configureServices(): Promise<void> {
         // Enable profiling
-        this.Middleware.enableProfiling();
-        
-        // Add middleware
-        this.Middleware.addBodyParser();
-        this.Middleware.addCors();
+        const profiler = this.Middleware.enableProfiling();
+
+        // Add middleware, wrapped with a name
+        this.Middleware.add(profiler.wrap("audit", audit));
     }
 
-    async postServerInitialization(): Promise<void> {
+    async serverShutdown(): Promise<void> {
         // Access profiler stats
-        const stats = this.Middleware.getProfilerStats();
-        console.log(stats);
-        // {
-        //   "bodyParser": { avgTime: 2.3, callCount: 150, errors: 0 },
-        //   "cors": { avgTime: 0.5, callCount: 150, errors: 0 }
-        // }
+        const stats = this.Middleware.getProfilingStats();
+        console.log(stats?.metrics);
+        // [{ name: "audit", avgExecutionMs: 5.2, totalCalls: 150, errors: 0, ... }]
     }
 }
 ```
+
+The profiler measures the middleware you wrap with `profiler.wrap()`.
 
 ### Pipeline Introspection
 
@@ -775,18 +775,12 @@ Built-in content negotiation with multiple formatters:
 ```typescript
 export class App extends AppExpress {
     async configureServices(): Promise<void> {
-        this.Middleware.addContentNegotiation({
-            defaultFormat: "json",
-            formatters: {
-                json: { enabled: true },
-                xml: { enabled: true },
-                csv: { enabled: true },
-                yaml: { enabled: true },
-            },
-        });
+        this.Middleware.addContentNegotiation();
     }
 }
 ```
+
+The built-in formatters for JSON, XML, CSV, YAML and plain text are always there. See [Content Negotiation](./content-negotiation.mdx) for the options and formatters of your own.
 
 ### Smart Validation
 
