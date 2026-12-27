@@ -55,7 +55,7 @@ const app = micro();
 app.setErrorHandler({ problemJson: true });
 ```
 
-Projects created with `expressots new` call it already, from 4.4.0.
+A v4 project from `expressots new <name> --compat` has this call already.
 
 ### Refusals that follow `problemJson`
 
@@ -96,6 +96,26 @@ This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, 
 - Any other error without a 4xx status is answered with 500 and written to the log. Its message is sent as `detail` outside production only; in production `detail` is `An unexpected error occurred.`
 - An error that is no `AppError` and carries a 4xx status keeps that status. Since 5.0, production sends its message only when the error has `expose: true`, as the errors of `http-errors` with a 4xx status have. Otherwise `detail` is the general text above, `details`, `errorCode` and `validationErrors` are left out, and the log has the whole error. For a body or a path that cannot be read, `detail` is a text of the framework.
 
+### A request that could not be read
+
+A body that the parser refuses is answered with its 4xx status and a fixed text of the framework, whichever error handler of the framework you use. Since 5.0, `setErrorHandler()` without `problemJson` does so too; in 4.x it answered 500.
+
+| The request | Status | The text begins with |
+| --- | --- | --- |
+| Its body is not valid for its `Content-Type`, such as broken JSON | 400 | `The request body could not be parsed.` |
+| Its body cannot be decompressed | 400 | `The request body could not be decompressed.` |
+| Its body is too large | 413 | `The request body is too large.` |
+| Its body did not pass the `verify` function of [`parse()`](../features/middleware.mdx#parse---unified-body-parsing) | The one of the error, or 403 | `The request body did not pass the application's check.` |
+| A parameter in its path cannot be decoded, as in `/users/%zz` | 400 | `The path could not be decoded.` |
+
+Compare the status in a client, not the text. To choose the text that a failed `verify` answers with, throw an `AppError` there: only that keeps its message, `errorCode` and `details`.
+
+The log has one line for each, a warning without a stack. For a body that cannot be parsed, production logs only `entity.parse.failed`:
+
+```text
+Refused POST /orders with 403: entity.verify.failed: No signature
+```
+
 ## Problem types
 
 | Type | Status | Meaning |
@@ -133,6 +153,8 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP1012`](./codes/exp1012.mdx) | A v4 name without v4's package (from 5.0) | Configuration and boot |
 | [`EXP1013`](./codes/exp1013.mdx) | More than one binding matches (from 4.6.1) | Dependency injection |
 | [`EXP1014`](./codes/exp1014.mdx) | The application has no container (from 5.0) | Testing |
+| [`EXP1015`](./codes/exp1015.mdx) | Test request that was never sent (from 5.0) | Testing |
+| [`EXP1016`](./codes/exp1016.mdx) | Entry of a module does nothing (from 5.0) | Dependency injection |
 | [`EXP2001`](./codes/exp2001.mdx) | Request body was not parsed | HTTP and routing |
 | [`EXP2002`](./codes/exp2002.mdx) | Unhandled error in a request handler | HTTP and routing |
 | [`EXP2003`](./codes/exp2003.mdx) | Route not found | HTTP and routing |
@@ -165,6 +187,7 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4018`](./codes/exp4018.mdx) | Two versions of v4 in one application (from 5.0) | Configuration and boot |
 | [`EXP4019`](./codes/exp4019.mdx) | A class extends `GuardCache` (from 5.0) | Configuration and boot |
 | [`EXP4021`](./codes/exp4021.mdx) | No CORS origin is named (from 5.0) | Configuration and boot |
+| [`EXP4022`](./codes/exp4022.mdx) | Compat is installed under core's name (from 5.0) | Configuration and boot |
 
 Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
 

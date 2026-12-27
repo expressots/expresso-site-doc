@@ -1,0 +1,55 @@
+---
+title: "EXP1015: Test request that was never sent"
+description: "ExpressoTS framework code EXP1015: test request that was never sent. What it means and how to fix it."
+---
+
+# EXP1015: Test request that was never sent
+
+Raised as an error by `cleanup()` and `close()` of a [v5 test application](../../v5-preview/testing.mdx). New in 5.0.
+
+A test gave a request something to expect, and did not end it with `.execute()`. The request was not sent, so nothing was checked, and the test passed.
+
+```text
+A test request was never sent, so what the test expects of the answer was not checked.
+  Requested by: GET /users (/app/test/users.spec.ts:12:6)
+  Why: test.request only builds a request: awaiting it does not send it.
+  Fix: end it with .execute(): await test.request.get(path).expectStatus(200).execute().
+  Code: EXP1015
+```
+
+`Requested by` names each such request, with its place in the test.
+
+- **`cleanup()` cleans up first.** Every `shutdown()` has run and the environment is put back when it throws.
+- **A request that expects nothing does not count.** It is not sent either.
+- **The test application of a v4 `App` class does not check this.** There too, only `.execute()` sends a request.
+
+## Example
+
+```typescript title="test/users.spec.ts"
+import { createTestApp, type TestAppResult } from "@expressots/core/testing";
+import { app } from "../src/app";
+
+let test: TestAppResult;
+beforeAll(async () => {
+  test = await createTestApp(app);
+});
+afterAll(() => test.cleanup()); // EXP1015
+
+it("lists the users", async () => {
+  await test.request.get("/users").expectStatus(200); // not sent
+});
+```
+
+## Fix
+
+End the request with `.execute()`:
+
+```typescript title="test/users.spec.ts"
+it("lists the users", async () => {
+  await test.request.get("/users").expectStatus(200).execute();
+});
+```
+
+The test now checks the answer, so it can fail where it passed before. Then the answer is not what the test expects: correct the route or the test.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

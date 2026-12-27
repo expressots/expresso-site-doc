@@ -65,16 +65,16 @@ The code at the end has its own page: see [Framework codes](../errors/index.mdx#
 
 | It fails for | Code |
 | --- | --- |
-| A listed class with routes and no `@controller()` | `EXP1016` |
-| A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | `EXP1016` |
+| A listed class with routes and no `@controller()` | [EXP1016](../errors/codes/exp1016.mdx) |
+| A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | [EXP1016](../errors/codes/exp1016.mdx) |
 | A constructor that asks for something: v5 gives it `undefined`. Use [`inject()`](../v5-preview/application.mdx) | [EXP1002](../errors/codes/exp1002.mdx) |
 | A `status` of a route that is not from 200 to 599 | [EXP4006](../errors/codes/exp4006.mdx) |
-| `@expressots/compat` installed in the place of `@expressots/core`, as an install can leave it after [an upgrade](./upgrade.mdx#which-core-the-project-gets). The message has the command that corrects it | `EXP4022` |
+| `@expressots/compat` installed in the place of `@expressots/core`, as an install can leave it after [an upgrade](./upgrade.mdx#which-core-the-project-gets). The message has the command that corrects it | [EXP4022](../errors/codes/exp4022.mdx) |
 
 | It passes with a warning for | Code |
 | --- | --- |
 | A controller that no module lists, also when no file imports it: its routes answer 404 | [EXP4002](../errors/codes/exp4002.mdx) |
-| A controller without a route, a factory that gives a promise, a key that no provider has | `EXP1016` |
+| A controller without a route, a factory that gives a promise, a key that no provider has | [EXP1016](../errors/codes/exp1016.mdx) |
 | Routes that change data and have no guard, when the application has `authenticate` | none |
 
 An unlisted controller passes because the project may hold another application. Test files and controllers still on v4 are left out.

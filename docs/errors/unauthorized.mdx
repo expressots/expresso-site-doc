@@ -15,6 +15,7 @@ The request carries no credentials, or credentials that are not valid.
 ## When it is sent
 
 - A handler, guard or middleware throws `AppError.unauthorized(message?)`. The default message is `Unauthorized`.
+- A [guard](../features/guards.mdx#what-a-refusal-says) refuses a caller who is not signed in. The message is `Authentication required`. Since 5.0, the guards for a role, a permission, a policy or an owner do so too.
 - Any error that carries the status 401 and is meant for the client.
 
 ```json
