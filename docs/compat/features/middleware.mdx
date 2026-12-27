@@ -179,6 +179,29 @@ this.Middleware.static({
 });
 ```
 
+With `spa: true`, every request that no file matches gets the index file, also one for a route of your controllers, and also when you set `prefix`. Use it only in an application without routes of its own.
+
+Beside controllers, serve the files without `spa`, and give the single-page application a path of its own:
+
+```typescript title="app.ts"
+this.Middleware.static({ path: "./dist", prefix: "/app" });
+```
+
+```typescript title="pages.controller.ts"
+import { readFile } from "node:fs/promises";
+import { controller, Get } from "@expressots/adapter-express";
+
+@controller("/app")
+export class PagesController {
+    @Get("/*path")
+    page() {
+        return readFile("./dist/index.html", "utf8");
+    }
+}
+```
+
+Build the single-page application with `/app/` as its base path. To have it at `/`, let the web server in front answer its paths.
+
 ### logger() - Pluggable Logging
 
 ```typescript
