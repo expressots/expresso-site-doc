@@ -1,0 +1,57 @@
+---
+title: "EXP4021: No CORS origin is named"
+description: "ExpressoTS framework code EXP4021: no CORS origin is named. What it means and how to fix it."
+---
+
+# EXP4021: No CORS origin is named
+
+Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off. New in 5.0.
+
+`this.Middleware.security()`, or a preset, sets up CORS, and nothing says which websites may call the application. From 5.0 that allows no other website. Until 5.0 it allowed every one.
+
+```text
+Browsers refuse other websites the answers of this application: no CORS origin is named.
+  Why: this.Middleware.security(), or a preset, was given no cors.origin, and since 5.0 that allows no other origin. Pages of the application's own origin, and callers that are not browsers, are not affected.
+  Fix: name the websites, in the call that is there: this.Middleware.security({ cors: { origin: ["https://app.example.com"] } }), or for a preset this.Middleware.applyPreset("api", { security: { cors: { origin: ["https://app.example.com"] } } }). In place of security("api"), add rateLimit: true to keep its limit. If no other website calls the application, write cors: false there.
+  Code: EXP4021
+```
+
+The warning also comes when `cors.origin` is `undefined`, for example because the environment variable it is read from is not set. The `Why` line then says so.
+
+## Example
+
+```typescript title="app.ts"
+async configureServices(): Promise<void> {
+    this.Middleware.applyPreset("api"); // EXP4021
+}
+```
+
+## Fix
+
+Name the websites that call the application from a browser. An origin is the scheme, the host and the port, with no path:
+
+```typescript title="app.ts"
+async configureServices(): Promise<void> {
+    this.Middleware.applyPreset("api", {
+        security: { cors: { origin: ["https://app.example.com"] } },
+    });
+}
+```
+
+The preset's headers and its rate limit stay.
+
+| The application | Write |
+| --------------- | ----- |
+| Is called by your front end on another origin | `cors: { origin: ["https://app.example.com"] }` |
+| Is called with cookies from that front end | `cors: { origin: ["https://app.example.com"], credentials: true }` |
+| Is called by no other website | `cors: false` |
+| Is a public API for every website, without cookies | `cors: true` |
+| Has `security("api")` | `security({ cors: { origin: [...] }, rateLimit: true })` |
+
+With `applyPreset()`, the presets `development`, `microservice` and `minimal` do not warn: `development` accepts every origin, and the other two set up no CORS. `production` allows no other origin on purpose, so it does not warn either.
+
+CORS decides which websites may read an answer. It does not stop a simple request, such as a form post, from arriving. A login with cookies still needs [`SameSite`](../../features/middleware.mdx#cors-origins).
+
+[`expressots check`](../../cli/check.mdx) lists this warning with its code, and does not fail because of it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

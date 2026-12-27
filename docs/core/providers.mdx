@@ -285,7 +285,7 @@ This matches the **Send verification email** flow from the [Use cases](./usecase
 | `@provide(Provider)` | Request (default) | Services that keep no state |
 | `@provideSingleton(Provider)` | Singleton | DB pools, config, shared clients |
 | `@provideTransient(Provider)` | Transient | New instance on every injection |
-| `@provideInScope(Provider, "name")` | Custom named scope | [Not for new code](#custom-scopes-with-provideinscope): all requests share the instance |
+| `@provideInScope(Provider, "name")` | Custom named scope | None: [refused since 5.0](#custom-scopes-with-provideinscope) |
 
 ```typescript
 import {
@@ -308,9 +308,7 @@ Use `@provideSingleton()` for providers implementing `IBootstrap` or `IShutdown`
 
 ### Custom scopes with `@provideInScope()`
 
-`@provideInScope(Provider, "name")` makes one instance for the whole application, until [`globalScopeRegistry.clearScope("name")`](./di.mdx#scope-registry) is called. All requests and all users share it, so do not keep in it what belongs to one user, customer or transaction.
-
-It is deprecated since 4.6.1, and the start names each provider that has a custom scope ([`EXP4013`](../errors/codes/exp4013.mdx)). Use `@provideSingleton()`, and pass the tenant's id to its methods:
+Since 5.0, `@provideInScope(Provider, "name")` stops the start ([`EXP4013`](../errors/codes/exp4013.mdx)). It gives one instance for the whole application, shared by all requests and all users, and not one for each tenant or user. Use `@provideSingleton()`, and pass the tenant's id to its methods:
 
 ```typescript title="One service for all tenants"
 import { inject, provideSingleton, RequireAuthentication, type Principal } from "@expressots/core";
@@ -347,8 +345,6 @@ export class SettingsController {
 ```
 
 Your [`AuthProvider`](../features/authorization.mdx#the-authprovider-contract) puts `tenantId` in the principal's `details`, from the verified token. For the tenant a guard reads, see [Your own tenant and session](../features/authorization.mdx#your-own-tenant-and-session).
-
-Custom scope names must not conflict with the built-in names (`"Singleton"`, `"Request"`, `"Transient"`). Using a built-in name throws an error at startup.
 
 ### Provider source tracking
 
@@ -632,7 +628,7 @@ describe("ConnectionPoolProvider", () => {
 3. **Add `IMetrics`** for providers you need to monitor (connection pools, caches)
 4. **Use `IConfigurable`** to validate required settings before opening connections
 5. **Use `@provideSingleton()`** for shared connections and lifecycle hooks
-6. **Pass the tenant's id** to the methods of a singleton, and do not use `@provideInScope()` in new code
+6. **Pass the tenant's id** to the methods of a singleton, and do not use `@provideInScope()`: it stops the start
 7. **Mark source** as `"external"` when building publishable provider packages
 8. **Define interfaces** when you need swappable implementations in tests
 9. **Publish with semver** — follow **[provider package guide](../guides/provider-package.mdx)** for npm releases

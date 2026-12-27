@@ -16,7 +16,7 @@ In v4 the route sends its answer itself, and the interceptor does not hold it:
 - **Something must answer the request.** An interceptor calls `next.handle()`, throws an error, or answers with `context.getResponse()`. If it does none of these, the caller waits for an answer that never comes.
 - **It runs before the guards of the route.** An answer it sends itself goes to every caller, whatever the guards would decide. Do that only on routes without guards.
 - **It does not see what the handler throws.** `next.handle()` does not reject: the error goes to the [exception filters](./exception-filters.mdx).
-- **`next.handle()` does not say when the answer is ready.** On a route without guards the answer is already sent when it is done, and setting a header then throws. On a route with guards it is done before the guards have decided. Set headers before you call it, and use the response's `finish` event for what comes after the answer.
+- **`next.handle()` does not say when the answer is ready.** It is done when the guards and the handler are, on every route since 5.0. By then the answer is already sent, and setting a header throws. Set headers before you call it, and use the response's `finish` event for what comes after the answer.
 
 | You want to | Put it in |
 |---|---|
@@ -125,7 +125,7 @@ Interceptors run by priority, the lowest number first. Each one's `next.handle()
 @Interceptor({ priority: 10 }) // Runs second
 ```
 
-A `priority` field in the class always counts, also for an instance such as `new TenantInterceptor()`:
+For an instance that you make with `new`, you can also give the number in a `priority` field. The field counts before the number in `@Interceptor()`:
 
 ```typescript
 export class TenantInterceptor implements IInterceptor {
@@ -134,18 +134,12 @@ export class TenantInterceptor implements IInterceptor {
 }
 ```
 
-The number in `@Interceptor()` counts only for classes the container has when `setupInterceptorsForExpress()` runs. Since 4.6.1, [EXP4017](../errors/codes/exp4017.mdx) names a number that is not read, where the order differs because of it. Without a number, an interceptor runs as 100.
+Since 5.0, the number in `@Interceptor()` always counts. In 4.x it was sometimes not read, so check the order when you upgrade. Without a number, an interceptor runs as 100.
 
-On a route without guards, the code after `await next.handle()` runs in the opposite order:
-
-```
-Request → before (5) → before (10) → handler, answer sent → after (10) → after (5)
-```
-
-On a route with guards, that code runs before the guards have decided:
+The code after `await next.handle()` runs in the opposite order, when the guards and the handler are done:
 
 ```
-Request → before (5) → before (10) → after (10) → after (5) → guards → handler, answer sent
+Request → before (5) → before (10) → guards → handler, answer sent → after (10) → after (5)
 ```
 
 ---
@@ -310,13 +304,13 @@ The condition runs on each request and can be async. Interceptors in `pipeInterc
 
 ## Built-In Interceptors
 
-| Interceptor | On a route without guards | On a route with guards |
-| --- | --- | --- |
-| `LoggingInterceptor` | Logs the start, the end and the time at debug level | The end and the time are logged before the handler runs |
-| `PerformanceInterceptor` | Records the time [per route](#performance-interceptor) in `PerformanceInterceptorService`, and warns above 1000 ms | Records about 0 ms, and does not warn |
-| `TimeoutInterceptor` | Answers 408 when the handler takes longer than `timeout` (30000 ms) | Has no effect on the handler |
+| Interceptor | What it does |
+| --- | --- |
+| `LoggingInterceptor` | Logs the start, the end and the time at debug level |
+| `PerformanceInterceptor` | Records the time [per route](#performance-interceptor) in `PerformanceInterceptorService`, and warns above 1000 ms |
+| `TimeoutInterceptor` | Answers 408 when the guards and the handler together take longer than `timeout` (30000 ms) |
 
-All three wait for `next.handle()`, so use them on routes without guards. Elsewhere, log and measure with the [`finish` event](#1-create-an-interceptor). After a 408 the handler still runs to its end: the timeout ends the wait, not the work.
+Since 5.0, all three also work on routes with guards, and the time of the guards counts. After a 408 the handler still runs to its end: the timeout ends the wait, not the work.
 
 Since 4.6.1, it is enough to name one on the route or the controller. Before, `LoggingInterceptor` and `PerformanceInterceptor` also needed `builtIn: { performance: true, logging: true }` in `setupInterceptorsForExpress()`.
 
@@ -369,7 +363,7 @@ export class ReportController {
 }
 ```
 
-Three options have no effect and are deprecated:
+Three options never had an effect, and 5.0 removed them:
 
 | Option | Instead |
 | --- | --- |
@@ -478,8 +472,6 @@ describe("Interceptors E2E", () => {
 });
 ```
 
-Test an interceptor on a route with guards as well, if you use it there.
-
 ---
 
 ## Troubleshooting
@@ -489,10 +481,9 @@ Test an interceptor on a route with guards as well, if you use it there.
 | The request gets no answer | The interceptor returns without calling `next.handle()` | Call it, throw an `AppError`, or answer with `context.getResponse()` |
 | The caller does not get what the interceptor returns | The route sends the handler's value | [Shape the answer](#shaping-the-answer) in the handler |
 | `ERR_HTTP_HEADERS_SENT` in the log | A header is set after `await next.handle()` | [Set it before the answer is sent](#response-headers) |
-| The time is about 0 ms | The route has guards | Use the [`finish` event](#1-create-an-interceptor) |
+| The start stops with [EXP4017](../errors/codes/exp4017.mdx) | A route names something that is no interceptor, or an import that is `undefined` | Pass a class or an instance with `intercept()`, and break the circular import |
 | The interceptor does not run | No route names it | Add `@UseInterceptors()` to the controller or the method |
 | What the interceptor injects is `undefined`, and the start logs [EXP4017](../errors/codes/exp4017.mdx) | The container does not have the class | With `@injectable()` on the class, add `customInterceptors: [X]` to `setupInterceptorsForExpress()` in `configureServices()`. Without `@injectable()`, add `@provide(X)` to the class. If `undefined` is meant, add `@optional()` to the parameter |
-| The interceptors run in another order than their numbers say | The number in `@Interceptor()` is [not read](#execution-order) | Write a `priority` field in the class |
 | No interceptor runs, and the start says why | `Logger` is bound a second time | Replace the framework's with `container.rebind(Logger)` |
 
 ---

@@ -250,7 +250,7 @@ void bootstrap(App);
 ```
 
 - **`loadEnvSync()`** is the recommended way to load `.env` files. It has a file of its own, which `main.ts` imports first, so every other file sees `.env`, also in a constant at its top. The empty line keeps the import first when an editor sorts the imports. By default it loads `.env`, `.env.local`, `.env.${NODE_ENV}.local` and `.env.${NODE_ENV}`, and the last file that sets a variable wins: no arguments needed.
-- **`bootstrap(App)`** instantiates the `AppExpress` subclass, runs the lifecycle hooks (`globalConfiguration` → `configureServices` → `postServerInitialization`), starts the HTTP server, and wires up graceful shutdown on `SIGINT` / `SIGTERM`.
+- **`bootstrap(App)`** instantiates the `AppExpress` subclass, runs `globalConfiguration`, `configureServices` and the providers' `bootstrap()`, starts the HTTP server, runs `postServerInitialization`, and wires up graceful shutdown on `SIGINT` / `SIGTERM`.
 
 If you don't call `loadEnvSync()` and don't pass an `envFileConfig` option to `bootstrap()`, **no `.env` files are read**: only the variables already in `process.env` (the deployment platform, Docker secrets, CI runner, etc.). This is intentional: it keeps containerized and CI deployments fast and predictable. See [Bootstrap → Environment file loading](./bootstrap.mdx#environment-file-loading) for the full opt-in matrix.
 
@@ -286,8 +286,8 @@ export class App extends AppExpress {
 | --- | --- | --- |
 | `globalConfiguration` | Once, before DI is built | `setGlobalRoutePrefix`, banner customisation |
 | `configureServices` | Once, after DI is built, before `listen()` | `Middleware.applyPreset(…)`, `setupInterceptorsForExpress(…)`, `setupEventSystemForExpress(…)`, `setupAuthorizationForExpress(…)` |
-| `postServerInitialization` | Once, when the port is open; [an error ends the start](./app-provider.mdx#postserverinitialization-errors) | warm caches, log readiness, register health probes |
-| `serverShutdown` | On `SIGINT` / `SIGTERM` | drain queues, close DB connections, flush logs |
+| `postServerInitialization` | Once, when the port is open; [an error ends the start](./app-provider.mdx#postserverinitialization-errors) | log readiness, call the application's own address. What must be ready before the first request goes in a provider's [`bootstrap()`](./lifecycle.mdx#ibootstrap-interface) |
+| `serverShutdown` | On `SIGINT` / `SIGTERM`, after the requests in progress | drain queues, close DB connections, flush logs |
 
 See [Lifecycle Hooks](./lifecycle.mdx) for a deep dive.
 

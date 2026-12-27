@@ -421,7 +421,7 @@ Bootstrap provides different error handling behaviors depending on which lifecyc
 |------|----------------|--------|-------------|
 | `globalConfiguration()` | ❌ **Fails immediately** | Bootstrap crashes | Fatal configuration errors |
 | `configureServices()` | ❌ **Fails immediately** | Bootstrap crashes | Critical service setup |
-| `postServerInitialization()` | ❌ **Logs error and rejects** | Bootstrap crashes, with the port already open | Startup tasks that need the open port |
+| `postServerInitialization()` | ❌ **Logs error and rejects** | Bootstrap crashes, and the port is closed again | Startup tasks that need the open port |
 | `serverShutdown()` | ⚠️ **Logs error** | Shutdown continues, exit code 1 | Best-effort cleanup |
 
 **Example - globalConfiguration() error:**
@@ -462,7 +462,7 @@ export class App extends AppExpress {
 }
 ```
 
-The port is already open when this hook runs, so a caller that catches the rejection must end the process itself. Give optional work (metrics, monitoring) a `try`/`catch` of its own: see [`postServerInitialization()` errors](./app-provider.mdx#postserverinitialization-errors).
+The port is open when this hook runs, and it is closed again when the hook fails. Give optional work (metrics, monitoring) a `try`/`catch` of its own: see [`postServerInitialization()` errors](./app-provider.mdx#postserverinitialization-errors).
 
 :::tip Best Practice
 **Fail fast** for critical dependencies in `configureServices()`:
@@ -494,7 +494,7 @@ bootstrap(App, { port: -1 });
 // ❌ Error: Port must be between 0 and 65535
 ```
 
-**A port that cannot be opened**, for example because another process took it: `listen()` rejects. From 4.6.2, the start ends there: `postServerInitialization()` and the providers' `bootstrap()` do not run, and no banner is printed. See [Port Already in Use](#port-already-in-use).
+**A port that cannot be opened**, for example because another process took it: `listen()` rejects. The start ends there: `postServerInitialization()` does not run, and no banner is printed. See [Port Already in Use](#port-already-in-use).
 
 **Missing required environment variables:**
 
@@ -586,22 +586,12 @@ describe("API Tests", () => {
 });
 ```
 
-**Graceful shutdown pattern:**
+**Graceful shutdown:**
+
+`bootstrap()` handles `SIGTERM` and `SIGINT` itself: it closes the port, finishes the requests in progress and runs the [shutdown hooks](./lifecycle.mdx#shutdown-sequence). Add no handler of your own. All of it has 10 seconds together. To give it longer:
 
 ```typescript
-const server = await bootstrap(App);
-
-// Handle shutdown signals
-process.on("SIGTERM", async () => {
-    console.log("Shutting down gracefully...");
-    const httpServer = await server.getHttpServer();
-
-    httpServer.close(async () => {
-        // serverShutdown() hook called automatically
-        console.log("Server closed");
-        process.exit(0);
-    });
-});
+await bootstrap(App, { shutdown: { timeout: 30_000 } });
 ```
 
 **Timeout-safe cleanup:**
@@ -1060,7 +1050,7 @@ ExpressoTS recognizes these environments: `development`, `staging`, `production`
 └─────────────────────────────────────────────────────┘
 ```
 
-Since 4.6.1, an application that you start with `listen()` and without `bootstrap()` follows `NODE_ENV` too. With `NODE_ENV=production` it runs as production. `NODE_ENV=test` still counts as `development` there, until 5.0, unless `listen()` [runs the hooks first](./lifecycle.mdx#ready-before-the-port-opens).
+Since 4.6.1, an application that you start with `listen()` and without `bootstrap()` follows `NODE_ENV` too. With `NODE_ENV=production` it runs as production. From 5.0, `NODE_ENV=test` counts there as well.
 
 ---
 
@@ -1102,7 +1092,7 @@ The framework **automatically adjusts** based on environment. You don't need to 
 
 **What you get:**
 
--   Generic error messages (security)
+-   The text of an `AppError`, or of an error with `expose: true`. Any other error gets the general text, also one with a 4xx status
 -   ❌ No stack traces in response
 -   Stack traces still logged server-side
 -   Internal details protected
@@ -1448,10 +1438,11 @@ The `bootstrap()` function orchestrates application startup through 8 sequential
                      │
 ┌────────────────────▼─────────────────────────────────────┐
 │ Phase 8: Server Startup                                  │
+│ ├─ Set up graceful shutdown handlers (SIGTERM, etc.)     │
 │ ├─ Call App.globalConfiguration() (sync)                 │
 │ ├─ Call App.configureServices() (async)                  │
+│ ├─ Run the providers' bootstrap() (async)                │
 │ ├─ Bind to port (with retry on EADDRINUSE)               │
-│ ├─ Set up graceful shutdown handlers (SIGTERM, etc.)     │
 │ ├─ Call App.postServerInitialization() (async)           │
 │ └─ Display startup banner                                │
 │                                                           │

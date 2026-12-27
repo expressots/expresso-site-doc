@@ -56,7 +56,7 @@ Scopes control how many instances of a class the container creates:
 | `@provide(Class)` | Request | One instance per lookup in the container (default) |
 | `@provideSingleton(Class)` | Singleton | One instance for the entire application lifetime |
 | `@provideTransient(Class)` | Transient | New instance on every injection |
-| `@provideInScope(Class, "name")` | Custom | One instance for the entire application, until its scope is cleared. [Not for new code](#custom-scope) |
+| `@provideInScope(Class, "name")` | Custom | [Refused since 5.0](#custom-scope) |
 
 ### Request scope (default)
 
@@ -97,11 +97,9 @@ export class CorrelationId {
 
 ### Custom scope
 
-`@provideInScope(Class, "name")` makes one instance for the whole application. All requests and all users share it, so do not keep in it what belongs to one user, customer or transaction.
+Since 5.0, a provider with a custom scope, such as `@provideInScope(Class, "name")`, stops the start ([`EXP4013`](../errors/codes/exp4013.mdx)). Such a scope has one instance for the whole application, shared by all requests and all users, and not one for each tenant or user.
 
-It is deprecated since 4.6.1, and the start names each provider that has a custom scope ([`EXP4013`](../errors/codes/exp4013.mdx)). Use `@provideSingleton()`, and pass the tenant's id to its methods: see [the example](./providers.mdx#custom-scopes-with-provideinscope).
-
-Custom scope names must not conflict with built-in names (`"Singleton"`, `"Request"`, `"Transient"`). Using a built-in name throws an error at startup.
+Use `@provideSingleton()`, and pass the tenant's id to its methods: see [the example](./providers.mdx#custom-scopes-with-provideinscope).
 
 ## The `@Provider` decorator
 
@@ -195,7 +193,7 @@ export class UserRepository extends Repository {
 
 Do not extend a class from a library: hold it in a field, as `private readonly cache = new LRUCache({ max: 100 })`. Otherwise the application stops at startup with [`EXP1002`](../errors/codes/exp1002.mdx).
 
-`@unmanaged()` is meant for the constructor it is written in, but in 4.x a derived class without parameter decorators inherits it. In a derived class with its own constructor, write `@inject()` on each parameter, or `@unmanaged()` on one that is meant to be `undefined`. In 4.x a parameter with neither is `undefined` where the base class has `@unmanaged()`, even if its type is bound, or gets the argument meant for the parameter after it. Since 4.6.1 development names it, and 5.0 will refuse it.
+`@unmanaged()` counts for the constructor it is written in. In a derived class with its own constructor, write `@inject()` on each parameter, or `@unmanaged()` on one that is meant to be `undefined`. Since 5.0, a class stops the start with [`EXP1002`](../errors/codes/exp1002.mdx) when its arguments would come in the wrong places: a parameter with neither below a base class that has `@unmanaged()`, or an `@unmanaged()` of its own before a parameter the container fills.
 
 ## Controller scope
 
@@ -302,7 +300,7 @@ class ServiceB {
 
 ## Scope registry
 
-`globalScopeRegistry` holds the instances of `@provideInScope()` classes, in one store per scope name:
+`globalScopeRegistry` holds the instances of custom scopes, in one store per scope name. An application has none since 5.0, because [custom scopes are refused](#custom-scope). A container you make yourself can have them:
 
 ```typescript
 import { globalScopeRegistry } from "@expressots/core";
@@ -327,7 +325,7 @@ Do not call `clearScope()` while requests run, for example to change the tenant.
 1. **Prefer Request scope** for most services — it is stateless and scales naturally with concurrent requests.
 2. **Use Singleton** for shared infrastructure — database pools, caches, configuration, and providers with `IBootstrap` / `IShutdown`.
 3. **Use Transient sparingly** — every injection creates a new instance, which has a performance cost.
-4. **Do not use `@provideInScope()` in new code**: all requests share its instance. Use `@provideSingleton()`, and pass the tenant's id to its methods.
+4. **Do not use `@provideInScope()`**: it stops the start. Use `@provideSingleton()`, and pass the tenant's id to its methods.
 5. **Inject by class** rather than string tokens when possible for type safety.
 6. **Use `LazyServiceIdentifier`** to break circular dependencies rather than restructuring your entire architecture.
 7. **Inspect bindings** during development with `container.getFormattedBindingsView()` or `container.introspect()` to verify scopes are correct.

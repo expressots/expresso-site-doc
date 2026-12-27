@@ -262,7 +262,7 @@ Read `response.status` instead. To answer errors your own way in a `micro()` app
 | v4 | v5 preview |
 | -- | ---------- |
 | `this.Middleware.security()`, or the `api` preset | `secureHeaders()` and `cors({ origin })` in `createApp()`'s `middleware` |
-| CORS for any origin, unless you name some | `origin` has to be written |
+| No other website until `cors.origin` names it (in 4.x: every one) | `origin` has to be written |
 | helmet's defaults, HSTS and CSP among them | Four headers; HSTS and CSP when you give them a value |
 | The preset's rate limit, for the whole application | [`rateLimit()`](#rate-limit) on the routes that need it, or your proxy's |
 | `this.Middleware.logger()`, or the preset's | [`requestLog()`](#request-log) |

@@ -39,8 +39,8 @@ Start the application once with the settings of production as well. Some changes
 
 | You see | What to do |
 | --- | --- |
-| EXP1012, or a compile error at an import from `@expressots/core` | The line for `@expressots/core` is not the one above. Correct it and install again. |
-| EXP4018 | The adapter is older than 5. Set `@expressots/adapter-express` to `^5.0.0`. |
+| [EXP1012](../errors/codes/exp1012.mdx), or a compile error at an import from `@expressots/core` | The line for `@expressots/core` is not the one above. Correct it and install again. |
+| [EXP4018](../errors/codes/exp4018.mdx) | The adapter is older than 5. Set `@expressots/adapter-express` to `^5.0.0`. |
 
 :::caution A library that contains only providers gets no message
 `@provide()` and `@provideSingleton()` exist in both APIs. A package that uses nothing else therefore compiles without the line above, and nothing names the mistake. Its providers are then registered for v5 only, and a 4.x application does not find them. Check the `package.json` of each such library yourself.
@@ -62,9 +62,11 @@ async configureServices(): Promise<void> {
 }
 ```
 
-- **Nothing is named:** the log says so at every start, with the code EXP4021. It also does when `origin` comes from a variable that is not set.
+- **Nothing is named:** the log says so at every start, with the code [EXP4021](../errors/codes/exp4021.mdx). It also does when `origin` comes from a variable that is not set.
 - **A public API** that every website may read: set `cors: true`.
 - **The presets `relaxed` and `development`** accept every website.
+
+[CORS origins](../features/middleware.mdx#cors-origins) has the details, also for a login with cookies.
 
 ### A provider that calls its own application
 
@@ -166,7 +168,7 @@ Request and transient scope work as before.
 - **`SecurityContext`, `ISecurityContext`, `PermissionPreloaderMiddleware` and `defaultAuthorizationConfig` are gone.** Load the permissions in `getUser()` and answer in the principal's `hasPermission()`: see [the `AuthProvider` contract](../features/authorization.mdx#the-authprovider-contract).
 - **The options `enableCaching`, `enablePreloading`, `scopeExtractors` and `defaultGuardPriority` are gone.** They had no effect. Remove them. In JavaScript, a warning in development names each and what replaces it.
 - **A subclass of `PermissionGuard` that the container makes** now asks the principal. It refused everybody in 4.x. Check who `hasPermission()` lets in before you deploy.
-- **A class that extends `GuardCache` and overrides a method** stops the start with EXP4019. Implement `IGuardCache` instead: see [Guard caching](../features/guards.mdx#guard-caching).
+- **A class that extends `GuardCache` and overrides a method** stops the start with [EXP4019](../errors/codes/exp4019.mdx). Implement `IGuardCache` instead: see [Guard caching](../features/guards.mdx#guard-caching).
 
 ### Validation
 
@@ -181,7 +183,7 @@ Request and transient scope work as before.
 
 ### Tests
 
-- **Test helpers that cannot do what you ask now throw:** `attach()` and an SQL `UPDATE` ([EXP4006](../errors/codes/exp4006.mdx)), a mock without a value ([EXP4015](../errors/codes/exp4015.mdx)), and an application without a container (EXP1014). Follow the `Fix:` line of the message.
+- **Test helpers that cannot do what you ask now throw:** `attach()` and an SQL `UPDATE` ([EXP4006](../errors/codes/exp4006.mdx)), a mock without a value ([EXP4015](../errors/codes/exp4015.mdx)), and an application without a container ([EXP1014](../errors/codes/exp1014.mdx)). Follow the `Fix:` line of the message.
 - **A missing snapshot fails the test when `CI` is set.** Commit your snapshot files.
 - **`cleanup()` and `close()` put back all of `process.env`**, also `NODE_ENV` and what the application set. Set what the next test needs in its own `env`.
 - **`cleanup()` and `close()` run `shutdown()` of the providers and `serverShutdown()`.** If a test must not do that, use `createTestApp(App, { shutdown: false })`.

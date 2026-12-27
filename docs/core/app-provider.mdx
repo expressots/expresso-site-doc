@@ -4,8 +4,6 @@ title: App
 description: The App class is the core of an ExpressoTS application.
 ---
 
-import imgAppLifecycle from "./img/app-life-cycle.png";
-
 # Application
 
 The `App` class is the core of an ExpressoTS application, managing server creation, configuration, and lifecycle.
@@ -108,8 +106,9 @@ async configureServices(): Promise<void> {
 postServerInitialization(): void | Promise<void>
 ```
 
-Execute actions after the server has started and is ready to handle requests. Use this for operations
-that require an operational server, such as database connections, environment checks, or background task initialization.
+The last step of the start. Every provider's `bootstrap()` has ended, and the port is open. Use this for what needs the open port,
+such as a request to the application's own address. What must be ready before the first request, such as a database connection,
+belongs in a provider's [`bootstrap()`](./lifecycle.mdx#ibootstrap-interface).
 
 **Example:**
 
@@ -146,13 +145,20 @@ async serverShutdown(): Promise<void> {
 
 ## Hooks execution order
 
-<div style={{ textAlign: "center" }}>
-    <img
-        src={imgAppLifecycle}
-        style={{ width: "100%", maxWidth: "960px" }}
-        alt="Application lifecycle hooks and framework events"
-    />
-</div>
+```mermaid
+flowchart TD
+    A["bootstrap(App)"] --> B["globalConfiguration()"]
+    B --> C["Container and modules"]
+    C --> D["configureServices()"]
+    D --> E["bootstrap() of every provider"]
+    E --> F["The port opens"]
+    F --> G["postServerInitialization()"]
+    G --> H["Application running"]
+    H -->|"SIGTERM, SIGINT"| I["The port closes, requests in progress are finished"]
+    I --> J["shutdown() of every provider"]
+    J --> K["serverShutdown()"]
+    K --> L["Process ends"]
+```
 
 ---
 
@@ -166,7 +172,7 @@ Each lifecycle hook has specific error handling behavior optimized for its role 
 |------|----------------|------------------|----------|
 | `globalConfiguration()` | ❌ **Throws & stops** | Bootstrap fails | Critical global settings |
 | `configureServices()` | ❌ **Throws & stops** | Bootstrap fails | Essential services setup |
-| `postServerInitialization()` | ❌ **Logs & rejects** | Bootstrap fails, with the port already open | Work that needs the open port |
+| `postServerInitialization()` | ❌ **Logs & rejects** | Bootstrap fails, and the port is closed again | Work that needs the open port |
 | `serverShutdown()` | ⚠️ **Logs & continues** | Shutdown continues, exit code 1 | Best-effort cleanup |
 
 ### `globalConfiguration()` Errors
@@ -262,13 +268,13 @@ export class App extends AppExpress {
         // ❌ Error logged, bootstrap(App) rejects
         throw new Error("Background job scheduler failed");
         
-        // The providers' bootstrap() does not run
+        // The port is closed again
         // Process exits with code 1, unless the caller catches the rejection
     }
 }
 ```
 
-The port opens before this hook runs. A caller that catches the rejection must end the process itself: until then, the server keeps answering requests.
+The port is open when this hook runs. When the hook fails, the port is closed again.
 
 **When to throw:**
 - The application cannot work without what failed
@@ -529,18 +535,15 @@ await this.Middleware.render({
 
 See **[Render Engine documentation](../features/render.mdx)** for the complete guide.
 
-### `setEngine()` <span style={{color: '#FF9800'}}>Deprecated</span>
+### `setEngine()`
 
-:::warning
-`setEngine()` is deprecated. Use `this.Middleware.render()` instead. Will be removed in v5.0.0.
-:::
+`setEngine()` is gone in 5.0. Use `this.Middleware.render()`:
 
 ```typescript
-// Migration
-// Before (deprecated)
+// Before
 this.setEngine(RenderEngine.Engine.EJS, { viewsDir: "views" });
 
-// After (recommended)
+// After
 await this.Middleware.render({ engine: "ejs", viewsDir: "views" });
 ```
 
@@ -824,8 +827,12 @@ ExpressoTS automatically handles graceful shutdown with customizable behavior:
 **Connection Management:**
 
 -   Automatic tracking of active connections
--   Force-close timeout: 5000ms (configurable)
+-   The port closes first, and requests in progress are finished: 8 of the 10 seconds a stop has
+-   Then the shutdown hooks run. Raise the 10 seconds with `bootstrap(App, { shutdown: { timeout: 30_000 } })`
+-   A second signal ends the process at once
 -   Immediate cleanup of idle keep-alive connections
+
+[Lifecycle Hooks](./lifecycle.mdx#shutdown-sequence) has the whole order.
 
 **Port Management (Hot Reload):**
 

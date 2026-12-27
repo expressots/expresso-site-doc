@@ -58,7 +58,7 @@ Without a port of its own, the second application runs on without Studio, and sa
 
 ## Prerequisites
 
-- Studio activates **only** in development. Make sure `NODE_ENV` is `development` or unset.
+- Studio activates **only** in development. Make sure `NODE_ENV` is `development`, or not set in a project on v4's API. In a v5 project it must be `development`: not set counts as production since 5.0. `expressots dev` sets it.
 - `@expressots/studio-agent` must be installed as a devDependency of your app. If it's missing, the agent never starts and you'll see an empty UI. See [Studio Installation](../studio/installation.mdx) for the full activation rules.
 
 ## See also

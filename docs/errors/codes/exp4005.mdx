@@ -24,12 +24,11 @@ List the origins you trust:
 this.Middleware.applyPreset("api", {
     security: {
         cors: { origin: ["https://app.example.com"], credentials: true },
-        rateLimit: { windowMs: 60_000, max: 100 },
     },
 });
 ```
 
-Your `security` [takes the place of the preset's](../../features/middleware.mdx#overriding-a-preset), so name the rate limit too, or the start warns with [`EXP4010`](./exp4010.mdx).
+The preset's other settings, such as its rate limit, [stay as they are](../../features/middleware.mdx#overriding-a-preset).
 
 If no other site sends cookies to your API, remove `credentials: true` instead. Without an `origin`, `credentials: true` has no effect.
 

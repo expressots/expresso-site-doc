@@ -179,7 +179,7 @@ export class App extends AppExpress {
 }
 ```
 
-The `api` preset needs `helmet`, `cors` and `express-rate-limit`, which a new project has. Without one of them, the application starts without that protection, and logs a warning only in development.
+The `api` preset needs `helmet`, `cors` and `express-rate-limit`, which a new project has. Without one of them, the application starts without that protection. Since 5.0, the log names it at every start, also in production ([`EXP4011`](../errors/codes/exp4011.mdx)).
 
 The provider runs once per request, before the guards, so a token is verified only once.
 

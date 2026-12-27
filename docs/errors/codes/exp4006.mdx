@@ -37,6 +37,9 @@ Do what the message's `Fix` line says. The usual causes:
 | `maxBodySize: Number(process.env.MAX_BODY)`, with the variable not set | A default: `Number(process.env.MAX_BODY ?? 1_048_576)`. See [Body size and uploads](../../v5-preview/routes.mdx#body-size-and-uploads) |
 | `cookie()` with `sameSite: "none"` and `secure: false` | Leave `secure` out: it is on by default. See [Cookies](../../v5-preview/routes.mdx#cookies) |
 | `scriptSrc: ["self"]` | The keyword in single quotes: `["'self'"]` |
+| `bootstrap(App, { shutdown: { timeout } })` with a value that is no usable number | Milliseconds: `30_000`. See [Shutdown sequence](../../core/lifecycle.mdx#shutdown-sequence) |
+| `attach()` on a request of `createTestApp()` | `fetch()` with a `FormData` body on the test's `baseUrl` |
+| An SQL `UPDATE` in `query()` of [`createTestDatabase()`](../../features/testing.mdx#database-testing-patterns) | It is no real database. Test such code against one |
 
 ### An option that does not exist
 

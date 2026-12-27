@@ -7,14 +7,15 @@ description: "ExpressoTS framework code EXP4015: createTestApp() cannot do what 
 
 Raised as an error, or logged as a warning, in a test that uses [`createTestApp()`](../../features/testing.mdx#options). New in 4.6.1.
 
-- **As an error:** `shutdown: true` was given for an application without `stop()`.
+- **As an error:** `shutdown: true` was given for an application without `stop()`. Or, since 5.0, a mock was given without a value.
 - **As a warning:** `skipModules` or `enableLogging` was given. They do nothing, and the test runs on.
 
 ## Fix
 
 | The test | Instead |
 | -------- | ------- |
-| Passes `shutdown: true` | Update `@expressots/adapter-express` to the version of `@expressots/core` |
+| Passes `shutdown: true` | Let the application extend `AppExpress`, which has `stop()`, or remove the option |
+| Gives a mock that is `undefined` | Pass the value or the class that takes the provider's place |
 | Passes `skipModules` | Replace what the module's providers open with `mockProviders` |
 | Passes `enableLogging` | Turn on the logger [in the application](../../features/testing.mdx#options) |
 

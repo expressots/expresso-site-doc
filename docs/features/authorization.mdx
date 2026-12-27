@@ -145,14 +145,14 @@ setupAuthorizationForExpress(this.container.Container, {}, this.Middleware, MyAu
 
 ## Deprecated options
 
-`enablePreloading`, `enableCaching`, `scopeExtractors` and `defaultGuardPriority` never had an effect. Remove them. From 4.6.0, the application names the ones you set at the start, in development. Instead:
+`enablePreloading`, `enableCaching`, `scopeExtractors` and `defaultGuardPriority` never had an effect, and 5.0 removed them, with `defaultAuthorizationConfig` and `ISecurityContext`. Delete them from your code. Instead:
 
 - **Permissions**: load them in your `AuthProvider`'s `getUser()` and answer for them in the principal's `hasPermission()`, as [above](#the-authprovider-contract).
 - **Caching**: a result is cached only for a guard whose `@Guard()` says `cacheable: true`.
 - **Tenant and session**: bind [your own `IScopeExtractor`](#your-own-tenant-and-session).
 - **Priority**: set `priority` in `@Guard()`. Lower runs first, and the default is 100.
 
-`@Guard()` counts for a guard you pass as a class, `@UseGuards(MyGuard)`. For one you make with `new`, set `priority` and `cacheable` as properties of the guard. A [cache of your own](./guards.mdx#guard-caching) implements `IGuardCache`; do not extend `GuardCache`.
+`@Guard()` counts for a guard you pass as a class, `@UseGuards(MyGuard)`. For one you make with `new`, set `priority` and `cacheable` as properties of the guard. A [cache of your own](./guards.mdx#guard-caching) implements `IGuardCache`; a class that extends `GuardCache` and overrides a method stops the start ([EXP4019](../errors/codes/exp4019.mdx)).
 
 `permissionHierarchy` is deprecated too. No guard reads it, so it lets nobody in: give the principal [the included roles](#roles-that-include-other-roles). From 4.6.0, the application says so in the same way. Remove it, unless your own code asks the `IPermissionHierarchy` service, which still works.
 

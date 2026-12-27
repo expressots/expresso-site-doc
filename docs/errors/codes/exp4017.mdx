@@ -5,27 +5,27 @@ description: "ExpressoTS framework code EXP4017: interceptor does not run as wri
 
 # EXP4017: Interceptor does not run as written
 
-Logged as a warning at every start, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn it off. New in 4.6.1.
+Raised as an error or logged as a warning, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn the warning off. New in 4.6.1.
 
-An option of the [v4 interceptors](../../features/interceptors.mdx) has no effect, or an interceptor does not get what it injects. The application starts, and its routes answer as before.
+- **As an error, since 5.0:** a route names an [interceptor](../../features/interceptors.mdx) that cannot run, such as `undefined` from a circular import, or the container cannot create what runs the interceptors. The application does not start.
+- **As a warning:** an interceptor gets `undefined` for a class its constructor asks for. The application starts.
 
 ```text
-The priority 1 in @Interceptor() of TenantInterceptor is not read, so it runs with 100 on GET /orders (OrderController.list).
-  Why: that number counts only when the route names the class, and the container has it when setupInterceptorsForExpress() runs with autoDiscover.
-  Fix: write priority = 1; as a field of TenantInterceptor: that always counts, and changes the order. Remove the number from @Interceptor() if today's order is meant.
+TenantInterceptor gets undefined for TenantService on GET /orders (OrderController.list).
+  Why: the container does not have TenantInterceptor, so it is created without what it asks for.
+  Fix: add @provide(TenantInterceptor) to the class. Where undefined is meant, add @optional() instead.
   Code: EXP4017
 ```
 
 ## Fix
 
-| The warning says | Do this |
+| The message says | Do this |
 | ---------------- | ------- |
-| `defaultTimeout` has no effect | Remove it, and put `@UseInterceptors(new TimeoutInterceptor({ timeout: 5000 }))` on each [route without a guard](../../features/interceptors.mdx#built-in-interceptors) that needs the limit |
-| The priority in `@Interceptor()` is not read | Write `priority = 1;` as a field of the class. This changes the order. If today's order is right, remove the number |
+| The interceptor cannot run | Pass a class or an object with `intercept()`. When it is `undefined`, two files import each other, or the import has a wrong name |
 | The interceptor gets `undefined` for a dependency | The container does not have the class. With `@injectable()` on it, pass it in `customInterceptors: [X]` of `setupInterceptorsForExpress()`, in `configureServices()`. Without `@injectable()`, add `@provide(X)` to it. If `undefined` is meant, add `@optional()` to the parameter |
 
-A priority is named only where the order certainly differs from the one you wrote.
+In 4.6.1 to 4.x, this code also named a `priority` in `@Interceptor()` that was not read, and the option `defaultTimeout`. In 5.0 the priority always counts, and the option is gone.
 
-[`expressots check`](../../cli/check.mdx) lists this warning with its code, and does not fail because of it.
+[`expressots check`](../../cli/check.mdx) fails with the error, and lists the warning without failing.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

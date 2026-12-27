@@ -4,8 +4,6 @@ title: Lifecycle Hooks
 description: Manage application and provider lifecycle with hooks.
 ---
 
-import imgAppLifecycle from "./img/app-life-cycle.png";
-
 # Lifecycle Hooks
 
 Lifecycle hooks allow you to run code at specific points during your application's startup and shutdown phases. ExpressoTS provides two complementary lifecycle systems that serve different purposes:
@@ -17,13 +15,20 @@ Understanding when to use each system is key to building robust, production-read
 
 ## Overview
 
-<div style={{ textAlign: "center" }}>
-    <img
-        src={imgAppLifecycle}
-        style={{ width: "100%", maxWidth: "960px" }}
-        alt="Application lifecycle hooks and framework events"
-    />
-</div>
+```mermaid
+flowchart TD
+    A["bootstrap(App)"] --> B["globalConfiguration()"]
+    B --> C["Container and modules"]
+    C --> D["configureServices()"]
+    D --> E["bootstrap() of every provider"]
+    E --> F["The port opens"]
+    F --> G["postServerInitialization()"]
+    G --> H["Application running"]
+    H -->|"SIGTERM, SIGINT"| I["The port closes, requests in progress are finished"]
+    I --> J["shutdown() of every provider"]
+    J --> K["serverShutdown()"]
+    K --> L["Process ends"]
+```
 
 ### Startup sequence
 
@@ -32,52 +37,56 @@ Understanding when to use each system is key to building robust, production-read
 | 1 | `globalConfiguration()` | Sync, runs in constructor |
 | 2 | `configureServices()` | Sync or async, before server starts |
 | 3 | Middleware pipeline setup | Framework-managed |
-| 4 | Server starts listening | HTTP port bound: requests can arrive [from here on](#ready-before-the-port-opens) |
-| 5 | `postServerInitialization()` | Sync or async, after server is ready |
-| 6 | `IBootstrap.bootstrap()` | All providers in parallel |
+| 4 | `IBootstrap.bootstrap()` | All providers in parallel |
+| 5 | Server starts listening | HTTP port bound: requests can arrive [from here on](#ready-before-the-port-opens) |
+| 6 | `postServerInitialization()` | Sync or async, with the port open |
 | 7 | Application running | All hooks have ended |
+
+Until 5.0, the port opened after step 3, and the providers' `bootstrap()` ran last.
 
 ### Ready before the port opens
 
-The port is open before `postServerInitialization()` and the providers' `bootstrap()` run, so a request can arrive before a provider is ready. Since 4.6.1, a `bootstrap()` that still runs after 10 seconds is named in the log, once. The start goes on waiting for it.
+The port opens when every provider's `bootstrap()` has ended, so no request meets a provider that is not ready. If you added an override of `listen()` that calls `getRequestListener()` first, remove it: it is no longer needed.
 
-To have the providers ready first, override `listen()` in `App`:
+- **A call to the application's own address** belongs in `postServerInitialization()`. In a provider's `bootstrap()` the port is still closed, so the call is refused, and the log says where to move it.
+- **A `bootstrap()` that still runs after 10 seconds** is named in the log, once. The start goes on waiting for it, so give what it waits for a time limit of its own.
+- **When a `bootstrap()` fails**, the port never opens. When `postServerInitialization()` fails, the port is closed again. `bootstrap(App)` rejects in both cases.
 
-```typescript title="app.ts"
-async listen(...args: Parameters<AppExpress["listen"]>) {
-    await this.getRequestListener(); // runs the hooks; a failing one stops the start here
-    return super.listen(...args); // opens the port
-}
-```
-
-Connections are refused until every hook has ended. This also changes:
-
-- **A `bootstrap()` that waits for a promise that never settles** ends the process with status 0 and no message when nothing else is open, because no port keeps it running. Under top-level `await`, Node warns and the status is 13.
-- **`getHttpServer()` throws in `postServerInitialization()`.** Attach WebSockets after `listen()`.
-- **The Studio agent does not start.**
-- **With `NODE_ENV=test` and no `bootstrap(App)`**, so under `createTestApp()` too, the environment is `test`, not `development`: `isDevelopment()` is false.
-- **The startup time in the banner** counts only the opening of the port.
+[`getRequestListener()`](../v5-preview/beside-v4.mdx) runs the same hooks and opens no port. `getHttpServer()` therefore throws in its `postServerInitialization()`. If the start waits for a promise that never settles, and nothing else is open, the process ends with status 1 and names the provider.
 
 ### Shutdown sequence
 
 | Step | Method | Timing |
 | --- | --- | --- |
-| 1 | Signal received | `SIGTERM`, `SIGINT`, `SIGHUP` |
-| 2 | `IShutdown.shutdown(signal)` | All providers in parallel, error-tolerant, capped by shutdown timeout |
-| 3 | `serverShutdown(signal)` | User hook, capped by shutdown timeout |
-| 4 | HTTP server close | Connections drained, server closed |
+| 1 | Signal received | `SIGTERM`, `SIGINT`, `SIGHUP`, `SIGQUIT`, `SIGBREAK` and, except on Windows, `SIGUSR2` |
+| 2 | The port closes, and requests in progress are finished | Until second 8 of 10; what still runs is cut off |
+| 3 | `IShutdown.shutdown(signal)` | All providers in parallel, error-tolerant, until second 9 |
+| 4 | `serverShutdown(signal)` | User hook, until second 10 |
+| 5 | Process ends | Status 0, or 1 when time ran out or a hook failed |
 
-`stop()` runs steps 2 to 4 and does not end the process. Since 4.6.1, it closes the server even when a hook fails. A provider's error is logged; one from `serverShutdown()` rejects `stop()`.
+A step that ends early leaves its time to the next ones. A hook that does not end in time is named in the log, and the stop goes on without it. A second signal ends the process at once.
+
+All steps together have 10 seconds. If your requests or hooks need longer, raise the limit. Give the platform more time than that before it kills the process:
+
+```typescript title="main.ts"
+void bootstrap(App, { port: 3000, shutdown: { timeout: 30_000 } });
+```
+
+Of any limit, the last two steps keep one second each, or a tenth of it when it is below 10 seconds. A `timeout` that is no usable number stops the start with [`EXP4006`](../errors/codes/exp4006.mdx).
+
+With `shutdown: false`, signals are yours to handle: call `stop()` in your own handler.
+
+`stop()` runs steps 2 to 4 and does not end the process. It closes the server even when a hook fails. A provider's error is logged; one from `serverShutdown()` rejects `stop()`.
 
 ### A signal during the start
 
-Since 4.6.1, this happens when `SIGTERM` or `SIGINT` arrives while [`getRequestListener()`](../v5-preview/beside-v4.mdx) starts the application:
+When a signal arrives while the application starts:
 
-1. The start ends. It has 5 seconds at most.
+1. The start ends. It has 8 of the 10 seconds at most.
 2. The shutdown hooks run once.
-3. The process exits.
+3. The process exits: with status 0, or 1 when the start failed or did not end in time.
 
-If your own code listens for the signal, it alone decides: the start goes on, and nothing is stopped.
+Under [`getRequestListener()`](../v5-preview/beside-v4.mdx) this holds for `SIGTERM` and `SIGINT`. If your own code listens for the signal there, it alone decides: the start goes on, and nothing is stopped.
 
 ## Lifecycle systems comparison
 
@@ -85,7 +94,7 @@ If your own code listens for the signal, it alone decides: the start goes on, an
 | ------ | --------------------------- | ---------------------- |
 | **Level** | DI Container (Instance) | Application (Server) |
 | **Frequency** | Every instance creation | Once per app lifecycle |
-| **Timing** | After constructor / Before disposal | After server ready / On shutdown |
+| **Timing** | After constructor / Before disposal | Before the port opens / On shutdown |
 | **Signal awareness** | No | Yes (shutdown receives signal) |
 | **Parallel execution** | No | Yes (all hooks run in parallel) |
 | **Error handling** | Throws immediately | Bootstrap: fail-fast, Shutdown: error-tolerant |
@@ -162,7 +171,7 @@ These hooks are provided by ExpressoTS and run at the application level, once du
 
 ### IBootstrap interface
 
-Implement `IBootstrap` to run initialization code after the application is fully ready and listening.
+Implement `IBootstrap` to run initialization code before the application takes its first request.
 
 ```typescript title="IBootstrap interface"
 export interface IBootstrap {
@@ -171,8 +180,8 @@ export interface IBootstrap {
 ```
 
 **When is `bootstrap()` called?**
-- After the server is fully ready and listening
-- After `postServerInitialization()` completes
+- After `configureServices()` and the building of the container
+- Before the port opens, and before `postServerInitialization()`
 - All bootstrap hooks execute in parallel via `Promise.all()`
 - Fail-fast: if any hook throws, the error propagates
 
@@ -206,11 +215,11 @@ export interface IShutdown {
 ```
 
 **When is `shutdown()` called?**
-- During application shutdown (SIGTERM, SIGINT, etc.)
+- During application shutdown (SIGTERM, SIGINT, etc.), after the requests in progress are finished
 - Called with the signal that triggered shutdown
 - All shutdown hooks execute in parallel via `Promise.all()`
 - Error-tolerant: if one hook fails, the error is logged but other hooks continue
-- Capped by the configured shutdown timeout (default 5 seconds)
+- Until second 9 of the [10 seconds](#shutdown-sequence) that a stop has
 
 ```typescript title="Cache service with shutdown"
 import { IShutdown, provideSingleton } from "@expressots/core";
@@ -302,12 +311,12 @@ export class App extends AppExpress {
     }
 
     protected async postServerInitialization(): Promise<void> {
-        // Runs after the server is listening, before IBootstrap hooks.
+        // Runs last: the IBootstrap hooks have ended and the port is open.
         // Log startup info, notify external systems, etc.
     }
 
     protected async serverShutdown(signal?: NodeJS.Signals): Promise<void> {
-        // Runs after all IShutdown hooks complete.
+        // Runs after the IShutdown hooks.
         // Final cleanup, close monitoring connections, etc.
     }
 }
@@ -316,8 +325,8 @@ export class App extends AppExpress {
 | Hook | When | Async | Receives signal |
 | --- | --- | --- | --- |
 | `globalConfiguration()` | Constructor time | No | No |
-| `configureServices()` | Before server starts | Yes | No |
-| `postServerInitialization()` | After server is listening | Yes | No |
+| `configureServices()` | Before the IBootstrap hooks | Yes | No |
+| `postServerInitialization()` | After the port is open | Yes | No |
 | `serverShutdown(signal?)` | After `IShutdown` hooks | Yes | Yes |
 
 ## Complete examples
@@ -542,7 +551,7 @@ export class CacheService implements IBootstrap {
 
 ### Error handling differences
 
-- **Bootstrap hooks**: Fail-fast behavior. If one bootstrap hook fails, the error is logged and `bootstrap(App)` rejects, as with an error in `postServerInitialization()`. The process exits with code 1, unless the caller catches the rejection. The port is already open by then, so such a caller must end the process itself.
+- **Bootstrap hooks**: Fail-fast behavior. If one bootstrap hook fails, the error is logged and `bootstrap(App)` rejects, as with an error in `postServerInitialization()`. The process exits with code 1, unless the caller catches the rejection. The port was never opened.
 - **Shutdown hooks**: Error-tolerant behavior. If one shutdown hook fails, the error is logged but other hooks continue to execute.
 
 ```typescript
@@ -569,13 +578,14 @@ async shutdown(signal?: NodeJS.Signals): Promise<void> {
 
 | Use case | Recommended hook | Reason |
 | -------- | --------------- | ------ |
-| Database connection | IBootstrap + IShutdown | Connect after server ready, disconnect gracefully |
-| Cache warming | IBootstrap | Pre-load data after server starts |
-| External service health check | IBootstrap | Stop the start when a dependency is missing ([the port is already open](#ready-before-the-port-opens)) |
-| Metrics collection | IBootstrap | Start collecting after server is ready |
+| Database connection | IBootstrap + IShutdown | Connect before the first request, disconnect after the last one |
+| Cache warming | IBootstrap | Pre-load data before the first request |
+| External service health check | IBootstrap | Stop the start when a dependency is missing, [before the port opens](#ready-before-the-port-opens) |
+| Metrics collection | IBootstrap | Collect from the first request on |
 | Message queue connection | IBootstrap + IShutdown | Connect/disconnect with graceful handling |
 | File handle cleanup | IShutdown | Close files on shutdown |
-| Graceful drain | IShutdown | Finish pending requests before exit |
+| Graceful drain | none | The framework [finishes requests](#shutdown-sequence) before the hooks run |
+| A call to the own address | `postServerInitialization()` | The port is open |
 | Instance property setup | @postConstruct | Initialize after constructor |
 | Connection pool cleanup | @preDestroy | Clean up when instance is disposed |
 
@@ -583,8 +593,9 @@ async shutdown(signal?: NodeJS.Signals): Promise<void> {
 
 Use this decision tree to choose the appropriate lifecycle hook:
 
-1. **Does it need to run after the server is ready?**
-   - Yes → Use `IBootstrap`
+1. **Does it need to run once at the start?**
+   - Before the first request → Use `IBootstrap`
+   - With the port open → Use `postServerInitialization()`
    - No → Continue to step 2
 
 2. **Does it need to run on application shutdown?**

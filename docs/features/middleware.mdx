@@ -46,10 +46,10 @@ export class App extends AppExpress {
 
 In ExpressoTS, middleware options are available to be added as needed, but the actual middleware packages are not pre-installed to keep the application lightweight. When you choose to add middleware, the system checks if the necessary package is installed.
 
-Without the package, such as `helmet`, `cors` or `express-rate-limit`, the application starts without that middleware, and logs a warning only in development:
+Without the package, the application starts without that middleware. For `helmet`, `cors` and `express-rate-limit`, the log says so at every start, in every environment ([`EXP4011`](../errors/codes/exp4011.mdx)). For others, a warning comes only in development:
 
 ```bash
-WARN  [middleware] cors not installed
+WARN  [middleware] compression not installed
 ```
 
 Once you install the package and restart the application, the warning disappears and the middleware is used.
@@ -124,22 +124,33 @@ npm install helmet cors express-rate-limit
 - **The `csrf` option does nothing** and is deprecated ([`EXP4012`](../errors/codes/exp4012.mdx)). Add a CSRF package with `this.Middleware.add()`, or set cookies with `SameSite` and check the `Origin` header of requests that change data.
 - **A request above the limit** gets 429 with `Retry-After`: with [`problemJson: true`](../errors/index.mdx#refusals-that-follow-problemjson) a problem document since 4.6.1, otherwise plain text.
 - **Behind a proxy,** call [`setTrustProxy()`](../core/app-provider.mdx#behind-a-proxy), or all clients share one limit.
-- **Without a `cors` setting, every origin is allowed.** Only `"strict"` allows none. Name yours:
+- **No other website is let in until you name it.** See the next section.
+
+#### CORS origins {#cors-origins}
+
+CORS decides which other websites may read your answers in a browser. Since 5.0, `security()` and the presets let none in until `cors.origin` names it. Your own front end needs an entry when its address has another host, scheme or port than the API:
 
 ```typescript
 this.Middleware.security({
-    preset: "standard",
     cors: { origin: ["https://app.example.com"] },
     rateLimit: { windowMs: 60_000, max: 100 },
 });
 ```
+
+- **When no origin is named**, the start says so with [`EXP4021`](../errors/codes/exp4021.mdx). If no other website calls your API, write `cors: false`.
+- **A written `cors: true` lets every website in**, and so do the presets `"relaxed"` and `"development"`.
+- **`origin: true` and `origin: "*"`** let every website in as well. With `credentials: true` they stop the start ([`EXP4005`](../errors/codes/exp4005.mdx)).
+
+:::caution CORS does not replace SameSite
+CORS does not stop a simple request, such as a form post: the browser sends it, and the handler runs. If your login uses cookies, set them with `SameSite=Lax` or `SameSite=Strict`, and check the `Origin` header of requests that change data.
+:::
 
 #### `security()` in an ES module application {#security-in-an-es-module-application}
 
 An application with `"type": "module"` in its `package.json` gets helmet, CORS and the rate limit from 4.6.2. Up to 4.6.1 the packages were not loaded there. After the update, check three things:
 
 - **Content-Security-Policy.** Open your pages and look at the browser's console. helmet's policy can stop inline scripts, and scripts, styles or images from other origins, until you allow them.
-- **CORS origins.** Call your API from your front end, and [name the allowed origins](#security---unified-security).
+- **CORS origins.** Call your API from your front end, and [name the allowed origins](#cors-origins).
 - **Rate limit.** `"strict"` and `"api"` limit each client, and so does a `rateLimit` of your own. A client above it gets 429.
 
 ### compress() - Auto-Detect Compression
@@ -179,7 +190,7 @@ this.Middleware.logger({ implementation: "pino" });
 ```
 
 :::caution
-Without the package of a middleware you add, the application starts without that middleware, and logs a warning only in development.
+Without the package of a middleware you add, the application starts without that middleware. Except for `helmet`, `cors` and `express-rate-limit`, it logs that only in development.
 :::
 
 ## Middleware Registry
@@ -257,13 +268,13 @@ export class App extends AppExpress {
 
 | Preset         | Parse                                  | Security                                        | Compression | Logger | Best for                              |
 | -------------- | -------------------------------------- | ----------------------------------------------- | ----------- | ------ | ------------------------------------- |
-| `api`          | JSON 10mb, urlencoded 10mb             | Helmet + CORS (methods/headers, no credentials) + rate limit 100/min | level 6     | auto   | REST APIs, mobile/SPA backends        |
-| `web`          | JSON 5mb, urlencoded 5mb, cookies      | Helmet + permissive CORS, no rate limit         | default     | auto   | Server-rendered web apps with sessions |
-| `spa`          | JSON 5mb, urlencoded 5mb               | Helmet + permissive CORS                        | default     | none   | SPA backends with static fallback     |
+| `api`          | JSON 10mb, urlencoded 10mb             | Helmet + CORS (methods/headers, no other origin until you name it) + rate limit 100/min | level 6     | auto   | REST APIs, mobile/SPA backends        |
+| `web`          | JSON 5mb, urlencoded 5mb, cookies      | Helmet + no other origin until you name it, no rate limit | default     | auto   | Server-rendered web apps with sessions |
+| `spa`          | JSON 5mb, urlencoded 5mb               | Helmet + no other origin until you name it      | default     | none   | SPA backends with static fallback     |
 | `microservice` | JSON 1mb, urlencoded 1mb               | None (assumes trusted internal network)         | level 6     | none   | Service-to-service communication      |
-| `graphql`      | JSON 50mb                              | Helmet + POST-only CORS                         | default     | none   | GraphQL servers (single endpoint)     |
+| `graphql`      | JSON 50mb                              | Helmet + CORS (GET, POST, OPTIONS, no other origin until you name it) | default     | none   | GraphQL servers (single endpoint)     |
 | `minimal`      | JSON + urlencoded defaults             | None                                            | none        | none   | Quick prototypes                      |
-| `development`  | JSON 50mb, urlencoded 50mb             | Relaxed (no Helmet, permissive CORS)            | none        | morgan | Local development                     |
+| `development`  | JSON 50mb, urlencoded 50mb             | Relaxed (no Helmet, every origin)            | none        | morgan | Local development                     |
 | `production`   | JSON 10mb, urlencoded 10mb             | Strict (Helmet + CORS origin: false + rate limit 60/min) | level 6 | auto (silent in test) | Shipped deployments               |
 
 ### Preset default values
@@ -282,8 +293,7 @@ Below is the exact configuration each built-in preset resolves to at runtime. Us
   logger: { implementation: "auto" },
   security: "api",   // resolves to:
   //   headers: "helmet" (default Helmet options)
-  //   cors: {
-  //     origin: true,
+  //   cors: {   (no origin: name yours)
   //     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   //     allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
   //   }
@@ -307,7 +317,7 @@ Below is the exact configuration each built-in preset resolves to at runtime. Us
   logger: { implementation: "auto" },
   security: "standard",   // resolves to:
   //   headers: "helmet" (default Helmet options)
-  //   cors: { origin: true }  (permissive)
+  //   no other origin until you name it
   //   rateLimit: false
   compress: true,   // default compression level
 }
@@ -324,7 +334,7 @@ Below is the exact configuration each built-in preset resolves to at runtime. Us
     json: { limit: "5mb" },
     urlencoded: { extended: true, limit: "5mb" },
   },
-  security: "standard",   // Helmet + permissive CORS, no rate limit
+  security: "standard",   // Helmet, no other origin until you name it, no rate limit
   compress: true,
 }
 ```
@@ -356,7 +366,7 @@ Below is the exact configuration each built-in preset resolves to at runtime. Us
   parse: { json: { limit: "50mb" } },
   security: {
     headers: "helmet",
-    cors: { origin: true, methods: ["GET", "POST", "OPTIONS"] },
+    cors: { methods: ["GET", "POST", "OPTIONS"] }, // no origin: name yours
     // No rate limit
   },
   compress: true,
@@ -423,17 +433,21 @@ The `security` field accepts a string preset name or a full `SecurityConfig` obj
 
 | Tier | Helmet | CORS | Rate Limit |
 | --- | --- | --- | --- |
-| `"api"` | On (defaults) | `origin: true`, explicit methods + `allowedHeaders` | 100 req / 60s |
-| `"standard"` | On (defaults) | `origin: true` (permissive) | Off |
+| `"api"` | On (defaults) | No other origin until you name it, explicit methods + `allowedHeaders` | 100 req / 60s |
+| `"standard"` | On (defaults) | No other origin until you name it | Off |
 | `"strict"` | On (defaults) | `origin: false`, `credentials: true` | 60 req / 60s |
 | `"relaxed"` | Off | `origin: true` | Off |
-| `"minimal"` | Off | `origin: true` | Off |
+| `"minimal"` | Off | No other origin until you name it | Off |
 
 From 4.6.0 no tier allows credentials by itself. To accept cookies from a front end on another origin, list that origin with `credentials: true`, as below. Credentials for every origin stop the start with [`EXP4005`](../errors/codes/exp4005.mdx).
 
 ### Overriding a preset
 
-`applyPreset()` accepts an override object. Set any category to `false` to disable it, or pass an options object to tune it. Options for `parse` and `logger` are added to the preset's. Any other category you name replaces the preset's as a whole, so a `security` object has to repeat what it keeps. Without `rateLimit` there is no limit, and since 4.6.1 the start warns in every environment ([`EXP4010`](../errors/codes/exp4010.mdx)). Write `rateLimit: false` if you want none.
+`applyPreset()` accepts an override object. Set any category to `false` to disable it, or pass an options object to tune it. Options for `parse`, `logger` and, since 5.0, `security` are merged into the preset's: what you do not name stays. Any other category you name replaces the preset's as a whole.
+
+- **Within `security`**, each setting you name replaces the preset's. `cors` with an `origin` keeps the preset's rate limit and helmet, but not its `methods` or `allowedHeaders`.
+- **To leave a setting out**, write `rateLimit: false`, `cors: false` or `headers: false`.
+- **In 4.x**, a `security` object replaced the preset's as a whole ([`EXP4010`](../errors/codes/exp4010.mdx)).
 
 ```typescript
 export class App extends AppExpress {
