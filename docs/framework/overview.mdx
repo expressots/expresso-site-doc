@@ -20,7 +20,10 @@ New here? [Create a project](../intro.mdx) first. This page says how the framewo
 ## A complete application
 
 ```ts title="src/main.ts"
-import { GET, controller, createApp, createModule, inject, provideSingleton } from "@expressots/core";
+import {
+  GET, controller, createApp, createModule, inject, provideSingleton,
+  type Input,
+} from "@expressots/core";
 import { serve } from "@expressots/micro/node";
 import { z } from "zod";
 
@@ -31,14 +34,14 @@ class GreetUseCase {
   }
 }
 
-const HelloParams = z.object({ name: z.string().min(1) });
+const Hello = { params: z.object({ name: z.string().min(1) }) };
 
 @controller("/hello")
 class HelloController {
   private readonly greet = inject(GreetUseCase);
 
-  @GET("/:name", { params: HelloParams })
-  hello({ params }: { params: z.infer<typeof HelloParams> }): { text: string } {
+  @GET("/:name", Hello)
+  hello({ params }: Input<typeof Hello>): { text: string } {
     return { text: this.greet.execute(params.name) };
   }
 }
@@ -47,7 +50,7 @@ const app = createApp([createModule([HelloController])], { prefix: "/api" });
 serve(app, { port: 3000 });
 ```
 
-`GET /api/hello/Ada` answers `{"text":"Hello, Ada"}`. This application has no guards, so its route is open to everyone. The project that `expressots new` writes asks for a caller on every route.
+`GET /api/hello/Ada` answers `{"text":"Hello, Ada"}`. `Input<typeof Hello>` is [the handler's type](./routes.mdx#the-handlers-type), made from the route's options. This application has no guards, so its route is open to everyone. The project that `expressots new` writes asks for a caller on every route.
 
 ## Requirements
 

@@ -67,8 +67,8 @@ expressots containerize docker development
 
 - **It runs as `node`,** or as `bun` with Bun, so the application can write to the project folder. On Linux, when `id -u` prints another number than 1000, run `export USER_ID=$(id -u)` before `docker compose -f docker-compose.development.yml up --build`. With rootless Docker, use `USER_ID=0`.
 - **The debug port is on `127.0.0.1:9229`,** so only your machine reaches it.
-- **It has the env files of development** when `main.ts` passes `envFileConfig` to `bootstrap()`, without `skipFileLoading: true`: `.env`, `.env.local`, and the file of development with its `.local`. `Dockerfile.development.dockerignore` lets them in. A line that you add to one ignore file belongs in the other too.
-- **It always has `.env.example` and env files in subfolders,** such as `config/.env.local`, except those that `bootstrap()` names for other environments. Images of production and staging have no env file. For a development image without any, see [Variables and env files](../guides/deployment.mdx#variables-and-env-files).
+- **It has the env files of development** when `main.ts` passes `envFileConfig` to `bootstrap()`, without `skipFileLoading: true`: `.env`, `.env.local`, and the file of development with its `.local`. `Dockerfile.development.dockerignore` lets them in. A line that you add to one ignore file belongs in the other too. Once development reads no env file, `--force` removes `Dockerfile.development.dockerignore`.
+- **It always has `.env.example`,** of every folder, and no other `.env` or `.env.*` file. A file with another name, such as `config/dev.env`, stays out only when `bootstrap()` names it for another environment. Images of production and staging have no env file. For a development image without any, see [Variables and env files](../guides/deployment.mdx#variables-and-env-files).
 
 ### What is in the image
 
@@ -79,6 +79,21 @@ expressots containerize docker development
 - **Yarn 2 and later**: the build uses the version that `packageManager` names, or the file that `yarnPath` in `.yarnrc.yml` names. The repository needs no `.yarn` folder otherwise. Set `nodeLinker: node-modules` in `.yarnrc.yml`, because the image runs from `node_modules`.
 - **The `outDir` of your tsconfig**, not always `dist`. See [Names from your project](#names-from-your-project).
 - **Nothing of Studio:** `.dockerignore` lists `.studio/`.
+- **No env files or keys.** `.dockerignore` keeps `.env`, `.env.*`, `.dev.vars`, `*.pem` and `*.key` of every folder out of the build. Only `.env.example`, and [what development reads](#the-development-image), come in.
+
+A certificate that the application reads needs a line of its own, at the end of `.dockerignore`:
+
+```text title=".dockerignore"
+!certs/ca.pem
+```
+
+The images of production and staging have only the build, so copy it in their Dockerfile too, beside the other `COPY --from=builder` lines:
+
+```dockerfile title="Dockerfile"
+COPY --from=builder --chown=nodejs:nodejs /app/certs/ca.pem ./certs/ca.pem
+```
+
+`--force` writes both files again, without your lines.
 
 A Dockerfile that you generated earlier [stays as it is](#files-that-exist-already) until you run the command with `--force`.
 
