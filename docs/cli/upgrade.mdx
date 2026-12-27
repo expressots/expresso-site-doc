@@ -221,7 +221,7 @@ After that last run, a plain `npm install` keeps the compat package in the place
 
 ### A project from the 4.6 preview
 
-A project made with `expressots new --preview` of 4.6 has no v4 code. One run moves it to 5.0:
+A project made with `expressots new --preview` of 4.6 is on the v5 API already. One run moves its packages and imports to 5.0:
 
 ```bash
 npx expressots upgrade           # shows the change
@@ -230,7 +230,48 @@ npm install "@expressots/core@^5.0.0"
 npm test
 ```
 
-It writes `@expressots/core` `^5.0.0` and imports from `@expressots/core` instead of `@expressots/core/next`. `upgrade` says when `AGENTS.md` has it: correct that file yourself.
+It writes `@expressots/core` `^5.0.0` and imports from `@expressots/core` instead of `@expressots/core/next`. `upgrade` says when `AGENTS.md` has it: correct that file yourself. The line `preview: "v5"` in `expressots.config.ts` is not needed any more, and does no harm.
+
+Then look for what 5.0 does differently from 4.6's v5 API. These stop the start, with the code and the fix:
+
+- **`authenticate` takes only a class** ([EXP1007](../errors/codes/exp1007.mdx)). To turn a function into one, move its body into the method:
+
+  ```ts
+  // Before: a function, not in 5.0
+  export const app = createApp([UserModule], {
+    authenticate: (request) => {
+      const user = USERS.get(request.headers.get("x-api-key") ?? "");
+      return user && { details: user, roles: user.roles };
+    },
+  });
+
+  // After: a class
+  @provideSingleton()
+  export class KeyAuth implements Authenticator {
+    authenticate(request: Request) {
+      const user = USERS.get(request.headers.get("x-api-key") ?? "");
+      return user && { details: user, roles: user.roles };
+    }
+  }
+
+  export const app = createApp([UserModule], { authenticate: KeyAuth });
+  ```
+
+- **Two routes whose paths differ only in letter case**, or a route that an earlier one hides ([EXP1009](../errors/codes/exp1009.mdx)): delete one, change its path, or list `/users/me` before `/users/:id`.
+- **`app.use("/admin/*", …)` of `micro()`** and other patterns there ([EXP4006](../errors/codes/exp4006.mdx)): write the plain prefix, `"/admin"`.
+- **Options that do not exist or are written but undefined** ([EXP4006](../errors/codes/exp4006.mdx)), such as `guards` from two files that import each other.
+
+These change an answer or a log:
+
+- **Without `NODE_ENV`, the application is in production**: general error texts, JSON logs and no Studio. 4.6 took it for development on Node, Bun and Deno. `expressots dev` sets `development`; otherwise set it yourself. See [The environment](../framework/application.mdx#the-environment).
+- **`authenticate()` must await what goes into `details`**: a promise there is a 500 with [EXP4016](../errors/codes/exp4016.mdx).
+- **`public` opens a route only when it is exactly `true`**, and `combineGuards()` without guards refuses everybody.
+- **The method counts as it is sent**: `patch` is not `PATCH`. `fetch()` writes `get`, `post`, `put` and `delete` in capitals itself, but not `patch`.
+- **`ctx.query` and the fields of a form are objects without a prototype.** Write `Object.hasOwn(query, "page")`, not `query.hasOwnProperty("page")`. In a test compare with `toEqual`, not `toStrictEqual`.
+- **Bytes, a stream and a `Blob` without a type** are sent as `application/octet-stream`. Return a `Response` for another type.
+- **A malformed multipart body** is a 400, and TRACE is answered with 400.
+
+If the project is on a version before 4.6.3, read what [4.6.1, 4.6.2 and 4.6.3](../compat/upgrade_guide.mdx) changed too.
 
 ### Custom scopes
 

@@ -6,7 +6,7 @@ description: CORS, security headers, a rate limit, a request log and the logs of
 
 # Middleware
 
-Four middleware are new in 4.6.0:
+There are four middleware:
 
 | Middleware | Import from | What it does |
 | ---------- | ----------- | ------------ |
@@ -200,7 +200,7 @@ That is the method, the path, the status, the duration and the client's address.
 
 ## Logs in production
 
-From 4.6, what the framework logs in production is one line of JSON for each entry, so a log collector keeps a stack together. That covers unexpected errors, failed event handlers and `waitUntil()` work, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [The environment](./application.mdx#the-environment) decides which.
+What the framework logs in production is one line of JSON for each entry, so a log collector keeps a stack together. That covers unexpected errors, failed event handlers and `waitUntil()` work, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [The environment](./application.mdx#the-environment) decides which.
 
 ```json
 {"time":"2026-12-22T10:00:00.000Z","level":"info","severity":"INFO","message":"Listening on http://[::]:3000","address":"::","port":3000,"routes":12,"environment":"production"}
@@ -235,7 +235,7 @@ That is also the answer when `origin` comes from an environment variable that is
 
 ## Errors in middleware
 
-From 4.6, `next()` resolves with the error's response and never rejects. So middleware can add headers to a 401, 403, 404 or 500 as to any other answer:
+`next()` resolves with the error's response and never rejects. So middleware can add headers to a 401, 403, 404 or 500 as to any other answer:
 
 ```ts
 import type { Middleware } from "@expressots/micro";

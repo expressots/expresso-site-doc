@@ -31,21 +31,21 @@ The result is a value:
 
 ### The environment
 
-`environment` decides what an error response tells and, from 4.6, whether [logs](./middleware.mdx#logs-in-production) are JSON or text. The first of these that is set counts:
+`environment` decides what an error response tells, and whether [logs](./middleware.mdx#logs-in-production) are JSON or text. The first of these that is set counts:
 
 1. `createApp(..., { environment })`.
 2. `NODE_ENV`.
 3. Neither: production, on every runtime. An empty `NODE_ENV` counts as not set.
 
-:::info Changed in 5.0
-Before 5.0, an application without `NODE_ENV` was in development on Node, Bun and Deno. Now only a written `development` or `test` shows details, prints text logs and development warnings, and lets Studio start.
+:::info Not set is production
+Only a written `development` or `test` shows details and prints text logs and development warnings. Studio starts by itself only in `development`.
 
 - **`expressots dev`** sets `development` for a v5 project when nothing is set. If you start the application another way while you develop, write `NODE_ENV=development` in `.env`.
 - **`node --test` and `deno test`** set no `NODE_ENV`, so a test sees the texts of production, unless it uses [`createTestApp()`](./testing.mdx). Jest, Vitest and `bun test` set `test`.
 - **An application on v4's API** keeps its rule: not set is development.
 :::
 
-`micro()` follows the same rule. From 4.6.2, in production [only a message meant for the client](./routes.mdx#what-a-handler-returns) is sent. The message of a failed `bootstrap()` is held back more strictly: see [The life cycle](#the-life-cycle).
+`micro()` follows the same rule. In production [only a message meant for the client](./routes.mdx#what-a-handler-returns) is sent. The message of a failed `bootstrap()` is held back more strictly: see [The life cycle](#the-life-cycle).
 
 ## Modules
 
@@ -130,7 +130,7 @@ Keep state that callers are meant to share in a `@provideSingleton()` provider, 
 | [EXP1009](../errors/codes/exp1009.mdx) | Two routes answer the same request |
 | [EXP1010](../errors/codes/exp1010.mdx) | A controller field holds something requests could change |
 | [EXP1011](../errors/codes/exp1011.mdx) | [`createAuth()`](./sign-in.mdx) is missing a setting |
-| [EXP4006](../errors/codes/exp4006.mdx) | A route, a controller or `createApp()` has [an option that does not exist](./routes.mdx#a-misspelled-option). From 4.6.2, the list given to `createApp()` holds something that is not a module. An option of `serve()` or [a middleware](./middleware.mdx), or a [`maxBodySize`](./routes.mdx#body-size-and-uploads), is not valid. [`cookie()`](./routes.mdx#cookies) throws it too, usually during a request |
+| [EXP4006](../errors/codes/exp4006.mdx) | A route, a controller or `createApp()` has [an option that does not exist](./routes.mdx#a-misspelled-option). The list given to `createApp()` holds something that is not a module. An option of `serve()` or [a middleware](./middleware.mdx), or a [`maxBodySize`](./routes.mdx#body-size-and-uploads), is not valid. [`cookie()`](./routes.mdx#cookies) throws it too, usually during a request |
 | [EXP4008](../errors/codes/exp4008.mdx) | [`defineEnv()`](./environment.mdx) found a variable that is missing or wrong |
 
 ## The life cycle
@@ -158,7 +158,7 @@ export class DatabaseProvider implements Bootstrap, Shutdown {
 
 ### app.stop()
 
-`app.stop()` runs the `shutdown()` of what has started, once. Since 4.6.1:
+`app.stop()` runs the `shutdown()` of what has started, once:
 
 - **Only providers the start got past are stopped**: those whose `bootstrap()` finished, and those without one. A `bootstrap()` that fails closes what it had opened itself.
 - **A `shutdown()` that throws does not keep the others from stopping.** `stop()` then rejects with `shutdown() failed: Database, Cache.`, the first error as its `cause`.
@@ -167,7 +167,7 @@ export class DatabaseProvider implements Bootstrap, Shutdown {
 
 ### What serve() prints
 
-From 4.6.0, `serve()` logs its start and its stop in production, each as [one line of JSON](./middleware.mdx#logs-in-production). A start that fails is one line too, `The server did not start`, with the error. If nothing handles the rejection, the process then exits with status 1.
+`serve()` logs its start and its stop in production, each as [one line of JSON](./middleware.mdx#logs-in-production). A start that fails is one line too, `The server did not start`, with the error. If nothing handles the rejection, the process then exits with status 1.
 
 In development it prints no "Listening on". Print your own there, and only there:
 
@@ -183,7 +183,7 @@ For a line for each request, use [`requestLog()`](./middleware.mdx#request-log).
 
 ### Stopping
 
-From 4.6.0, `serve()` does this on SIGTERM and SIGINT. It:
+`serve()` does this on SIGTERM and SIGINT. It:
 
 1. stops accepting requests,
 2. finishes those in progress and their `waitUntil()` work, for up to 10 seconds, and cuts off what is left,
@@ -192,7 +192,7 @@ From 4.6.0, `serve()` does this on SIGTERM and SIGINT. It:
 
 So `shutdown()` runs in a container, and you write no signal handler.
 
-Since 4.6.1, `serve()` handles the signals from the moment you call it. During the start, a signal calls [`app.stop()`](#appstop) at once:
+`serve()` handles the signals from the moment you call it. During the start, a signal calls [`app.stop()`](#appstop) at once:
 
 - **No port is opened.** The `bootstrap()` that is running may end, and no other one is called.
 - **One `shutdown.timeout` holds for everything**: the rest of the start, `stop()` and the v4 application behind this one. v4 is stopped after v5, or beside it when the start still hangs at half of the timeout.
@@ -228,7 +228,7 @@ const response = await app.handler(new Request("http://test/api/users/1"));
 
 ### The schemas of the routes
 
-From 4.6.0, `describe()` can add the JSON Schema of each route's `body`, `params`, `query` and `headers`:
+`describe()` can add the JSON Schema of each route's `body`, `params`, `query` and `headers`:
 
 ```ts
 import { jsonSchemaOf } from "@expressots/core";

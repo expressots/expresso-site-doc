@@ -6,9 +6,9 @@ description: "@expressots/micro, the fetch-native runtime: one application for N
 
 # The micro runtime
 
-`@expressots/micro` is a router built on the Fetch API. A handler takes a `Request` and returns a `Response` or a value, so the same application runs on Node, Cloudflare Workers, Bun and Deno, where its test suite runs, and is written for any runtime with the Fetch API, such as Vercel Edge. The package imports nothing from Node outside its Node adapter: a Worker built with it needs no `nodejs_compat` flag and is about 6 KiB gzipped, or about 8 KiB from 4.6.
+`@expressots/micro` is a router built on the Fetch API. A handler takes a `Request` and returns a `Response` or a value, so the same application runs on Node, Cloudflare Workers, Bun and Deno, where its test suite runs, and is written for any runtime with the Fetch API, such as Vercel Edge. The package imports nothing from Node outside its Node adapter: a Worker built with it needs no `nodejs_compat` flag and is about 8 KiB gzipped.
 
-It is new in 4.5, and it is what `expressots new <name> -p npm --compat --template micro --target cloudflare` builds on. `micro()` from `@expressots/adapter-express`, described in the [Micro API](../compat/guides/micro-api.mdx) guide, is unchanged and stays the way to run a micro application on Node with Express middleware and Studio.
+It is what `expressots new <name> -p npm --compat --template micro --target cloudflare` builds on. `micro()` from `@expressots/adapter-express`, described in the [Micro API](../compat/guides/micro-api.mdx) guide, stays the way to run a micro application on Node with Express middleware and Studio.
 
 ```bash
 npm install @expressots/micro
@@ -42,12 +42,12 @@ What a handler returns is the response. The status does not depend on the method
 | Returned | Response |
 | --- | --- |
 | a `Response` | sent as it is, so a status, headers or a stream are yours to set. On Node, [a few headers are checked](#requests-and-answers-on-node) |
-| a string | `text/plain; charset=utf-8` (`text/html` before 4.6) |
+| a string | `text/plain; charset=utf-8` |
 | `undefined` | 204 No Content |
 | a `ReadableStream`, `Blob`, `ArrayBuffer` or typed array | the body, streamed |
 | anything else | JSON |
 
-From 4.6 a string is text, so one made from what a caller sent cannot run a script in a browser. 4.5 sends it as `text/html`. To send HTML, return a `Response` with its own content type, which works in every version:
+A string is text, so one made from what a caller sent cannot run a script in a browser. To send HTML, return a `Response` with its own content type:
 
 ```typescript
 app.get("/", () => new Response("<h1>Hello</h1>", { headers: { "content-type": "text/html; charset=utf-8" } }));
@@ -66,7 +66,7 @@ The second argument, `ctx`, holds what the request does not:
 | `ctx.waitUntil(promise)` | Keeps work running after the response, where the runtime allows it |
 | `ctx.body()` | Reads the body once and parses it by its `Content-Type`: JSON, a form (an object; a repeated field becomes an array; a file a `File`), text, or bytes (`Uint8Array`). `undefined` when there is no body. You can keep its promise and await something else first: a body that cannot be read is answered when you await it |
 | `ctx.state` | Values a middleware leaves for the handlers after it |
-| `ctx.clientAddress` | From 4.6, the caller's IP address on Node, `undefined` elsewhere. Behind a proxy, set [`trustProxy`](#behind-a-proxy) |
+| `ctx.clientAddress` | The caller's IP address on Node, `undefined` elsewhere. Behind a proxy, set [`trustProxy`](#behind-a-proxy) |
 
 Malformed JSON is answered with 400. A body over 1 MiB is answered with 413: from its declared length before a byte is read, and as it streams when it declares none. `micro({ maxBodySize })` changes the limit, and `0` turns it off.
 
@@ -93,13 +93,13 @@ app.get("/orders/:id", loadOrder, showOrder);
 
 A middleware answers by returning a value, as a handler does, or lets the request go on by returning `next()` (whose response it may change) or by returning nothing. It runs in the order it was added among the routes, as in Express: middleware added after a route does not run for requests that route answers. Middleware for one route goes before its handler.
 
-From 4.6.0, `next()` resolves with the response to an error thrown further in, and never rejects. What a middleware does to a response, it does to a 404 or a 500 too. So a `try` / `catch` around `next()` no longer sees an error: read `response.status`, or answer errors in [`setErrorHandler()`](#errors). In 4.5 `next()` rejects with the error.
+`next()` resolves with the response to an error thrown further in, and never rejects. What a middleware does to a response, it does to a 404 or a 500 too. A `try` / `catch` around `next()` sees no error: read `response.status`, or answer errors in [`setErrorHandler()`](#errors).
 
 Express middleware does not run here: `(req, res, next)` functions need `micro()` from `@expressots/adapter-express`.
 
 ### CORS and security headers
 
-From 4.6, `@expressots/micro/middleware` has both. Add them first, before the routes and other middleware:
+`@expressots/micro/middleware` has both. Add them first, before the routes and other middleware:
 
 ```typescript
 import { cors, secureHeaders } from "@expressots/micro/middleware";
@@ -111,7 +111,7 @@ app.use(secureHeaders(), cors({ origin: "https://app.example.com" }));
 
 ### Rate limit
 
-From 4.6.0, `rateLimit()` from `@expressots/micro/node` answers a client past 100 requests a minute with 429 and `Retry-After`. Put it on the routes that need it, such as sign-in, not on the whole application:
+`rateLimit()` from `@expressots/micro/node` answers a client past 100 requests a minute with 429 and `Retry-After`. Put it on the routes that need it, such as sign-in, not on the whole application:
 
 ```typescript
 import { rateLimit } from "@expressots/micro/node";
@@ -123,7 +123,7 @@ For all routes under a path, `app.use("/auth", rateLimit())` matches as the rout
 
 ### Request log
 
-From 4.6.0, `requestLog()` from `@expressots/micro/middleware` writes one line for each answered request: method, path, status, duration and the client's address. Add it first, so that it logs 404s, refusals and errors too:
+`requestLog()` from `@expressots/micro/middleware` writes one line for each answered request: method, path, status, duration and the client's address. Add it first, so that it logs 404s, refusals and errors too:
 
 ```typescript
 import { requestLog } from "@expressots/micro/middleware";
@@ -138,16 +138,16 @@ It never logs the query string, headers, cookies or bodies. The client's address
 Every error is answered with a problem document (RFC 9457, `application/problem+json`), with the same types and codes as the rest of ExpressoTS:
 
 - A route that does not exist: 404, [`EXP2003`](../errors/codes/exp2003.mdx). Outside production the document lists the closest routes in `suggestions`.
-- An `HttpError`, or an error with a status and `expose: true`: its status and message. From 4.6.2, this includes an error with a 5xx status.
-- Anything else: [`EXP2002`](../errors/codes/exp2002.mdx), and it is logged. From 4.6.2, this includes an error with a 4xx status and no `expose: true`. It keeps its `status` or `statusCode` from 400 to 599, and is a 500 without one. Its message is sent outside production only; up to 4.6.1, that of an error with a 4xx status was always sent. To tell the caller more, throw an `HttpError` of your own. A thrown value that is not an error is never echoed back.
+- An `HttpError`, or an error with a status and `expose: true`: its status and message. This includes an error with a 5xx status.
+- Anything else: [`EXP2002`](../errors/codes/exp2002.mdx), and it is logged. This includes an error with a 4xx status and no `expose: true`. It keeps its `status` or `statusCode` from 400 to 599, and is a 500 without one. Its message is sent outside production only. To tell the caller more, throw an `HttpError` of your own. A thrown value that is not an error is never echoed back.
 
 `app.setErrorHandler((error, request, ctx) => ...)` answers errors your way; when it returns nothing, the problem document is sent.
 
-The environment is `micro({ environment })` when given, else `NODE_ENV`. When neither is set, or `NODE_ENV` is empty, it is production on every runtime. Before 5.0 it was development on Node, Bun and Deno. Set `NODE_ENV=development` to see details while you develop; `node --test` and `deno test` do not set it either. `createApp()` in [v5](../framework/application.mdx#the-environment) follows the same rule.
+The environment is `micro({ environment })` when given, else `NODE_ENV`. When neither is set, or `NODE_ENV` is empty, it is production on every runtime. Set `NODE_ENV=development` to see details while you develop; `node --test` and `deno test` do not set it either. `createApp()` in [v5](../framework/application.mdx#the-environment) follows the same rule.
 
 ## Logs
 
-From 4.6.0, what the package logs in production is one line of JSON for each entry: unexpected errors, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [Logs in production](../framework/middleware.mdx#logs-in-production) lists the fields. In production `serve()` logs that it listens, so print your own "Listening on" in development only.
+What the package logs in production is one line of JSON for each entry: unexpected errors, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [Logs in production](../framework/middleware.mdx#logs-in-production) lists the fields. In production `serve()` logs that it listens, so print your own "Listening on" in development only.
 
 ## Running it
 
@@ -186,7 +186,7 @@ await serve(app, { port: 3000 });
 
 `toNodeHandler(app)` gives a `node:http` request listener for a server you create yourself. Request and response bodies stream in both directions, each `Set-Cookie` stays its own header, and a request's `signal` aborts when the client goes away.
 
-From 4.6.0, `serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work for up to 10 seconds, runs the application's `stop()` if it has one, for up to as long again, and ends the process. A v4 application given as [`fallback`](#hand-requests-to-another-application) is stopped after it, within the same time. The exit status is 0, or 1 when something was cut off or failed. In 4.5 a signal ends the process at once.
+`serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work for up to 10 seconds, runs the application's `stop()` if it has one, for up to as long again, and ends the process. A v4 application given as [`fallback`](#hand-requests-to-another-application) is stopped after it, within the same time. The exit status is 0, or 1 when something was cut off or failed.
 
 ```typescript
 await serve(app, { port: 3000, shutdown: { timeout: 4_000 } }); // milliseconds
@@ -197,7 +197,7 @@ Pass `shutdown: false` if your code already handles these signals, since `serve(
 
 ### Requests and answers on Node
 
-From 4.6.2, `serve()` and `toNodeHandler()` follow these rules.
+`serve()` and `toNodeHandler()` follow these rules.
 
 A request gets 400 before any middleware runs, and is not logged, when:
 
@@ -207,7 +207,7 @@ A request gets 400 before any middleware runs, and is not logged, when:
 
 A target that is a full address, as in `GET http://host/orders`, is treated as its path. A [`fallback`](#hand-requests-to-another-application) gets `/orders`, too. An HTTP/1.0 request without a `Host` header is served.
 
-From 4.6.3, when the client closes the connection before its body was read, `ctx.body()`, `request.text()` and reading `request.body` reject, so the code after them runs. Put what must always run, such as releasing a connection, in a `finally`.
+When the client closes the connection before its body was read, `ctx.body()`, `request.text()` and reading `request.body` reject, so the code after them runs. Put what must always run, such as releasing a connection, in a `finally`.
 
 For an answer:
 
@@ -219,7 +219,7 @@ For an answer:
 
 ### Behind a proxy
 
-`ctx.clientAddress` is the address at the other end of the socket, so behind a proxy it is the proxy's, for every client. From 4.6.0, tell `serve()` which proxies are yours: their exact number, or their addresses.
+`ctx.clientAddress` is the address at the other end of the socket, so behind a proxy it is the proxy's, for every client. Tell `serve()` which proxies are yours: their exact number, or their addresses.
 
 ```typescript
 await serve(app, { port: 3000, trustProxy: 1 });
@@ -236,7 +236,7 @@ On Node and Deno, pass `request.clone()` to `fetch()`, not the request a handler
 
 ### Hand requests to another application
 
-From 4.6, `fallback` hands every request no route matches to another Node request listener, such as an Express application, instead of answering 404:
+`fallback` hands every request no route matches to another Node request listener, such as an Express application, instead of answering 404:
 
 ```typescript
 import express from "express";
@@ -258,7 +258,7 @@ The listener gets Node's own request with its body unread. This application's mi
 | --- | --- | --- |
 | Handler | `(request, ctx)`, returns the response | `(req, res, next)`, Express's objects |
 | Runs on | Node, Workers, Bun and Deno (tested); any runtime with the Fetch API | Node; Workers and Lambda through an adapter |
-| Worker | ~6 KiB gzip (~8 from 4.6), no `nodejs_compat` | ~200 KiB gzip, `nodejs_compat` |
+| Worker | ~8 KiB gzip, no `nodejs_compat` | ~200 KiB gzip, `nodejs_compat` |
 | Streaming | yes | not on serverless adapters |
 | Express middleware | no | yes |
 | `validateBody(schema)` | no: validate in the handler or a middleware | yes |

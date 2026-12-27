@@ -11,7 +11,7 @@ Raised as an error by `createApp()`, in every environment, before anything start
 
 - None was given, and a route has guards, which need to know who is calling.
 - An object was given, or a class without the method `authenticate()`.
-- A function was given. 5.0 takes only a class, and stops the start also when no route has guards. 4.6.1 to 4.6.3 still took a function.
+- A function was given. This stops the start also when no route has guards.
 
 ```text
 GET /api/users/me has guards, but createApp() has no authenticate
@@ -39,6 +39,6 @@ export class KeyAuth implements Authenticator {
 export const app = createApp([UserModule], { authenticate: KeyAuth });
 ```
 
-[Who is calling](../../framework/guards.mdx#who-is-calling) has a complete example, with `inject()` and `scheme`, and shows how a function becomes a class.
+[Who is calling](../../framework/guards.mdx#who-is-calling) has a complete example, with `inject()` and `scheme`. [A project from the 4.6 preview](../../cli/upgrade.mdx#a-project-from-the-46-preview) shows how a function becomes a class.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).
