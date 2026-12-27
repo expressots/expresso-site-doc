@@ -150,9 +150,10 @@ await request(testApp).delete("/users/123").expectStatus(204).execute();
 
 `request()`, `snapshotRequest()`, `loadTest()` and `stressTest()` take the result of `createTestApp()`, not its `app`.
 
-:::note
-The chained `expect…` matchers only run when you finish the chain with
-`.execute()` (or its alias `.end()`).
+:::caution `.execute()` sends the request
+Without `.execute()`, or its alias `.end()`, nothing is sent and no `expect…` is checked, also when you `await` the chain. The test then passes without testing anything.
+
+In the test of a [v5 application](../v5-preview/testing.mdx), `cleanup()` from `@expressots/core/testing` throws [EXP1015](../errors/codes/exp1015.mdx) when a request that expects something was never sent. For a v4 `App` class nothing says so.
 :::
 
 ### Response Assertions
