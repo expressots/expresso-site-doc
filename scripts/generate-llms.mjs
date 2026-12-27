@@ -97,7 +97,8 @@ serve(app, { port: 3000 });
   What it returns is the response. A failure you expect: \`throw new AppError(message, StatusCode.NotFound)\`.
 - A module lists controllers and \`@onEvent\` handlers. A \`@provideSingleton()\` class needs none.
 - With \`requireAuth()\` in \`createApp()\`, a route needs a caller unless it is \`public: true\`.
-  \`authenticate\`, a class, says who the caller is.
+- A route with a guard needs \`authenticate\` in \`createApp()\`: a \`@provideSingleton()\` class
+  whose \`authenticate(request)\` says who the caller is. Without it the start stops with EXP1007.
 - Test with \`createTestApp(app)\` from \`@expressots/core/testing\`. It opens no port.
 - After a change, run \`npx expressots check\`. Every framework error ends with \`Fix:\` and a code.
 - Do not write v4 code (\`AppExpress\`, \`bootstrap\`, \`CreateModule\`, \`@body()\`, \`@inject\`, \`@Get\`),

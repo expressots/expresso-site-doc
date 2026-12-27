@@ -240,15 +240,13 @@ With a number too high, a client can choose its address. [Behind a proxy](../fra
 
 ### `serve()` on Bun and Deno
 
-micro's behaviour and middleware suites, and those of `serve()`, run on Bun 1.5.0 and Deno 2.9.9. Start the application the same way as on Node:
+micro's behaviour and middleware suites, and those of `serve()`, run on Bun 1.5.0 and Deno 2.9.9. Start the application the same way as on Node, instead of exporting the handler:
 
 ```typescript
 import { serve } from "@expressots/micro/node";
 
 await serve(app, { port: 3000 });
 ```
-
-Do not export the handler as well.
 
 On Node and Deno, pass `request.clone()` to `fetch()`, not the request a handler was given: `fetch()` refuses that one.
 
