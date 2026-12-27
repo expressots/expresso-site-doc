@@ -81,6 +81,8 @@ A Dockerfile that you generated earlier [stays as it is](#files-that-exist-alrea
 When your `main.ts` passes `envFileConfig` to `bootstrap()`, without `skipFileLoading: true`, the development image has the env files that development reads: `.env`, `.env.local` and the one of development. Since 4.6.4, `expressots containerize docker development` writes `Dockerfile.development.dockerignore`, which leaves out those that `files` names for other environments.
 
 - **BuildKit reads it in place of `.dockerignore`** and it has a copy of that file. A line that you add to one belongs in both.
+- **`.env.example` and env files in subfolders**, such as `config/.env.local`, are in the image too, with or without `envFileConfig`. Only the files that `files` names for other environments are left out there.
+- **For an image without any env file**, and for what the other images have, see [Variables and env files](../guides/deployment.mdx#variables-and-env-files).
 - **A command with another `NODE_ENV`** in that container, such as tests that read `.env.test`, does not find its file there. Give it the variables in the compose file, or remove the line.
 - **A project that has a `Dockerfile.development`** gets the new file with `--force`, which [writes the others again too](#files-that-exist-already).
 - **It is not written** when `files` names no other file, when the names in `src/main.ts` are not plain text, or with `autoCreateTemplate: true` and `files`. Then `.dockerignore` decides.
