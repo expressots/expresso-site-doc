@@ -1,63 +1,152 @@
 ---
 sidebar_position: 0
 title: INTRO
-description: Introduction to ExpressoTS.
+description: What ExpressoTS 5 is, and a start that works. Create a project, write a route, guard it and test it.
 ---
 
 # EXPRESSO<span class="span-table">TS</span>
 
-ExpressoTS ( 🐎 ) is designed to simplify the software development process, enabling developers to concentrate on the core business logic by abstracting technical complexities. Our goal is to enhance your productivity through a framework that not only accelerates development but also offers comprehensive documentation and a superior developer experience, minimizing the necessity for building custom solutions from scratch.
+ExpressoTS is a TypeScript framework for HTTP services. You write controllers, use cases and providers as classes. The framework connects them, checks every request against your schemas, and tells you at the start when something is wired wrong. It runs on Node.js, Bun, Deno, Cloudflare Workers and AWS Lambda.
 
-Your insights, feedback, and contributions are invaluable in creating an optimal developer experience for everyone.
+You need Node.js 22.9 or later.
 
-## Structure
+:::info You have an application on 4.x?
+It runs on 5.0 with one changed line in `package.json`: see [Upgrade from 4.x to 5.0](./prologue/upgrade_to_v5.mdx). The pages of its API are under [v4's API (compat)](./compat/index.mdx).
+:::
 
-This documentation is organized into distinct sections, each focusing on a specific aspect of ExpressoTS.
+## Create a project
 
-> **CORE**: Provides guidance on the core building blocks of ExpressoTS.
-
-> **FEATURES**: Details the features and functionalities of ExpressoTS that are part of the core framework.
-
-> **CLI**: Details the command-line interface, including usage instructions.
-
-> **GUIDES**: A comprehensive, step-by-step guide to accomplishing specific tasks within ExpressoTS.
-
-> **GOVERNANCE**: Explains the governance model of ExpressoTS.
-
-> **SUPPORT US ❤️**: Details how you can support the development of ExpressoTS and describe how to contribute to the project.
-
-## Alert types
-
-Throughout this documentation, various formats are used to draw attention to different types of information:
-
-**[Links](https://doc.expresso-ts.com)**: Bold green text indicates hyperlinks to other documentation pages or external resources.
-
-```md
-[Links](https://doc.expresso-ts.com)
+```bash
+npx @expressots/cli new my-api -p npm
+cd my-api
+npm run dev
 ```
 
-**Code**: Code snippets, commands, and key technical terms are highlighted.
+The application answers on `http://localhost:3000/api`. In a second terminal, in the same folder:
 
-```ts title="Code snippet"
-console.log("Hello, ExpressoTS!");
+```bash
+curl http://localhost:3000/api/health      # {"status":"ok"}
 ```
 
-**Alerts**: Specific alerts are employed to emphasize crucial information, utilizing the following markers:
+You have a small, complete application: users, roles, an event, tests and [Studio](./studio/overview.mdx). [New](./cli/new.mdx) lists its files.
 
-:::note Conveys general information or reminders.
-:::
-:::tip Provides helpful suggestions or best practices.
-:::
-:::info Offers additional, non-critical information.
-:::
-:::caution Alerts to potential issues or problems that could arise.
-:::
-:::danger Warns of critical issues or problems that could arise.
-:::
+## The first route
 
----
+```bash
+npx expressots generate service hello get
+```
 
-## Support us ❤️
+This writes a controller, its DTO and its module in `src/hello/`, and adds the module to `src/app.ts`. Change the controller to this:
 
-ExpressoTS is an MIT-licensed open source project. It's an independent project with ongoing development made possible thanks to your support.
-If you'd like to help, please read our **[support guide](./support-us.mdx)**.
+```ts title="src/hello/hello.controller.ts"
+import { GET, controller } from "@expressots/core";
+import { z } from "zod";
+import type { HelloResponseDTO } from "./hello.dto";
+
+const HelloParams = z.object({ name: z.string().min(2) });
+
+@controller("/hello")
+export class HelloController {
+    @GET("/:name", { params: HelloParams, public: true })
+    greet({ params }: { params: z.infer<typeof HelloParams> }): HelloResponseDTO {
+        return { message: `Hello, ${params.name}` };
+    }
+}
+```
+
+```bash
+curl http://localhost:3000/api/hello/Ada   # {"message":"Hello, Ada"}
+curl http://localhost:3000/api/hello/A     # 400: the answer names the field and the reason
+```
+
+The handler takes one object. Each part of it, such as `params` or `body`, is checked by the schema in the route's options. What the handler returns is the response.
+
+## A guarded route
+
+`src/app.ts` has `guards: [requireAuth()]`, so every route needs a caller. `public: true` opened the one above. Add a route that knows who is calling:
+
+```ts title="src/hello/hello.controller.ts"
+import { GET, controller, requireAuth, type Principal } from "@expressots/core";
+import { z } from "zod";
+import type { Account } from "../auth/token.authenticator";
+import type { HelloResponseDTO } from "./hello.dto";
+
+const HelloParams = z.object({ name: z.string().min(2) });
+
+@controller("/hello")
+export class HelloController {
+    @GET("/", { guards: [requireAuth<Account>()] })
+    me({ principal }: { principal: Principal<Account> }): HelloResponseDTO {
+        return { message: `Hello, ${principal.details.name}` };
+    }
+
+    @GET("/:name", { params: HelloParams, public: true })
+    greet({ params }: { params: z.infer<typeof HelloParams> }): HelloResponseDTO {
+        return { message: `Hello, ${params.name}` };
+    }
+}
+```
+
+`new` wrote two random tokens to `.env`, one for an administrator and one for a member:
+
+```bash
+. ./.env
+curl -i http://localhost:3000/api/hello                                         # 401
+curl http://localhost:3000/api/hello -H "authorization: Bearer $MEMBER_TOKEN"   # {"message":"Hello, Bo"}
+```
+
+The guard gives `principal` its type. Without the guard, this route does not compile. The class in `src/auth/token.authenticator.ts` says who the caller is. It is a demo: replace it with [your own](./framework/guards.mdx#who-is-calling) or with [sign-in](./framework/sign-in.mdx).
+
+## A test
+
+```ts title="test/hello.spec.ts"
+import { createTestApp, type TestAppResult } from "@expressots/core/testing";
+import { app } from "../src/app";
+import { env } from "../src/env";
+
+describe("hello", () => {
+    let test: TestAppResult;
+    beforeAll(async () => {
+        test = await createTestApp(app);
+    });
+    afterAll(() => test.cleanup());
+
+    it("greets by name", async () => {
+        await test.request
+            .get("/api/hello/Ada")
+            .expectStatus(200)
+            .expectBody({ message: "Hello, Ada" })
+            .execute();
+    });
+
+    it("greets the caller, and nobody else", async () => {
+        await test.request.get("/api/hello").expectStatus(401).execute();
+        await test.request
+            .get("/api/hello")
+            .auth(env.MEMBER_TOKEN)
+            .expectStatus(200)
+            .expectBody({ message: "Hello, Bo" })
+            .execute();
+    });
+});
+```
+
+```bash
+npm test
+```
+
+`npm test` first runs [`expressots check`](./cli/check.mdx), which finds wiring mistakes, and then the tests. No port is opened.
+
+## Read on
+
+- [Framework](./framework/overview.mdx): how it works, then routes, guards, middleware, events and testing.
+- [Reference](./features/status-code.mdx): status codes, OpenAPI and the configuration file.
+- [Guides](./guides/deployment.mdx): deployment and containers.
+- [CLI](./cli/overview.mdx): create, generate, check and upgrade.
+- [Studio](./studio/overview.mdx): see your routes and requests while you develop.
+- [Errors](./errors/index.mdx): every code, with its cause and its fix.
+- [Upgrade from 4.x to 5.0](./prologue/upgrade_to_v5.mdx).
+
+Coding agents: `npx expressots llms` prints the guidance for the installed version, and [llms.txt](https://doc.expresso-ts.com/llms.txt) lists every page.
+
+ExpressoTS is an independent open source project under the MIT license. [Support us ❤️](./support-us.mdx)
