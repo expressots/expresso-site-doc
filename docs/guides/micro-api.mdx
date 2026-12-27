@@ -35,7 +35,7 @@ Micro API is a radically simplified template for building microservices with min
 ### Create a New Micro API Project
 
 ```bash
-expressots new my-api --template micro
+expressots new my-api --package-manager npm --compat --template micro
 ```
 
 ### Minimal Example
@@ -259,7 +259,7 @@ app.setErrorHandler((err, req, res, next) => {
 });
 ```
 
-With no error handler set, an uncaught error is answered with a problem document outside production, and with Express's own page in production.
+With no error handler set, an uncaught error is answered with a problem document, in every environment. In production, an unexpected error has a fixed `detail`.
 
 ## Auto-Response
 
@@ -323,6 +323,15 @@ app.get("/external-api", async () => {
 app.get("/circuit/status", () => cb.getStats());
 ```
 
+Every error that the function throws counts as a failure. To count only some, pass a second function. An error for which it returns `false` is thrown all the same, and changes nothing in the circuit:
+
+```typescript
+await cb.execute(
+    () => loadReport(id),
+    (error) => !(error instanceof ReportNotFound),
+);
+```
+
 ### Service Discovery
 
 ```typescript
@@ -365,7 +374,7 @@ app.get("/users/:id", async (req) => {
         timeout: 5000,
     });
     
-    return await client.get(`/users/${req.params.id}`);
+    return await client.get(`/users/${encodeURIComponent(req.params.id)}`);
 });
 
 app.listen(3000);
@@ -396,7 +405,7 @@ app.get("/users", async () => {
 });
 
 app.get("/users/:id", async (req) => {
-    return await userClient.get(`/api/users/${req.params.id}`);
+    return await userClient.get(`/api/users/${encodeURIComponent(req.params.id)}`);
 });
 
 app.post("/users", async (req) => {
@@ -405,6 +414,19 @@ app.post("/users", async (req) => {
 
 app.listen(3000);
 ```
+
+**Paths.** Put each value into a path with `encodeURIComponent()`. A path stays on the origin of `baseUrl`; one that leads to another origin is refused with an error. For another service, create a `ServiceClient` with its `baseUrl`.
+
+**Failures.** After `retries` tries, `call()` throws the last error.
+
+| What happens | Tried again | Counts for the circuit breaker |
+| --- | --- | --- |
+| No connection, no answer within `timeout`, or a 5xx | Yes | Yes |
+| 408 or 429 | Yes | No |
+| Any other 4xx, or an answer that is not JSON | No, thrown at once | No |
+| A failure after a redirect to another origin | Yes | No |
+
+**Redirects** are followed. To another origin they go without the headers of the configuration and of the call. After a 307 or 308 the body is sent there too. From `http` to `https` on the same host with the default ports your headers are sent, except those that `fetch` removes, such as `Authorization`. Set `baseUrl` to the `https` address to keep them.
 
 ### Gateway
 
@@ -429,11 +451,16 @@ app.listen(3000);
 
 | What happens | Answer |
 | --- | --- |
+| The path cannot be passed on | 400 |
 | The service cannot be reached | 502 |
 | It takes longer than `timeout` | 504 |
 | The circuit breaker is open | 503 |
 
-Since 4.6.1, the body names the failure and not the service. The address and the cause are in the log.
+The body names the failure and not the service. The address and the cause are in the log.
+
+- **The path** that `pathRewrite` returns goes to the service as it is, with `%20` and `%2F`. It has to start with a single `/`, be decodable, and have no `.` or `..` segment, encoded or not. Any other path is answered with 400, and the service is not asked. An empty path is `/`.
+- **Every answer of the service** goes to the caller, a 5xx too. It is not tried again and does not count for the circuit breaker. Only no connection and no answer in time do; set `retries` to try those again, 0 by default.
+- **A redirect** inside the service is followed. One to another origin, also from `http` to `https`, goes to the caller with its `Location`.
 
 ## Health Checks (Kubernetes Ready)
 
@@ -573,7 +600,7 @@ export default vercelAdapter(app);
 Scaffold a Worker project directly:
 
 ```bash
-expressots new edge-api --template micro --package-manager pnpm --target cloudflare
+expressots new edge-api --package-manager pnpm --compat --template micro --target cloudflare
 ```
 
 Since 4.5 the Worker is built on [`@expressots/micro`](./micro-runtime.mdx), the fetch-native runtime: handlers take the Fetch `Request` and a context, and return the response. It uses only the Web APIs workerd provides, so it needs no `nodejs_compat` flag, and it builds to about **6 KiB gzipped**. The entrypoint:
@@ -942,8 +969,10 @@ interface MicroConfig {
 Micro API is designed for simplicity without DI. If you need dependency injection, decorators, and enterprise features, use the full ExpressoTS framework:
 
 ```bash
-expressots new my-app --template application
+expressots new my-app
 ```
+
+This writes a project on the v5 API. With `--compat` it is on the v4 API: see [`expressots new`](../cli/new.mdx).
 
 ## Migrating from v3 `createMicroAPI()`
 
@@ -983,9 +1012,25 @@ app.get("/", () => ({ message: "Hello" }));
 app.listen(3000);
 ```
 
-:::caution `createMicroAPI` is removed in v4
-The legacy `createMicroAPI()` factory is not exported from `@expressots/adapter-express` v4. Use `micro()` instead.
+:::note `createMicroAPI()` still works
+`@expressots/adapter-express` exports it, so you can move when you have time. Use `micro()` for new code.
 :::
+
+### Middleware of `createMicroAPI()`
+
+`Middleware.add()` takes a function, an entry for a path, or an `ExpressoMiddleware`. They run in the order you add them:
+
+```typescript
+import { createMicroAPI } from "@expressots/adapter-express";
+
+const app = createMicroAPI().build();
+
+app.Middleware.add((req, res, next) => next());
+app.Middleware.add({ path: "/admin", middlewares: [requireAdmin] });
+app.Middleware.add(new AuditMiddleware()); // extends ExpressoMiddleware
+```
+
+The start logs a warning with the name of an entry that has no `use` or `handler` method. It does not run.
 
 ---
 

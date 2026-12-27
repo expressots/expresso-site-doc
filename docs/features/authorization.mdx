@@ -175,6 +175,8 @@ export class UserController {
 
 Since 4.6.1, a 401 from the framework has `WWW-Authenticate: Bearer`, and a 401 or 403 has `Cache-Control: no-store`. To name another scheme, set the header on the response before the guard runs, for example in `getUser()`: the framework keeps a header that is already set.
 
+Since 5.0, the guards for a role, a permission, a policy or an owner answer 401 to a caller who is not signed in, and 403 only to one who is: see [What a refusal says](./guards.mdx#what-a-refusal-says).
+
 An answer that your own filter or error handler writes gets neither.
 
 ## Common pitfalls
@@ -182,6 +184,7 @@ An answer that your own filter or error handler writes gets neither.
 | Symptom                                                | Cause                                                                                  | Fix                                                                                |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | The principal is always anonymous, with `details` of `null` | `setupAuthorizationForExpress` not called, or called without your `AuthProvider`. | Call it inside `configureServices()`, with the provider as the fourth argument. |
+| 401 for a caller who sent valid credentials | The principal's `isAuthenticated()` answers `false`. | Return a principal from `getUser()` whose `isAuthenticated()` resolves to `true`. |
 | 403 on routes you expect to pass                       | The principal answers `false`: a typo in the name, no `hasPermission()`, or an included role it does not name. | Compare the name in the guard with the principal's roles and permissions. See [Roles that include other roles](#roles-that-include-other-roles). |
 | `Ambiguous match found for serviceIdentifier: IScopeExtractor` at the start | Your own `IScopeExtractor` is bound after the setup, which had bound its own. | Bind it before `setupAuthorizationForExpress()`. |
 

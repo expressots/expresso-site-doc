@@ -193,13 +193,9 @@ The report says what it leaves out, under "Not in this report" and in the `notRe
 
 Use [`check`](./check.mdx) to find out whether the wiring of such an application holds.
 
-:::note
-Modules with no name, the middleware set up by calls, the routes of micro applications and `notRead` are reported since 4.4.1. In 4.4.0 only named modules, middleware classes and controllers' routes were read, so a new application showed "0 middleware, 0 modules" and a micro application showed no routes.
-:::
+## v5 projects {#v5-preview-applications}
 
-## v5 preview applications
-
-In a [v5 preview](../v5-preview/overview.mdx) project (`preview: "v5"` in `expressots.config.ts`), `inspect` does not scan the source. It loads the application as [`check`](./check.mdx#v5-preview-applications) does and prints its `describe()`, the same data ExpressoTS Studio draws. Studio does not need to be installed.
+In a [v5](../v5-preview/overview.mdx) project, `inspect` does not scan the source. It loads the application as [`check`](./check.mdx#v5-preview-applications) does and prints its `describe()`, the same data ExpressoTS Studio draws. Studio does not need to be installed.
 
 ```text
 Routes (7, 1 public)
@@ -221,7 +217,7 @@ Authenticator: TokenAuthenticator
 Each route lists what its schemas validate, then its guards (or `public`), then its interceptors.
 
 - `--json` prints `describe()` unchanged (`version: 1`): the shape Studio and agents read.
-- **Routes still on v4 are listed after v5's,** since 4.6.1, when [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules. With `--json` they are under `v4.routes`, beside the members of `describe()`: `method`, `path`, `controller` and `handler`. v5 is asked first: where one of its routes takes the requests of a v4 route, `answeredBy` names it. If the v4 half does not build, v5's routes are listed, `v4.error` says why, and the command exits with status 1.
+- **Routes still on v4 are listed after v5's** when [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules. With `--json` they are under `v4.routes`, beside the members of `describe()`: `method`, `path`, `controller` and `handler`. v5 is asked first: where one of its routes takes the requests of a v4 route, `answeredBy` names it. If the v4 half does not build, v5's routes are listed, `v4.error` says why, and the command exits with status 1.
 - **Unlike v4's `inspect`, this runs code:** the top level of the app file and what it imports, as `check` and `dev` do. `main.ts` runs only for routes still on v4, up to `getRequestListener()`. Nothing listens, and no `bootstrap()` runs.
 - It reads the project's `.env`, as [`check`](./check.mdx#v5-preview-applications) does.
 - A wiring mistake prints the same failure as `check`, and the command exits with status 1.
@@ -229,7 +225,7 @@ Each route lists what its schemas validate, then its guards (or `public`), then 
 
 ## Requirements
 
-The scan is the one ExpressoTS Studio uses, so the project needs `@expressots/studio` installed (not in a v5 preview project). Without it the command says how to install it and exits with status 1; it does not install anything itself.
+The scan is the one ExpressoTS Studio uses, so the project needs `@expressots/studio` installed (not in a v5 project). Without it the command says how to install it and exits with status 1; it does not install anything itself.
 
 ## Inspect or check
 

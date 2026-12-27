@@ -11,7 +11,7 @@ ExpressoTS 4.6 ships the v5 API as a preview, imported from `@expressots/core/ne
 :::caution Preview
 Until 5.0, the preview can change between minor releases. Pin the exact version of `@expressots/core` in a project that uses it.
 
-To start a project, run [`expressots new my-app --preview`](#try-the-template).
+To start a project, run [`expressots new my-app`](#try-the-template).
 :::
 
 ## What changes
@@ -27,14 +27,14 @@ To start a project, run [`expressots new my-app --preview`](#try-the-template).
 
 ## Requirements
 
-TypeScript 5.0 or later and Node.js 20.19 or later. Standard decorators need no compiler option: leave `experimentalDecorators` off. A v4 project that keeps it on can use the preview too, one controller at a time.
+TypeScript 5.0 or later and Node.js 22 or later, for a new project 22.9. Standard decorators need no compiler option: leave `experimentalDecorators` off. A v4 project that keeps it on can use the preview too, one controller at a time.
 
 ## Try the template
 
-The `v5-preview` template is a complete application written this way: use cases and a repository, DTOs, modules per feature, deny-by-default guards, an authenticator, typed roles, an event handler run after the response, an interceptor, [tests](./testing.mdx), and ExpressoTS Studio. From 4.6.0 it is in [expressots/templates](https://github.com/expressots/templates/tree/main/v5-preview); its README is a tour of the signatures.
+`expressots new` writes a complete application this way: use cases and a repository, DTOs, modules per feature, deny-by-default guards, an authenticator, typed roles, an event handler run after the response, an interceptor, [tests](./testing.mdx), and ExpressoTS Studio.
 
 ```bash
-expressots new my-api --preview -p npm
+expressots new my-api -p npm
 cd my-api
 npm run dev                                 # http://localhost:3000/api
 ```
@@ -48,11 +48,11 @@ curl -i localhost:3000/api/users                                            # 40
 curl localhost:3000/api/users -H "authorization: Bearer $MEMBER_TOKEN"      # 200
 ```
 
-`npm run build`, then `npm run prod`, runs it with `NODE_ENV=production`, so without the Studio agent. Started another way, such as `node dist/main.js`, it is in production too when `NODE_ENV` is not set. Before 5.0 it was in development then, and the agent started. Use `npm run prod` here, not `expressots prod`, which looks for `dist/src/main.js` while this template builds `dist/main.js`.
+`npm run build`, then `npm run prod`, runs it with `NODE_ENV=production`, so without the Studio agent. Started another way, such as `node dist/main.js`, it is in production too when `NODE_ENV` is not set. `npm run prod` reads `.env`. [`expressots prod`](../cli/running.mdx#env-files) starts the same file and, on Node, reads no `.env`.
 
 `npm test` runs `expressots check` first, then the tests. A wiring mistake prints its EXP code and its fix, and no test runs. In CI, set the variables of `src/env.ts`: see [Tests in CI](../cli/cicd.mdx#tests-in-ci). With Bun, use `bun run test`: `bun test` skips the script, and with it the check.
 
-In that project, [`expressots generate`](../cli/generate.mdx#v5-preview-projects) writes v5 code: `expressots g s order-create post` adds a route, its use case and DTO, and lists them in the order module.
+[`expressots generate`](../cli/generate.mdx#v5-preview-projects) writes v5 code: `expressots g s order-create post` adds a route with its DTO, and lists it in the order module. When a route does more than one thing, `expressots g usecase order-create` writes a use case for it.
 
 ## Workers
 
@@ -69,7 +69,7 @@ npx wrangler dev        # http://localhost:8787/api, with Node.js 22 or later
 
 ## Try it before a release
 
-To try what is on the framework's `main` branch and in no release yet, create an application from a checkout. You need Node.js 20.19 or later, pnpm 10 and git:
+To try what is on the framework's `main` branch and in no release yet, create an application from a checkout. You need Node.js 22.9 or later, pnpm 10 and git:
 
 ```bash
 git clone https://github.com/expressots/expressots.git
@@ -78,7 +78,7 @@ pnpm try-v5 ../my-v5-app              # --pm npm (default) | pnpm | yarn | bun
 cd ../my-v5-app && npm run dev
 ```
 
-It builds the framework, scaffolds the same application as `expressots new my-v5-app --preview`, `.env` included, and installs it from tarballs of that build. Nothing is published. The folder must be new and outside the checkout. After `git pull` or a change of your own, run `pnpm pack:local --link ../my-v5-app` in the checkout to rebuild and reinstall.
+It builds the framework, scaffolds the same application as `expressots new my-v5-app`, `.env` included, and installs it from tarballs of that build. Nothing is published. The folder must be new and outside the checkout. After `git pull` or a change of your own, run `pnpm pack:local --link ../my-v5-app` in the checkout to rebuild and reinstall.
 
 ## Names
 

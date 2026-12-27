@@ -37,9 +37,9 @@ All of them respond through `BaseExceptionFilter.sendErrorResponse`, which sends
 
 This means **you can ship a v4 app without writing a single filter**: once exception filters are enabled, every `throw new AppError(...)` or `throw new ValidationErrorClass(...)` becomes a structured response automatically.
 
-With `problemJson: true` as well, a request that middleware refuses keeps its status: broken JSON in a body is a 400. Without it, that is a 500.
+A request that middleware refuses keeps its status: broken JSON in a body is a 400, and a body that is too large a 413. Since 5.0 this needs no `problemJson: true`. [A request that could not be read](../errors/index.mdx#a-request-that-could-not-be-read) lists the texts.
 
-With `problemJson: true` and no exception filters, the message of an error with a 4xx status reaches the caller. [What reaches the client](../errors/index.mdx#what-reaches-the-client) says how to keep it private.
+[What reaches the client](../errors/index.mdx#what-reaches-the-client) says which error messages are sent.
 
 ## Anatomy of a filter
 

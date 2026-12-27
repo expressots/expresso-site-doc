@@ -9,7 +9,23 @@ description: ExpressoTS configuration file.
 The ExpressoTS configuration file is located in the root folder of the project and it's called `expressots.config.ts`.
 This file is used to configure the CLI and the project behavior.
 
-Here is the current configuration file with all the available options:
+A new v5 project has this file:
+
+```typescript title="expressots.config.ts"
+const config = {
+    entryPoint: "main",
+    sourceRoot: "src",
+    scaffoldPattern: "kebab-case",
+    opinionated: true,
+    preview: "v5",
+} as const;
+
+export default config;
+```
+
+`preview: "v5"` tells the CLI that the project is on v5. It is needed where the project also has `@expressots/adapter-express`, as while [some modules stay on v4](../cli/upgrade.mdx#while-a-module-stays-on-v4).
+
+A v4 project has all the options:
 
 ```typescript title="expressots.config.ts"
 import { ExpressoConfig, Pattern } from "@expressots/shared";
@@ -43,11 +59,9 @@ export default config;
 
 -   **opinionated**: if true, the CLI will create the resources using the opinionated folder structure
 
--   **scaffoldSchematics**: the folder convention names for each resource. Default: `useCases`, `entities`, `providers`, `middlewares`, `controllers`, `dtos`. With scaffold schematics you can customize the folder and resource names.
+-   **scaffoldSchematics**: another name for the folder of a schematic. `provider: "lib"` writes `src/lib/stripe.provider.ts`. With `opinionated: false` in a v4 project, it is the ending of the file instead: `src/stripe.lib.ts`. The defaults are in [Generate](../cli/generate.mdx).
 
-:::caution
-Scaffold schematics are only designed for the non-opinionated template. The opinionated template has a predefined structure.
-:::
+-   **preview**: `"v5"` for a project on v5, see above.
 
 ## Recommendations
 

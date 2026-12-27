@@ -1,0 +1,32 @@
+---
+title: "EXP4022: Compat is installed under core's name"
+description: "ExpressoTS framework code EXP4022: compat is installed under core's name. What it means and how to fix it."
+---
+
+# EXP4022: Compat is installed under core's name
+
+Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 project. New in 5.0.
+
+The project is on v5, and `node_modules/@expressots/core` holds `@expressots/compat`, which has the API of v4.
+
+```text
+@expressots/compat 5.0.0 is installed under the name of @expressots/core.
+  Requested by: node_modules/@expressots/core/package.json
+  Why: It has the API of v4, and this project is on v5. An install keeps what was there under that name before.
+  Fix: Run npm install "@expressots/core@^5.0.0".
+  Code: EXP4022
+```
+
+This happens after [an upgrade to v5](../../cli/upgrade.mdx#which-core-the-project-gets). A v4 project installs the compat package under core's name. When `package.json` then asks for core `^5.0.0`, a plain `npm install` keeps the compat package, because it has a version 5 too.
+
+A project whose `package.json` names `npm:@expressots/compat` for `@expressots/core` is on v4 on purpose, and does not get this error.
+
+## Fix
+
+Run the command of the `Fix:` line. It is written for your package manager:
+
+```bash
+npm install "@expressots/core@^5.0.0"
+```
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

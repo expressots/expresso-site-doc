@@ -61,6 +61,25 @@ Each decorator supports two validated forms:
 
 If you skip the schema, the decorator just injects the value (same as the legacy `@body` etc.). From 4.6.0, development warns about it at the start when the parameter's type gives no rules either ([EXP3001](../errors/codes/exp3001.mdx)). The "validated" power kicks in when you pass a schema.
 
+### A type beside a named schema
+
+Each parameter is validated on its own: by the schema its decorator names, otherwise by its type. Here both are validated:
+
+```typescript
+@Post("/")
+create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto) {
+    return this.users.create(dto, page);
+}
+```
+
+- **A type counts when its class has rules** of class-validator. A `string`, or a class without rules, is passed on as it is.
+- **The handler gets what the class made of the value.** Values are converted to the declared types, fields with `@Exclude()` are left out, and `defaultOptions` such as `stripUnknown` apply.
+- **`class-validator` and `class-transformer` must both be installed.** Without `class-transformer`, the application does not start ([EXP3002](../errors/codes/exp3002.mdx)).
+- **`this.Middleware.addValidation({ autoDetection: false })` reads no types.** Then only a named schema validates.
+- **The build has to record the types**, with `emitDecoratorMetadata`. `tsx` and esbuild do not. Name the class in the decorator to be independent of that: `@validatedBody(CreateUserDto)`.
+
+In 4.x, a schema named on one parameter meant that no type was read for the others.
+
 ## End-to-end examples
 
 <Tabs>
@@ -265,7 +284,7 @@ A request that fails validation is answered with 400. `setErrorHandler()` decide
 | `this.Middleware.setErrorHandler({ problemJson: true })` | `application/problem+json` | A [problem document](../errors/validation-failed.mdx) |
 | `setErrorHandler()` without `problemJson: true`, or no call | `application/json` | The same `errors`, without `instance` and `errorCode`, and with another `type` |
 
-Projects created with `expressots new` set `problemJson: true`, from 4.4.0. In a `micro()` application, `validateBody()` always answers with the problem document.
+A v4 project from `expressots new <name> --compat` sets `problemJson: true`. In a `micro()` application, `validateBody()` always answers with the problem document.
 
 This is what the class-validator example above answers to `{ "name": "Ada", "email": "not-an-email", "password": "short" }`:
 

@@ -36,10 +36,10 @@ This ensures you always get the most up-to-date pricing while maintaining offlin
 
 ```bash
 # Estimate for specific provider
-expressots costs estimate aws
+expressots costs estimate --provider aws
 
 # With custom resources
-expressots costs estimate aws \
+expressots costs estimate --provider aws \
   --instances 2 \
   --cpu 2 \
   --memory 4 \
@@ -107,7 +107,7 @@ Provides recommendations for:
 expressots costs pricing
 
 # Show specific provider
-expressots costs pricing aws
+expressots costs pricing --provider aws
 ```
 
 Displays:
@@ -190,7 +190,7 @@ The CLI will automatically use your custom file when available.
 **Best for:** Enterprise, high-scale applications
 
 ```bash
-expressots costs estimate aws
+expressots costs estimate --provider aws
 ```
 
 ### GCP (Google Cloud Platform)
@@ -260,52 +260,12 @@ expressots costs estimate digitalocean
 **Best for:** Rapid prototyping (expensive for production)
 
 ```bash
-expressots costs estimate heroku
+expressots costs estimate --provider heroku
 ```
 
 ## Contributing Pricing Updates
 
-### Process Overview
-
-Pricing data is stored in the `expressots/templates` repository under `cli-templates/pricing.json`.
-
-1. **Fork** the repository
-2. **Update** pricing data with sources
-3. **Verify** from official provider websites
-4. **Update** `lastVerified` date
-5. **Submit** pull request
-
-### Example: Updating AWS Pricing
-
-1. **Visit official pricing page:**  
-   https://aws.amazon.com/fargate/pricing/
-
-2. **Update pricing.json:**
-
-```json
-{
-  "providers": {
-    "aws": {
-      "serviceName": "ECS Fargate",
-      "cpuPerHour": 0.04048,
-      "memoryPerGbHour": 0.004445,
-      "source": "https://aws.amazon.com/fargate/pricing/",
-      "lastVerified": "2026-01-15"
-    }
-  }
-}
-```
-
-3. **Test locally:**
-
-```bash
-# Use your fork
-expressots templates repo set YOUR_USERNAME/templates
-expressots costs update
-expressots costs pricing aws
-```
-
-4. **Submit PR** to main repository
+The prices built into the CLI are in `packages/cli/src/costs/providers/` of the framework's repository. See [Contributing](./contributing.mdx#prices).
 
 ### Pricing Data Fields
 
@@ -324,23 +284,6 @@ expressots costs pricing aws
 - `notes` - Additional pricing notes
 - `source` - URL to official pricing page
 - `lastVerified` - Date when pricing was last verified
-
-### Versioning
-
-When updating pricing data:
-
-- **Patch (1.0.1):** Minor price adjustments, corrections
-- **Minor (1.1.0):** New providers added
-- **Major (2.0.0):** Breaking changes to pricing structure
-
-Update the `version` field in `pricing.json`:
-
-```json
-{
-  "version": "1.1.0",
-  "updated": "2026-01-15T00:00:00Z"
-}
-```
 
 ## Cost Calculation Examples
 
@@ -469,11 +412,6 @@ If you're seeing outdated pricing:
    expressots costs info
    ```
 
-3. **Verify source:**
-   ```bash
-   expressots templates status
-   ```
-
 ### Custom Pricing Not Loading
 
 If your custom pricing file isn't being used:
@@ -530,7 +468,7 @@ cat costs.json | jq 'sort_by(.monthlyCost)'
 
 ```bash
 # Current Heroku cost
-expressots costs estimate heroku --instances 4
+expressots costs estimate --provider heroku --instances 4
 
 # Compare alternatives
 expressots costs compare --instances 4
@@ -551,7 +489,6 @@ expressots costs compare --format markdown > budget.md
 
 ## Related Commands
 
-- [`expressots templates`](./templates.mdx) - Template management
 - [`expressots migrate`](./overview.mdx#container--deployment) - Migration guides
 - [`expressots containerize`](./overview.mdx#container--deployment) - Container configurations
 
@@ -559,6 +496,5 @@ expressots costs compare --format markdown > budget.md
 
 ## Next Steps
 
-- [Learn about templates](./templates.mdx)
 - [Generate CI/CD pipelines](./overview.mdx#container--deployment)
 - [Explore migration options](./overview.mdx#container--deployment)

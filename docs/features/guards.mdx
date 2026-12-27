@@ -142,7 +142,7 @@ export class PostController {
 
 Your application answers the question, in the principal's `isResourceOwner()`. The guard gives it the id from the route and nothing else: not what kind of resource it is, and not the resource. The [Auth Provider](#auth-provider) below loads the post and compares its author with the caller.
 
-When `isResourceOwner()` says yes, the handler runs. When it says no, the answer is 403. A lookup that throws, for example because the database is down, is answered with 403 too, and the error is logged. A route without the named parameter is answered with 400.
+When `isResourceOwner()` says yes, the handler runs. When it says no, the answer is 403, or 401 for a caller who is not signed in. A lookup that throws, for example because the database is down, is answered with 403 too, and the error is logged. A route without the named parameter is answered with 400.
 
 :::note Several kinds of resource
 A principal has one `isResourceOwner()` for all resources. When posts and invoices can have the same id, it cannot tell which of them is meant. Use `@RequireAuthentication()` on those routes, and check the owner in the service, after it has loaded the resource.
@@ -156,7 +156,18 @@ A principal has one `isResourceOwner()` for all resources. When posts and invoic
 
 ## What a Refusal Says
 
-`@RequireAuthentication()` answers 401 to a caller who is not signed in. The guards for a role, a permission, a policy or an owner answer 403, to that caller too: put `@RequireAuthentication()` on the controller or the route as well, and it runs first. Since 4.6.1 the message of the 403 is `Access denied`, without the name of the role or permission. The log has the reason:
+Every guard of the framework tells the two cases apart: `@RequireAuthentication()`, and the guards for a role, a permission, a policy or an owner.
+
+| The caller | Status | Message | Headers |
+| --- | --- | --- | --- |
+| Is not signed in | 401 | `Authentication required` | `WWW-Authenticate: Bearer`, `Cache-Control: no-store` |
+| Is signed in, and not allowed | 403 | `Access denied` | `Cache-Control: no-store` |
+
+"Signed in" is what the principal's `isAuthenticated()` says. A caller whom the guard allows passes, signed in or not: a [policy](#attribute-based-access-control-abac) can let anonymous callers in.
+
+In 4.x, the guards for a role, a permission, a policy or an owner answered 403 to a caller who is not signed in.
+
+No answer names the role or permission. The log has the reason:
 
 ```text
 RoleGuard refused GET /reports: requires one of: admin
@@ -434,7 +445,7 @@ export class MyAuthProvider implements AuthProvider {
 }
 ```
 
-An id that no post has is answered with 403, like the post of another user. Where the resource is the user's own account, as in `/users/:id`, no lookup is needed: compare the id with `claims.sub`.
+For a caller who is signed in, an id that no post has is answered with 403, like the post of another user. Where the resource is the user's own account, as in `/users/:id`, no lookup is needed: compare the id with `claims.sub`.
 
 ## Setup
 

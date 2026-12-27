@@ -1,7 +1,7 @@
 ---
 sidebar_position: 3
 title: Generate
-description: expressots generate scaffolds resources (controllers, use cases, DTOs, interceptors, events, handlers, guards, config files) wired into your DI container.
+description: expressots generate writes a route with its DTO and module, or a single file such as a use case, provider, event, handler, interceptor or guard.
 ---
 
 import Tabs from "@theme/Tabs";
@@ -9,7 +9,7 @@ import TabItem from "@theme/TabItem";
 
 # Generate
 
-Scaffold ExpressoTS v4 resources from your terminal. The CLI emits the right file, places it in the folder defined by `scaffoldSchematics`, and (for `service`) automatically wires the new module into the DI container.
+`expressots generate` writes the file you name, in the right folder. For a route it also lists the controller in its module, and a new module in `createApp()`.
 
 ```bash
 expressots generate <schematic> [path] [method] [options]
@@ -17,37 +17,109 @@ expressots generate <schematic> [path] [method] [options]
 expressots g <schematic-alias> [path] [method] [options]
 ```
 
-## Schematics
+A project is on v5 when `package.json` has no `@expressots/adapter-express`, or when `expressots.config.ts` has `preview: "v5"`. For the others, see [v4 projects](#v4-projects). Without the adapter and `@expressots/core` in `package.json`, the command writes nothing and names both: run it in the folder of the application.
 
-| Schematic       | Alias  | Emits                                                                                   | v4 |
-| --------------- | ------ | --------------------------------------------------------------------------------------- | -- |
-| `service`       | `s`    | Controller + use case + DTO + module wiring, a full vertical slice for one HTTP route. |    |
-| `controller`    | `c`    | One `*.controller.ts`                                                                   |    |
-| `usecase`       | `u`    | One `*.usecase.ts`                                                                      |    |
-| `dto`           | `d`    | One `*.dto.ts`                                                                          |    |
-| `provider`      | `p`    | One `*.provider.ts`                                                                     |    |
-| `entity`        | `e`    | One `*.entity.ts`                                                                       |    |
-| `middleware`    | `mi`   | One `*.middleware.ts` (`ExpressoMiddleware` class)                                      |    |
-| `module`        | `mo`   | One `*.module.ts`                                                                       |    |
-| `interceptor`   | `i`    | One `*.interceptor.ts` (`@Interceptor` + `IInterceptor`)                                | ✅ |
-| `event`         | `ev`   | One `*.event.ts` (type-safe event class)                                                | ✅ |
-| `handler`       | `h`    | One `*.handler.ts` (`@OnEvent(...)` handler). Pair with `--event`                      | ✅ |
-| `guard`         | `gu`   | One `*.guard.ts` (Express `canActivate` guard)                                          | ✅ |
-| `config`        | `cfg`  | One `*.config.ts` (`defineConfig` + `Env` + `loadEnvSync` + `bootstrap.envFileConfig`)  | ✅ |
+## Schematics {#v5-preview-projects}
+
+| Schematic | Alias | Writes |
+| --- | --- | --- |
+| `service` | `s` | A controller and its DTO, and the first time the module of the feature: [a route](#a-route) |
+| `controller` | `c` | `@controller` + `@GET("/")`, or the method given; listed in the module beside it |
+| `usecase` | `u` | A `@provideSingleton()` class with `execute()` |
+| `dto` | `d` | A zod `XRequestSchema` with its `XRequestDTO` type, and `XResponseDTO` |
+| `module` | `mo` | `export const XModule = createModule([])` |
+| `provider` | `p` | A `@provideSingleton()` class, in `providers/` |
+| `entity` | `e` | An interface, in `entities/` |
+| `interceptor` | `i` | A class implementing `Interceptor` with `intercept(context, next)`, in `interceptors/` |
+| `event` | `ev` | An event class, in `events/` |
+| `handler` | `h` | An `@onEvent(Event, { priority })` class implementing `EventHandler`, in `events/`. It imports the event from wherever `x.event.ts` is |
+| `guard` | `gu` | A `Guard` object, `{ name, check(context) }`, that refuses every request until you write its check; in `guards/` |
+| `middleware` | `mi` | Nothing: v5 takes [middleware functions](../v5-preview/middleware.mdx) in `createApp(..., { middleware })` or on a route |
+| `config` | `cfg` | Nothing: add the variable to the [`defineEnv()`](../v5-preview/environment.mdx) schema in `src/env.ts`, and read it with `inject(ENV)` |
+
+Use cases and providers are one per application. They are not listed in a module: `inject()` finds them. Imports are relative.
 
 ## Options
 
-| Flag         | Applies to                | Default | Description                                                                                   |
-| ------------ | ------------------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `path`       | every schematic           | (none)  | The resource path. Two forms: `folder/name` or shorthand `folder-name`. See [Path forms](#path-forms). |
-| `method`     | `controller`, `service`   | `get`   | HTTP method: `get` / `post` / `put` / `patch` / `delete`. Drives the controller template body. |
-| `--event`    | `handler`                 | `MyEvent` | The event class the handler subscribes to. From 4.6.0, `UserCreated` and `UserCreatedEvent` name the same event. |
-| `--priority` | `interceptor`, `handler`  | `10`    | Numeric priority. **Lower runs earlier**.                                                    |
-| `--method` `-m` | `controller`, `service`| (none)  | Shorthand for the `method` positional, e.g. `-m post`.                                       |
+| Flag | Applies to | Default | Description |
+| --- | --- | --- | --- |
+| `path` | every schematic | (none) | The name, with its folders. See [Path forms](#path-forms) |
+| `method`, or `--method` `-m` | `controller`, `service` | `get` | `get`, `post`, `put`, `patch` or `delete` |
+| `--event` | `handler` | `MyEvent` | The event the handler listens to. `UserCreated` and `UserCreatedEvent` name the same one |
+| `--priority` | `interceptor`, `handler` | `10` | **Lower runs earlier** |
+
+## A route
+
+```bash
+expressots g s order-create post
+expressots g s order-list get
+```
+
+```text
+src/order/
+├── create/
+│   ├── create.controller.ts   # @controller("/order/create") + @POST("/", { body, status: 201 })
+│   └── create.dto.ts          # CreateRequestSchema (zod), CreateRequestDTO, CreateResponseDTO
+├── list/
+│   └── …                      # @controller("/order/list") + @GET("/")
+└── order.module.ts            # createModule([CreateController, ListController])
+src/app.ts                     # createApp([..., OrderModule], …)
+```
+
+The first command writes the module. The next ones add their controller to it.
+
+```ts title="src/order/create/create.controller.ts"
+import { POST, StatusCode, controller } from "@expressots/core";
+import {
+    CreateRequestSchema,
+    type CreateRequestDTO,
+    type CreateResponseDTO,
+} from "./create.dto";
+
+@controller("/order/create")
+export class CreateController {
+    @POST("/", { body: CreateRequestSchema, status: StatusCode.Created })
+    execute({ body }: { body: CreateRequestDTO }): CreateResponseDTO {
+        return { message: "Create", ...body };
+    }
+}
+```
+
+- `put` and `patch` write `/:id` with a params schema and a body. `delete` writes `/:id` and answers 204.
+- **The route is behind the application's guards.** In a new project that is `requireAuth()`, so it answers 401 without a caller. Add `{ public: true }` to its options to open it.
+- **The route has the folders and the name:** `billing/invoice` gets `/billing/invoice`. If the project already answers it with the same method, the command writes nothing and prints one that works, because the application would not start with both ([EXP1009](../errors/codes/exp1009.mdx)).
+- **A route that another one would take** is listed before it, such as `/order/list` before `/order/:id`. If that needs another order of the modules, the command writes nothing and names what to change in `createApp()`.
+- **The CLI edits `app.ts` and a module file only when it can read them.** If not, it writes the new files and prints the lines to add.
+
+### With a use case
+
+A route that only reads or saves one thing needs no use case. When it does more than one thing, write one:
+
+```bash
+expressots g usecase order-create
+```
+
+```ts title="src/order/create/create.usecase.ts"
+import { provideSingleton } from "@expressots/core";
+
+// One per application: a use case keeps no per-request state.
+@provideSingleton()
+export class CreateUseCase {
+    execute(): string {
+        return "Create";
+    }
+}
+```
+
+Give `execute()` the parameters it needs, and call it from the controller:
+
+```ts title="src/order/create/create.controller.ts"
+private readonly create = inject(CreateUseCase);
+```
 
 ## Path forms
 
-The path argument is the **positional path** (the option is also named `-d`). There is no `--module=` flag. The resource's module is derived from the path.
+The path says which feature a file belongs to. There is no option for the module.
 
 ### Folder / subfolder / resource
 
@@ -58,7 +130,7 @@ expressots g c users/create
 ```
 
 ```text
-src/useCases/users/
+src/users/
 └── create.controller.ts
 ```
 
@@ -71,7 +143,7 @@ expressots g c users-create
 ```
 
 ```text
-src/useCases/users/create/
+src/users/create/
 └── create.controller.ts
 ```
 
@@ -86,27 +158,63 @@ expressots g c users/create/
 ```
 
 ```text
-src/useCases/users/create/
+src/users/create/
 └── create.controller.ts
 ```
 
-:::info Why three forms
-The folder form is great for **explicit organization**. The shorthand is great for **opinionated projects** where every resource ends up in its own folder. The trailing slash is the middle ground: a path you write out, with a folder for the leaf.
-:::
+## Other files
+
+```bash
+expressots g ev OrderCreated
+expressots g h SendReceipt --event OrderCreated --priority 20
+expressots g i Timing --priority 5
+expressots g gu Admin
+expressots g p stripe
+```
+
+- **A handler** has to be in a module. The command names the line to add: `createModule([..., SendReceiptHandler])`.
+- **A guard** is an object, here `adminGuard`. List it in the `guards` of a route. It refuses every request until you write its check. See [Guards](../v5-preview/guards.mdx).
+- **An interceptor** goes in the `interceptors` of a route or of `createApp()`. See [Interceptors and events](../v5-preview/interceptors-events.mdx).
 
 ## Names of generated classes
 
 A class is named after the resource, the last part of the path: `expressots g s user-create` writes `CreateController`. Where the [shorthand](#shorthand) keeps a name whole, so does the class: `expressots g p user-create` writes `UserCreateProvider`.
 
-From 4.6.0, two features no longer get the same class name, in v4 and v5 projects:
+Two features do not get the same class name:
 
 - If the project has the name already, the feature goes in front: `expressots g s invoice-create` then writes `InvoiceCreateController`, and says so.
 - Existing classes and file names stay as they are.
-- The feature comes from the folders in the path. It also goes in front when the short name is one the file imports: `expressots g mo order/create` with `opinionated: false` writes `OrderCreateModule`, since `CreateModule` is ExpressoTS's own function.
+- The feature comes from the folders in the path. It also goes in front when the short name is one the file imports.
 
-Also from 4.6.0: when the name is taken and there is no folder to put in front, as in `expressots g c health` in a project where another file has a `HealthController`, nothing is written. The message names the file that has the class, and a command that works: `expressots g controller app/health`. Events and configs keep the name you gave, or are refused.
+When the name is taken and there is no folder to put in front, as in `expressots g c health` in a project where another file has a `HealthController`, nothing is written. The message names the file that has the class, and a command that works: `expressots g controller app/health`. Events and configs keep the name you gave, or are refused.
 
-## Routes of generated controllers
+## Overwrite confirmation
+
+If the target file already exists, the CLI asks for confirmation interactively (default: **yes**). In CI, pipe `yes` or pre-delete the file:
+
+```bash
+yes | expressots g c users/create
+```
+
+## Constraints
+
+| Constraint | Why |
+| --- | --- |
+| `expressots.config.ts` must exist | The CLI looks for it from the current folder upwards, and stops without it |
+| `sourceRoot` must not be empty | The CLI has to know where your source is |
+| At most 4 names in the path of a `service` or `controller` | Deeper ones are refused with a message |
+| No slash at the start of the path | A path starts at `sourceRoot` |
+
+## v4 projects
+
+In a v4 project the commands, aliases and path forms are the same. The code is written for v4's API, in folders by kind:
+
+- `service` writes a controller, a **use case** and a DTO in `useCases/`, and lists the controller in its module and the module in `app.ts`.
+- `middleware` writes an `ExpressoMiddleware` class, and `config` a file with `defineConfig()`.
+- `expressots g c users/create` writes `src/useCases/users/create.controller.ts`.
+- With `opinionated: false`, the shorthand keeps the name whole: `users-create` is not split.
+
+### Routes of generated controllers
 
 In the opinionated layout, a resource gets the route of its folder:
 
@@ -118,24 +226,22 @@ In the opinionated layout, a resource gets the route of its folder:
 
 With `opinionated: false`, a resource gets its own name: `POST /create`.
 
-Since 4.6.1, the command looks at the method too. A route is taken when another controller answers the same method on the same path; `@All` takes every method, and the name of a parameter does not matter. The new controller then gets the folders and its own name, and the command says so: after `user/list get`, `g s user/find get` is `GET /user/find`. If that is taken as well, the command warns you to change one of them.
+A route is taken when another controller answers the same method on the same path; `@All` takes every method, and the name of a parameter does not matter. The new controller then gets the folders and its own name, and the command says so: after `user/list get`, `g s user/find get` is `GET /user/find`. If that is taken as well, the command warns you to change one of them.
 
 A controller that the CLI cannot read, with a computed path or a decorator it does not know, takes its whole prefix. So does one that has no route yet.
 
-In a [v5 project](#v5-preview-projects) the route always has the folders and the name: `/user/create`. If the project already answers it with the same method, the command writes nothing and prints one that works, because the application would not start with both ([EXP1009](../errors/codes/exp1009.mdx)).
-
-## Opinionated vs non-opinionated
+### Opinionated vs non-opinionated
 
 The CLI behaviour depends on `expressots.config.ts → opinionated`:
 
 | `opinionated` | Behaviour                                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `true`        | Every schematic goes under its **`scaffoldSchematics` folder** (e.g. controllers under `useCases/`). Generating a `service` also patches the matching `*.module.ts` and the `AppContainer.modules` list. Custom folder names are auto-added to `tsconfig.json` `paths` and `tsconfig.build.json`. |
-| `false`       | Everything goes flat under `sourceRoot`. The `scaffoldSchematics` map is only used to override the file's middle segment (the part between the kebab name and `.ts`). From 4.6.0, a name the map gives to two schematics is used by neither: with the starter's map, files end in `.controller.ts`, `.usecase.ts`, `.dto.ts`, `.module.ts`, `.event.ts` and `.handler.ts`. With `provider: "providers"`, `expressots g p provider-x` writes `provider-x.providers.ts`. No module wiring. |
+| `false`       | Everything goes flat under `sourceRoot`. The `scaffoldSchematics` map is only used to override the file's middle segment (the part between the kebab name and `.ts`). A name the map gives to two schematics is used by neither: with the starter's map, files end in `.controller.ts`, `.usecase.ts`, `.dto.ts`, `.module.ts`, `.event.ts` and `.handler.ts`. With `provider: "providers"`, `expressots g p provider-x` writes `provider-x.providers.ts`. No module wiring. |
 
 With `opinionated: false`, `expressots g service user/create post` and `expressots g controller user/create post` write a controller with the route of the method: `@Post("/")` and an `execute()` that returns `"Ok"`. The use case and the DTO are separate files; inject the use case where you need it. Without a method, the controller is an empty class.
 
-### Default opinionated folders
+#### Default opinionated folders
 
 | Schematic                                          | Folder under `sourceRoot` |
 | -------------------------------------------------- | ------------------------- |
@@ -159,76 +265,9 @@ scaffoldSchematics: {
 
 When the folder name is non-default in an opinionated project, the CLI **adds a TS path alias** to your tsconfigs so imports like `import { MyInterceptor } from "@aspects/my.interceptor"` work.
 
-## v5 preview projects
+### Examples
 
-In a project created with [`expressots new --preview`](./new.mdx#v5-preview), `expressots.config.ts` has `preview: "v5"`. `generate` then keeps v4's commands, aliases, path forms and file names, and writes the [v5 API](../v5-preview/overview.mdx) from `@expressots/core/next`. A project without `preview` gets v4 output, unchanged.
-
-| Schematic | Alias | Writes |
-| --- | --- | --- |
-| `service` | `s` | A controller, use case and DTO in a feature folder; the controller listed in the feature's module; a new module added to `createApp([...])` |
-| `controller` | `c` | `@controller` + `@GET("/")` (or the method given); listed in the module beside it |
-| `usecase` | `u` | A `@provideSingleton()` class with `execute()` |
-| `dto` | `d` | A zod `XRequestSchema` with its `XRequestDTO` type, and `XResponseDTO` |
-| `provider` | `p` | A `@provideSingleton()` class, in `providers/` |
-| `entity` | `e` | An interface, in `entities/` |
-| `module` | `mo` | `export const XModule = createModule([])` |
-| `interceptor` | `i` | A class implementing `Interceptor` with `intercept(context, next)`, in `interceptors/` |
-| `event` | `ev` | An event class, in `events/` |
-| `handler` | `h` | An `@onEvent(Event, { priority })` class implementing `EventHandler`, in `events/`; it imports the event from wherever `x.event.ts` is |
-| `guard` | `gu` | A `Guard` object, `{ name, check(context) }`, that refuses every request until you write its check; in `guards/` |
-| `middleware` | `mi` | Refused: v5 takes micro middleware functions in `createApp(..., { middleware })`, and an interceptor does per-route work |
-| `config` | `cfg` | Refused: add the variable to the [`defineEnv()`](../v5-preview/environment.mdx) schema in `src/env.ts`, and read it with `inject(ENV)` |
-
-Use cases and providers are `@provideSingleton()`: one per application, so a request costs no container work. They are not listed in a module; `inject()` finds them. Imports are relative, so no tsconfig path alias is added. `scaffoldSchematics` in the config still overrides a schematic's folder.
-
-### A service in a v5 project
-
-```bash
-expressots g s order-create post
-expressots g s order-list get
-```
-
-```text
-src/order/
-├── create/
-│   ├── create.controller.ts   # @controller("/order/create") + @POST("/", { body, status: 201 })
-│   ├── create.usecase.ts      # @provideSingleton() CreateUseCase
-│   └── create.dto.ts          # CreateRequestSchema (zod), CreateRequestDTO, CreateResponseDTO
-├── list/
-│   └── …                      # @controller("/order/list") + @GET("/")
-└── order.module.ts            # createModule([CreateController, ListController])
-src/app.ts                     # createApp([..., OrderModule], …)
-```
-
-```ts title="src/order/create/create.controller.ts"
-import { POST, StatusCode, controller, inject } from "@expressots/core/next";
-import { CreateUseCase } from "./create.usecase";
-import {
-    CreateRequestSchema,
-    type CreateRequestDTO,
-    type CreateResponseDTO,
-} from "./create.dto";
-
-@controller("/order/create")
-export class CreateController {
-    private readonly create = inject(CreateUseCase);
-
-    @POST("/", { body: CreateRequestSchema, status: StatusCode.Created })
-    execute({ body }: { body: CreateRequestDTO }): CreateResponseDTO {
-        return this.create.execute(body);
-    }
-}
-```
-
-- `put` and `patch` write `/:id` with a params schema and a body; `delete` writes `/:id` and answers 204.
-- The route ends with the resource's name, so `billing/invoice` and `billing/payment` get `/billing/invoice` and `/billing/payment`. (v4 uses the folder, `/billing`, for both when their methods differ.)
-- A feature folder that already has one module keeps it: the new controller is added to it.
-- A generated route sits behind the application's guards. In the preview template that is `requireAuth()`, so it answers 401 until a caller signs in; add `{ public: true }` to its options to open it.
-- The CLI edits `app.ts` and a module file only when it can read them. When it cannot, or when `createApp` already lists another module of the same name, it writes the files, leaves the existing file alone, and prints the lines to add.
-
-## Examples
-
-### Service slice (controller + usecase + dto + module)
+#### Service slice (controller + usecase + dto + module)
 
 ```bash
 # Opinionated, kebab-case
@@ -248,7 +287,7 @@ src/useCases/users/users.module.ts            # adds the controller
 src/app.ts                                    # CreateModule list
 ```
 
-### Controller for a single GET
+#### Controller for a single GET
 
 ```bash
 expressots g c health
@@ -259,7 +298,7 @@ src/useCases/health/
 └── health.controller.ts
 ```
 
-### Interceptor
+#### Interceptor
 
 ```bash
 expressots g i Logging --priority 5
@@ -294,7 +333,7 @@ export class LoggingInterceptor implements IInterceptor {
 
 It logs the time until the answer is sent, on a route with guards and on one without. A non-opinionated project gets the same without the status. [What an interceptor can do](../features/interceptors.mdx#what-an-interceptor-can-do) says what else to use it for, and [Applying interceptors](../features/interceptors.mdx#applying-interceptors) how to combine them.
 
-### Event class + handler
+#### Event class + handler
 
 ```bash
 expressots g ev UserCreated
@@ -328,7 +367,7 @@ export class EmailWelcomeHandler implements IEventHandler<UserCreatedEvent> {
 
 See [Events](../features/events.mdx) for `@When`, async handlers, replay, and flow visualization.
 
-### Guard
+#### Guard
 
 ```bash
 expressots g gu Admin
@@ -347,11 +386,9 @@ return context.principal.isInRole("admin");
 
 Attach it with `@UseGuards(AdminGuard)` on a controller or a route. The application has to call `setupAuthorizationForExpress()` in `configureServices()`: without it, the start stops with [EXP4004](../errors/codes/exp4004.mdx).
 
-In a v5 project the file exports `adminGuard`, to list in a route's `guards`.
-
 See [Guards](../features/guards.mdx) and [Authorization](../features/authorization.mdx).
 
-### Typed configuration
+#### Typed configuration
 
 ```bash
 expressots g cfg app
@@ -397,25 +434,9 @@ void bootstrap(App, { port: 3000 });
 
 See [Configuration](../features/configuration.mdx) for the full `Env.*` surface.
 
-## Overwrite confirmation
-
-If the target file already exists, the CLI asks for confirmation interactively (default: **yes**). In CI, pipe `yes` or pre-delete the file:
-
-```bash
-yes | expressots g c users/create
-```
-
-## Constraints
-
-| Constraint                                  | Why                                                                                            |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `expressots.config.ts` must exist           | The CLI walks up from `cwd`; if no config is found it exits with `No config file found!`.     |
-| `sourceRoot` must be non-empty              | The CLI refuses to scaffold into an empty source root.                                         |
-| Nested path depth ≤ 4 for `service` / `controller` | Prevents accidental deep trees; the CLI errors with a clear message past four levels.   |
-| Don't combine `path` and a leading slash    | All paths are relative to `sourceRoot`.                                                        |
-
 ## See also
 
-- [Configuration File](../features/expressots-config.mdx): `expressots.config.ts` schema.
-- [Interceptors](../features/interceptors.mdx), [Events](../features/events.mdx), [Guards](../features/guards.mdx), [Authorization](../features/authorization.mdx), [Configuration](../features/configuration.mdx): the runtime features the new schematics target.
-- [`new`](./new.mdx): create the project scaffold this command writes into.
+- [Configuration File](../features/expressots-config.mdx): what `expressots.config.ts` can say.
+- [Routes](../v5-preview/routes.mdx) and [Application](../v5-preview/application.mdx): the code that a v5 project gets.
+- [`check`](./check.mdx): finds a mistake in the wiring without a start.
+- [`new`](./new.mdx): creates the project.

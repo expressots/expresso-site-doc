@@ -8,22 +8,25 @@ description: expressots check builds the application without starting it, so a m
 
 `expressots check` answers one question: does the application's wiring hold? It builds the application without starting it, so a module, route or dependency that does not resolve is found. No provider's `bootstrap()` runs: a wrong secret or an unreachable database passes. Start the application to find those.
 
-No port is opened, so it is safe next to a running dev server, and it is quick enough for a pre-commit hook or a CI step. Available since 4.4.0.
+No port is opened, so it is safe next to a running dev server, and it is quick enough for a pre-commit hook or a CI step.
 
 ```bash
 expressots check
 ```
 
 ```text
-Check passed: 4 controllers, 11 routes and 9 providers resolved. No port was opened.
+✔ Check passed in 227 ms: 4 modules, 5 controllers, 9 routes (1 public), 9 providers.
 ```
+
+The number of public routes is there to be read: each is open without a caller. A new v5 project runs `check` before its tests, with `npm test`.
 
 When something cannot be resolved, the framework's own error is printed, with what to change:
 
 ```text
-No matching bindings found for serviceIdentifier: Mailer
-  Requested by: MailController (constructor argument 0)
-  Fix: add @provide(Mailer) to the Mailer class, or bind it in a module. If it already has @provide, make sure its file is imported before the application starts.
+Check failed: ListUsersUseCase needs UserRepository, but nothing provides it.
+  Requested by: ListUsersUseCase
+  Dependency chain: UserController --> ListUsersUseCase --> UserRepository
+  Fix: Mark UserRepository with @provide(), @provideSingleton() or @provideTransient().
   Code: EXP1001
 ```
 
@@ -43,7 +46,38 @@ The code at the end has its own page: see [Framework codes](../errors/index.mdx#
 | `--json`          | off     | Print the result as one JSON object and nothing else.                                                  |
 | `--timeout <n>`   | `60`    | Seconds to wait for the application. A check that runs out of time stops the application and fails.    |
 | `--runtime`, `-r` | auto    | `node` or `bun`. Bun is chosen when the project uses it and it is installed. `EXPRESSOTS_RUNTIME` also sets it. |
-| `--app <file>`    | `src/app.ts` | v5 preview projects: the file that exports the application. |
+| `--app <file>`    | `src/app.ts` | v5 projects: the file that exports the application. |
+
+## What it does in a v5 project {#v5-preview-applications}
+
+`check` does not run `main.ts`. It loads `src/app.ts`, the file that calls `createApp()`, and reads the application it exports. `createApp()` validates the wiring when it is called, so loading it is the check.
+
+- Nothing listens, Studio does not start, and no provider's `bootstrap()` runs. The check needs no database in CI.
+- The file must export the application, for example `export const app = createApp(...)`. `--app <file>` names another file. A file that exports none, or two, is refused with a message saying which.
+- Code at the top level of that file and of what it imports runs, as it does for `dev`.
+- It reads the project's `.env`, the one beside `expressots.config.ts`, as [`dev`](./running.mdx#env-files) does. A variable already set in the shell wins. With Bun, run from the project folder, Bun also reads `.env.local` and its mode-specific files.
+- An application that calls [`defineEnv()`](../v5-preview/environment.mdx) needs its variables here too: a missing or wrong one fails the check with [EXP4008](../errors/codes/exp4008.mdx). In CI, set a value for each one with no default.
+- The CLI loads the file with the project's `tsx`, or with Bun and `--runtime bun`.
+
+### Wiring mistakes
+
+`createApp()` lets some mistakes pass. `check` finds them, and names the class or token, the file, the reason and the fix.
+
+| It fails for | Code |
+| --- | --- |
+| A listed class with routes and no `@controller()` | [EXP1016](../errors/codes/exp1016.mdx) |
+| A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | [EXP1016](../errors/codes/exp1016.mdx) |
+| A constructor that asks for something: v5 gives it `undefined`. Use [`inject()`](../v5-preview/application.mdx) | [EXP1002](../errors/codes/exp1002.mdx) |
+| A `status` of a route that is not from 200 to 599 | [EXP4006](../errors/codes/exp4006.mdx) |
+| `@expressots/compat` installed in the place of `@expressots/core`, as an install can leave it after [an upgrade](./upgrade.mdx#which-core-the-project-gets). The message has the command that corrects it | [EXP4022](../errors/codes/exp4022.mdx) |
+
+| It passes with a warning for | Code |
+| --- | --- |
+| A controller that no module lists, also when no file imports it: its routes answer 404 | [EXP4002](../errors/codes/exp4002.mdx) |
+| A controller without a route, a factory that gives a promise, a key that no provider has | [EXP1016](../errors/codes/exp1016.mdx) |
+| Routes that change data and have no guard, when the application has `authenticate` | none |
+
+An unlisted controller passes because the project may hold another application. Test files and controllers still on v4 are left out.
 
 ## JSON output
 
@@ -54,10 +88,10 @@ expressots check --json
 ```
 
 ```json
-{ "ok": true, "controllers": 4, "routes": 11, "providers": 9, "durationMs": 412 }
+{ "ok": true, "modules": 3, "controllers": 3, "routes": 7, "public": 1, "providers": 11, "durationMs": 38 }
 ```
 
-A failure carries the framework's error in parts:
+A v4 project has no `modules` and `public`. A failure carries the framework's error in parts, here shortened:
 
 ```json
 {
@@ -65,32 +99,54 @@ A failure carries the framework's error in parts:
     "error": {
         "name": "FrameworkError",
         "code": "EXP1001",
-        "summary": "No matching bindings found for serviceIdentifier: Mailer",
-        "requestedBy": "MailController (constructor argument 0)",
-        "fix": "add @provide(Mailer) to the Mailer class, or bind it in a module. If it already has @provide, make sure its file is imported before the application starts.",
-        "message": "No matching bindings found for serviceIdentifier: Mailer\n  Requested by: MailController (constructor argument 0)\n  Fix: ...\n  Code: EXP1001"
+        "summary": "ListUsersUseCase needs UserRepository, but nothing provides it.",
+        "requestedBy": "ListUsersUseCase",
+        "fix": "Mark UserRepository with @provide(), @provideSingleton() or @provideTransient().",
+        "message": "ListUsersUseCase needs UserRepository, but nothing provides it.\n  Requested by: ListUsersUseCase\n  Fix: ...\n  Code: EXP1001"
     }
 }
 ```
 
 ### Warnings in `--json`
 
-From 4.6.0, the framework's [development warnings](../errors/index.mdx#framework-codes) are in the object too, under `warnings`:
+The framework's [development warnings](../errors/index.mdx#framework-codes) are in the object too, under `warnings`:
 
 ```json
 { "ok": true, "warnings": [{ "code": "EXP3001", "summary": "…", "why": "…", "fix": "…" }] }
 ```
 
-A warning does not fail the check: the exit status stays 0. What stops a start fails the check too, such as a custom scope ([`EXP4013`](../errors/codes/exp4013.mdx)) or packages that do not fit together ([`EXP1012`](../errors/codes/exp1012.mdx), [`EXP4018`](../errors/codes/exp4018.mdx)). Without `--json`, warnings are printed as text. In a v4 project this needs `@expressots/core` 4.6 or later, and a warning that has no code is only in the text.
+A warning does not fail the check: the exit status stays 0. A controller that no module lists is there with its `name`, `file` and `line`. Without `--json`, warnings are printed as text.
 
-In a [v5 preview](#v5-preview-applications) project, `warnings` names:
+`NODE_ENV=production` and `EXPRESSOTS_DEV_WARNINGS=off` turn off the development warnings, but not `EXP4002`, nor `EXP4011`, `EXP4012`, `EXP4014`, `EXP4017` and `EXP4021` in a v4 project. A warning of a v4 project that has no code is only in the text.
 
-- Controllers in no module, with the code [EXP4002](../errors/codes/exp4002.mdx). `controllers` lists each with its `name`, `file` and `line`.
-- When the application has `authenticate`, routes that change data and have no guard. This one has no code.
+## v4 projects
 
-`NODE_ENV=production` and `EXPRESSOTS_DEV_WARNINGS=off` turn off the development warnings, but not `EXP4002`, nor `EXP4011`, `EXP4012`, `EXP4014`, `EXP4017` and `EXP4021` in a v4 project.
+A v4 project has `@expressots/adapter-express` in its `package.json`. There, `check` runs `src/main.ts` and stops before the port:
 
-## What runs and what does not
+```text
+Check passed: 4 controllers, 11 routes and 9 providers resolved. No port was opened.
+```
+
+### Packages of 5.0
+
+A v4 project on 5.0 sets three packages:
+
+```json title="package.json"
+"@expressots/core": "npm:@expressots/compat@^5.0.0",
+"@expressots/adapter-express": "^5.0.0",
+"@expressots/shared": "^5.0.0"
+```
+
+- **[EXP1012](../errors/codes/exp1012.mdx):** the line for core has no `npm:@expressots/compat`, so it is v5's core.
+- **[EXP4018](../errors/codes/exp4018.mdx):** the adapter is older than 5.
+
+### Custom scopes
+
+5.0 refuses to start with a custom scope, so `check` fails with [EXP4013](../errors/codes/exp4013.mdx). On 4.6 it passes with a warning, so you can correct them before you update. It names each class whose scope the source shows, with its file: `@provideInScope()`, `@Provider({ scope })`, `bind(…).inScope()`, and a scope that a module or `ProviderManager` gives.
+
+Use `@provideSingleton()`, and pass the id of the tenant or user in each call: see [the example](../prologue/upgrade_to_v5.mdx#custom-scopes-stop-the-start).
+
+### What runs and what does not
 
 A check run does what a start does before it listens: `globalConfiguration()`, `configureServices()` and the building of the container all run, so a mistake in any of them is found. `postServerInitialization()` and the providers' `bootstrap()` do not run, because the server never listens.
 
@@ -98,41 +154,9 @@ Code that runs when the entry file is imported also runs. If the application con
 
 Applications built with `micro()` or `createMicroAPI()` are supported: their routes are registered and the check stops before the port.
 
-## v5 preview applications
-
-In a [v5 preview](../v5-preview/overview.mdx) project (`preview: "v5"` in `expressots.config.ts`), `check` does not run `main.ts`. It loads `src/app.ts`, the module that calls `createApp()`, and reads the application it exports. `createApp()` validates the wiring when it is called, so loading it is the check.
-
-```bash
-expressots check
-```
-
-```text
-✔ Check passed in 38 ms: 3 modules, 3 controllers, 7 routes (1 public), 11 providers.
-```
-
-- Nothing listens, Studio does not start, and no provider's `bootstrap()` runs, so the check needs no database in CI.
-- The count of public routes is there to be read: each is open without a caller.
-- A controller that no module lists is a warning, also when no file imports it: its routes answer 404. The warning names the class, the file and the fix, with the code [EXP4002](../errors/codes/exp4002.mdx). The check still passes, because the project may hold another application. With `--json` it is under [`warnings`](#warnings-in---json). Test files and controllers still on v4 are left out.
-- A failure prints the framework's message, with its code, and exits with status 1:
-
-```text
-Check failed: ListUsersUseCase needs UserRepository, but nothing provides it.
-  Requested by: ListUsersUseCase
-  Dependency chain: UserController --> ListUsersUseCase --> UserRepository
-  Fix: Mark UserRepository with @provide(), @provideSingleton() or @provideTransient().
-  Code: EXP1001
-```
-
-- `--json` prints one object: `{"ok":true,"modules":3,"controllers":3,"routes":7,"public":1,"providers":11,"durationMs":38}`, or `{"ok":false,"error":{…}}` with the `code`, `requestedBy`, `dependencyChain`, `why` and `fix` fields described above.
-- The app file must export the application, for example `export const app = createApp(...)`. `--app <file>` names another file. A file that exports none, or two, is refused with a message saying which.
-- Code at the top level of the app file and what it imports runs, as it does for `dev`.
-- It reads the project's `.env`, the one beside `expressots.config.ts`, as the `dev` script does. A variable already set in the shell wins. With the Bun runtime, run from the project folder, Bun also reads `.env.local` and its mode-specific files.
-- An application that calls [`defineEnv()`](../v5-preview/environment.mdx) needs its variables here too: a missing or wrong one fails the check with [EXP4008](../errors/codes/exp4008.mdx). In CI, set a value for each one with no default.
-- The CLI runs its loader with the project's `tsx` (or Bun with `--runtime bun`).
-
 ## A project on v4 and v5
 
-After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules, `check` checks both halves in one run, since 4.6.1: v5's from `src/app.ts`, and v4's from `src/main.ts`, which stops at `getRequestListener()`, before a port opens. 4.6.0 checked the v5 half alone.
+After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules, `check` checks both halves in one run: v5's from `src/app.ts`, and v4's from `src/main.ts`, which stops at `getRequestListener()`, before a port opens.
 
 ```text
 ✔ Check of the v5 half passed in 396 ms: 2 modules, 2 controllers, 4 routes (0 public), 2 providers.
@@ -147,4 +171,4 @@ After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) m
 
 ## Requirements
 
-The project needs `@expressots/core` and `@expressots/adapter-express` 4.4.0 or later; a v5 preview project needs `@expressots/core` and `@expressots/cli` 4.6.0 or later. On an older version the command says so and exits with status 1.
+A v4 project needs `@expressots/core` and `@expressots/adapter-express` 4.4.0 or later. On an older version the command says so and exits with status 1.

@@ -317,7 +317,7 @@ skipFileLoading: true;
 
 ### Type-Safe Configuration
 
-Generate type-safe configuration with full TypeScript inference:
+In a v4 project, generate type-safe configuration with full TypeScript inference. A v5 project uses [`defineEnv()`](../v5-preview/environment.mdx) instead:
 
 ```bash
 expressots generate config <name>
@@ -922,7 +922,7 @@ A value in a file replaces a variable that is already set in the environment (ex
 - **The empty line** keeps the import first when an editor sorts the imports.
 - **Tests** import `app.ts`, not `main.ts`, so they load no `.env`.
 
-The application templates of `expressots new` have these two files from 4.6.0. In a project made earlier, add `src/env.ts` yourself: it works there too.
+A project from `expressots new --compat` has these two files. In a project made before 4.6, add `src/env.ts` yourself: it works there too.
 
 #### Custom file mapping
 
@@ -1539,7 +1539,7 @@ Force-disable file loading explicitly with
 The CLI writes CI/CD pipelines, Dockerfiles, Kubernetes manifests and migration
 scripts from what it has built in. See **[`expressots containerize`](../cli/containerize.mdx)**
 and **[`expressots cicd`](../cli/cicd.mdx)** for the files, **[Pricing data management](../cli/pricing.mdx)** for
-the cloud cost dataset, and **[Contributing to templates](../cli/contributing.mdx)**
+the cloud cost dataset, and **[Contributing](../cli/contributing.mdx)**
 for the contribution flow.
 
 ---

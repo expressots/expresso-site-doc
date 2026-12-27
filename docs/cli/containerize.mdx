@@ -37,50 +37,82 @@ expressots containerize <target> [environment] [options]
 | `production`  | (default) `Dockerfile` and `docker-compose.yml`.                                               |
 | `all`         | The development and the production files, without staging.                                      |
 
-With `kubernetes` or `--include-ci`, `development` writes the production `Dockerfile` too, because both use it. `staging` writes only its own. Before 4.6.0, `development` always wrote the production files as well.
+With `kubernetes` or `--include-ci`, `development` writes the production `Dockerfile` too, because both use it. `staging` writes only its own.
 
 ### Files that exist already
 
-From 4.6.0, `expressots containerize` creates the files that are missing and leaves those that exist as they are. It lists both. To write all of them again, and lose the changes in them, add `--force`.
+`expressots containerize` creates the files that are missing and leaves those that exist as they are. It lists both. To write all of them again, and lose the changes in them, add `--force`.
 
 - **A kept file may not fit a new one.** The command names the two. Compare the ports, stages and file names in them.
 - **In a project with local packages (`file:`)**, the command adds `docker:setup` to `package.json`, and `docker:build` and `docker:run` when there is a `Dockerfile`. A script that exists with another command stays, unless you add `--force`.
 - **[`expressots dev -c`](./running.mdx#dev-in-docker)** replaces no file either. When `Dockerfile.development` or `docker-compose.development.yml` is missing, it creates what development lacks, and no production file. In a project with local packages (`file:` or `link:`) it runs `docker-setup.js` before the first build and with every `-b`.
 
-Earlier versions write every file again, edited ones too, and so does their `dev -c`. Commit your changes first.
-
 ### Presets
 
 | Preset         | What it dials in                                                                      |
 | -------------- | ------------------------------------------------------------------------------------- |
-| `standard`     | (default) Multi-stage build on an Alpine image, non-root user, health check.          |
+| `standard`     | (default) Two stages on an Alpine image, without npm. Non-root user, health check. |
 | `minimal`      | Node alone in one layer, and dependencies without type declarations and source maps.  |
-| `secure`       | Files the application cannot change. Compose and Kubernetes let it write to `/tmp` alone, and Compose takes its capabilities, as [Kubernetes does with every preset](#the-user-in-kubernetes) from 4.6.2. |
+| `secure`       | Files the application cannot change. Compose and Kubernetes let it write to `/tmp` alone, and Compose takes its capabilities, as [Kubernetes does with every preset](#the-user-in-kubernetes) |
 | `fast-startup` | The dependencies are compiled already. It needs Node 22 or newer: for a project that keeps to an older version, the command prints a warning. |
 | `multi-arch`   | ARM64 and x86_64, with the `docker buildx` command it prints. The GitHub pipeline builds both. |
-| `dev`          | For local development: a Debian image and a single stage that runs as root, with no health check. |
 
-`--preset` changes the image of production and staging. Before 4.6.1, `minimal`, `secure`, `fast-startup` and `multi-arch` wrote the same Dockerfile as `standard`.
+`--preset` changes the image of production and staging. For an image to develop in, choose the environment:
+
+```bash
+expressots containerize docker development
+```
+
+### The development image
+
+- **It runs as `node`,** or as `bun` with Bun, so the application can write to the project folder. On Linux, when `id -u` prints another number than 1000, run `export USER_ID=$(id -u)` before `docker compose -f docker-compose.development.yml up --build`. With rootless Docker, use `USER_ID=0`.
+- **The debug port is on `127.0.0.1:9229`,** so only your machine reaches it.
+- **It has the env files of development:** `.env`, `.env.local` and the project's own file. `Dockerfile.development.dockerignore` lets them in. Images of production and staging have no env file. A line that you add to one ignore file belongs in the other too.
 
 ### What is in the image
-
-Since 4.6.1:
 
 - **Node 24.** When `engines.node` in `package.json` rules it out, the images use the project's own major version: `20.x`, `^20.0.0` and `>=20 <23` give 20, while `>=20.19.0` and `^20.19.0 || >=22.9.0` give 24.
 - **No npm, Yarn or Corepack in production images**, with every preset. The application starts with `node`, and a weakness in those tools is not one of your image. `docker run <image> npm run …` does not work: run the file with `node`, or run the script in the pipeline.
 - **pnpm at your version.** The build installs the pnpm that `packageManager` in `package.json` names, or one that reads your lockfile. This also works on Node 25 and later, which have no Corepack.
 - **Yarn** is installed by the build where the Node image has none, as from Node 26 on.
-- **Yarn 2 and later**, from 4.6.2: the build uses the version that `packageManager` names, or the file that `yarnPath` in `.yarnrc.yml` names. The repository needs no `.yarn` folder otherwise. Set `nodeLinker: node-modules` in `.yarnrc.yml`, because the image runs from `node_modules`.
-- **The `outDir` of your tsconfig**, from 4.6.2, not always `dist`. See [Names from your project](#names-from-your-project).
-- **Nothing of Studio:** from 4.6.2, `.dockerignore` lists `.studio/`.
+- **Yarn 2 and later**: the build uses the version that `packageManager` names, or the file that `yarnPath` in `.yarnrc.yml` names. The repository needs no `.yarn` folder otherwise. Set `nodeLinker: node-modules` in `.yarnrc.yml`, because the image runs from `node_modules`.
+- **The `outDir` of your tsconfig**, not always `dist`. See [Names from your project](#names-from-your-project).
+- **Nothing of Studio:** `.dockerignore` lists `.studio/`.
 
 A Dockerfile that you generated earlier [stays as it is](#files-that-exist-already) until you run the command with `--force`.
 
 ### Registry tokens
 
-A registry token written as plain text into `.npmrc`, `.yarnrc.yml` or `bunfig.toml` ends up in the development image, in images of the `dev` preset and in a production image with a single stage.
+Each install uses the registry settings of your `.npmrc`, `.yarnrc`, `.yarnrc.yml` or `bunfig.toml`. A token goes in as a build secret, so it does not stay in the image.
 
-Write it as a variable instead, such as `${NPM_TOKEN}`, and give it to the install as a build secret, never as `ARG` or `ENV`. The Dockerfiles that `containerize` writes do not do this yet, so change yours by hand. The [advisory](https://github.com/expressots/expressots/security/advisories/GHSA-j6rq-5rpc-jv6c) has the exact steps, also for a token that is already in an image.
+**As a variable,** the better way. Write its name in the file:
+
+```ini title=".npmrc"
+//npm.example.com/:_authToken=${NPM_TOKEN}
+```
+
+```bash
+docker build --secret id=NPM_TOKEN,env=NPM_TOKEN .
+```
+
+The build stops when the variable is missing. To let it be optional, write:
+
+| Package manager | In the file |
+| --- | --- |
+| npm 11, pnpm 11 and later, Bun | `${NAME?}` |
+| pnpm, Yarn 2 and later | `${NAME:-default}`. An empty default needs pnpm 12. The default stays in the image, so put no token there |
+
+**In the file itself.** The file is then in `.dockerignore`:
+
+```bash
+docker build --secret id=npmrc,src=.npmrc .
+```
+
+A pipeline reads the text of the file from the secret `NPMRC`. Yarn 2 and later needs a variable.
+
+- **Compose files and pipelines** that the CLI writes pass the secret themselves. For who gets it in a pipeline, see [Registry tokens in CI](./cicd.mdx#registry-tokens-in-ci).
+- **Without a token,** `docker build .` is enough.
+- **When a project gets its first token,** run `containerize --force` and `cicd --force` again. Your changes in those files are lost.
 
 ### Options
 
@@ -94,7 +126,7 @@ Write it as a variable instead, such as `${NPM_TOKEN}`, and give it to the insta
 | `--ci-strategy`              | `comprehensive`          | `basic` / `comprehensive` / `security-focused`.                              |
 | `--include-security-scans`   | `true`                   | Add security scans to the generated CI pipeline. `--include-security-scans=false`, or `--ci-strategy basic`, leaves them out. |
 | `--include-e2e`              | `false`                  | Add an [end-to-end job](./cicd.mdx#end-to-end-tests-in-ci) to the GitHub pipeline. It tests the image that was pushed. The other platforms get none. |
-| `--force`                    | `false`                  | New in 4.6.0. Write [files that exist](#files-that-exist-already) again, and lose the changes in them. |
+| `--force`                    | `false`                  | Write [files that exist](#files-that-exist-already) again, and lose the changes in them. |
 
 ### Examples
 
@@ -109,7 +141,7 @@ expressots containerize docker production --skip-compose
 expressots containerize kubernetes production
 
 # Development files
-expressots containerize docker development --preset dev
+expressots containerize docker development
 
 # Development and production files, and a GitHub Actions workflow
 expressots containerize docker all --include-ci --ci-platform github
@@ -131,7 +163,7 @@ Pass `--analyze=false` to skip this and use generic defaults.
 
 ### Variables and the database
 
-Since 4.6.1, the Compose file asks for each variable that the application needs, and Compose does not start without it:
+The Compose file asks for each variable that the application needs, and Compose does not start without it:
 
 ```yaml title="docker-compose.yml"
 API_KEY: ${API_KEY:?set API_KEY}
@@ -156,20 +188,19 @@ docker compose exec db psql -U postgres -c "ALTER USER postgres PASSWORD 'the ne
 
 ### Health check
 
-Since 4.6.1, the health check asks the project's own health route, such as `GET /api/health`, which the command reads from the source with the global prefix. When there is none, when it has guards, or when the prefix is worked out at run time, the check only sees whether the port is open. The command says which one it wrote.
+The health check asks the project's own health route, such as `GET /api/health`, which the command reads from the source with the global prefix. When there is none, when it has guards, or when the prefix is worked out at run time, the check only sees whether the port is open. The command says which one it wrote.
 
 ### The user in Kubernetes
 
-From 4.6.2, the Deployment has a `securityContext` with every preset: the application runs as user 1001, the one of the generated image, without capabilities and with the seccomp profile `RuntimeDefault`. It cannot gain more rights.
+The Deployment has a `securityContext` with every preset: the application runs as user 1001, the one of the generated image, without capabilities and with the seccomp profile `RuntimeDefault`. It cannot gain more rights.
 
-- The image of the preset `dev` runs as root, so its Deployment names no user.
-- When the Dockerfile is not from the CLI, a comment in the manifest says what to add.
+When the Dockerfile is not from the CLI, a comment in the manifest says what to add.
 
 [`migrate`](./migrate.mdx) from Docker Compose to Kubernetes does the same.
 
 ### Names from your project
 
-From 4.6.2, `outDir`, env files and workspace folders may have spaces and letters of any language in their names. A name with a quote, a line break or a `$` cannot be written into the files. The command then stops before the first file, and says which value it is, which file has it and what to change. An env file with such a name is left out, with a warning.
+`outDir`, env files and workspace folders may have spaces and letters of any language in their names. A name with a quote, a line break or a `$` cannot be written into the files. The command then stops before the first file, and says which value it is, which file has it and what to change. An env file with such a name is left out, with a warning.
 
 ### Tests in the pipeline
 
@@ -200,7 +231,7 @@ expressots profile <action> [target] [options]
 | `--format`            | `text`      | `text` / `json` / `html`, for `report`. `image` takes `json` too. |
 | `--severity`          | `low`       | `low` / `medium` / `high` / `critical`. The lowest severity that `container` and `report` show. |
 | `--auto-fix`          | `false`     | With `optimize`, apply safe fixes in place.                   |
-| `--output` `-o`       | stdout      | Write the output of `--format` to a file instead.             |
+| `--output` `-o`       | stdout      | Write the output of `--format` to a file instead. Its folder must exist. |
 | `--include-security`  | `true`      | Security findings; for an image, the Trivy scan. `--include-security=false` leaves them out, and out of the score. |
 | `--include-size`      | `true`      | Size findings; for an image, its size. `--include-size=false` leaves them out, and out of the score. |
 
@@ -224,7 +255,7 @@ The score of `container` and `report` is of the Dockerfile alone.
 expressots profile container
 
 # Audit a built image with HTML report output
-expressots profile report --format html --output reports/docker-audit.html
+expressots profile report --format html --output docker-audit.html
 
 # Apply safe fixes in place
 expressots profile optimize --auto-fix

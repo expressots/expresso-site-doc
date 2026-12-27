@@ -184,7 +184,7 @@ Scaffold a provider inside your application:
 expressots g p mailSender
 ```
 
-The CLI creates `src/providers/mail-sender.provider.ts` with a `@provide()` stub. Customize it for your integration:
+The CLI creates `src/providers/mail-sender.provider.ts` with a `@provide()` stub, or a `@provideSingleton()` one in a v5 project. Customize it for your integration:
 
 ```typescript title="src/providers/email.provider.ts"
 import {
@@ -451,7 +451,7 @@ See **[CLI Providers](../cli/providers.mdx)** for `add`, `remove`, and version f
 expressots create --provider my-provider
 ```
 
-This clones the official [`provider` template](https://github.com/expressots/templates/tree/v4.0.0/provider) with dual ESM + CJS builds, Jest, and CI workflows. See **[Building a Provider Package](../guides/provider-package.mdx)** for the full publish workflow.
+This copies the official `provider` template, with dual ESM + CJS builds, Jest, and CI workflows. See **[Building a Provider Package](../guides/provider-package.mdx)** for the full publish workflow.
 
 A publishable provider exports a DI-friendly class from its package entry point:
 
