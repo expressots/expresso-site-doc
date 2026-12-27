@@ -337,6 +337,8 @@ pnpm test
 
 ## Upgrading from 4.6.3 to 4.6.4
 
+4.6.4 comes with [one security advisory](#security-advisories-for-464). Read it: for one point, updating is not enough.
+
 In `package.json`, set every one of these packages that your project has to `4.6.4`, all together, and install again: `@expressots/core`, `@expressots/adapter-express`, `@expressots/shared`, `@expressots/micro`, `@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent`. Projects pin exact versions, so `npm update` changes nothing.
 
 Before you update, start the application with the version you have and search its log for `already exists. Skipping...`. Then look at what your application uses:
@@ -351,6 +353,10 @@ Before you update, start the application with the version you have and search it
 - **`createMicroAPI()`:** an `ExpressoMiddleware` given to `Middleware.add()` [runs now](./guides/micro-api.mdx#middleware-of-createmicroapi).
 - **Programs that read your XML:** a name that is not valid in XML is changed. The key `unit price` is sent as `<unit_price>`, and `2nd` as `<_2nd>`. [The rules](./features/content-negotiation.mdx#xmlformatoptions).
 - **Tests in the development container:** a new `Dockerfile.development` may come with a [`Dockerfile.development.dockerignore`](../cli/containerize.mdx#the-development-image). Then a command with another `NODE_ENV`, such as tests that read `.env.test`, does not find its file there. Give it the variables in the compose file, or remove the line. A project that has a `Dockerfile.development` gets the new file only with `--force`, which writes the other container files again too.
+
+### Security advisories for 4.6.4
+
+- v4 applications with `@expressots/core`, `@expressots/adapter-express` or `@expressots/cli` 4.0.0 to 4.6.3: update all `@expressots` packages to 4.6.4 together. **Updating is not enough for one point:** if your application uses `envFileConfig` and `expressots containerize` wrote its development image, run `expressots containerize docker development --force` and build the image again. The advisory has the steps. [GHSA-qgr8-m535-fwr2](https://github.com/expressots/expressots/security/advisories/GHSA-qgr8-m535-fwr2)
 
 ## Upgrading from 4.6.2 to 4.6.3
 
