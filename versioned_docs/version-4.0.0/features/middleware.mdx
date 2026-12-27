@@ -128,7 +128,6 @@ npm install helmet cors express-rate-limit
 
 ```typescript
 this.Middleware.security({
-    preset: "standard",
     cors: { origin: ["https://app.example.com"] },
     rateLimit: { windowMs: 60_000, max: 100 },
 });
@@ -163,8 +162,8 @@ this.Middleware.static({
 // SPA mode with fallback
 this.Middleware.static({
     path: "./dist",
-    spaMode: true,
-    fallback: "index.html",
+    spa: true,
+    index: "index.html",
 });
 ```
 
@@ -726,14 +725,20 @@ The profiler measures the middleware you wrap with `profiler.wrap()`.
 Query middleware pipeline at runtime:
 
 ```typescript
+this.Middleware.parse();
+this.Middleware.security("api");
+
 // Get ordered list of all middleware
-const pipeline = this.Middleware.getMiddlewarePipeline();
+const { total, entries, byCategory } = this.Middleware.getPipelineInfo();
+// total: 5, byCategory: { parser: 2, security: 3, logging: 0, ... }
 
 // Get detailed information
-const info = this.Middleware.getMiddlewareInfo("cors");
+const info = this.Middleware.getByName("cors");
+// { name: "cors", type: "built-in", category: "security", order: 3, path: "Global", middleware: [Function] }
 
 // Filter by category
-const security = this.Middleware.getMiddlewarePipeline({ category: "security" });
+const security = entries.filter((entry) => entry.category === "security").map((entry) => entry.name);
+// ["helmet", "cors", "rateLimit"]
 ```
 
 ### New v4 Middleware
