@@ -99,9 +99,9 @@ Imported from `@expressots/adapter-express`. See **[Content Negotiation](./conte
 | `@Produces(...types)` | Declare what types the route produces (used to format the response). | `@Produces("application/json", "text/csv")` |
 | `@Accept(...types)` | Same as `@Produces` (`@Produces` is an alias of `@Accept`). | `@Accept("application/json", "application/xml")` |
 | `@Consumes(...types)` | Restrict the request body `Content-Type`. Non-matching requests get `415 Unsupported Media Type`. | `@Consumes("application/json")` |
-| `@CsvOptions(opts)` | Configure CSV serialization for this handler. | `@CsvOptions({ delimiter: ";" })` |
-| `@XmlOptions(opts)` | Configure XML serialization. | `@XmlOptions({ rootElement: "users" })` |
-| `@YamlOptions(opts)` | Configure YAML serialization. | `@YamlOptions({ indent: 2 })` |
+| `@CsvOptions(opts)` | Options for the CSV of this handler. No effect in 4.x: see [Options in 4.x](./content-negotiation.mdx#options-in-4x). | `@CsvOptions({ delimiter: ";" })` |
+| `@XmlOptions(opts)` | Options for the XML of this handler. No effect in 4.x: see [Options in 4.x](./content-negotiation.mdx#options-in-4x). | `@XmlOptions({ rootElement: "users" })` |
+| `@YamlOptions(opts)` | Options for the YAML of this handler. No effect in 4.x: see [Options in 4.x](./content-negotiation.mdx#options-in-4x). | `@YamlOptions({ indent: 2 })` |
 | `@StreamResponse()` | Stream the response body instead of buffering. | `@StreamResponse()` |
 
 ## AOP: interceptors
