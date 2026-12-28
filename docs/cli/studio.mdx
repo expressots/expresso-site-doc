@@ -24,7 +24,7 @@ expressots studio [options]
 | ---------------- | ----- | -------------------- | ------------------------------------------------- |
 | `--port`         | `-p`  | `3333`               | UI port.                                          |
 | `--agent-port`   | `-a`  | `3334`               | Agent WebSocket port. Must match `EXPRESSOTS_STUDIO_PORT` if set. |
-| `--src`          |       | `./src`              | Source directory to scan.                         |
+| `--src`          |       | `./src`              | No effect: Studio takes the routes from the running application. |
 | `--no-browser`   |       | `false`              | Don't open the browser automatically.             |
 
 ## Examples
@@ -35,9 +35,6 @@ expressots studio
 
 # Custom ports, no browser (e.g. inside a remote dev container)
 expressots studio --port 4000 --agent-port 4001 --no-browser
-
-# Different source folder
-expressots studio --src ./apps/api/src
 ```
 
 ## Two applications on one machine

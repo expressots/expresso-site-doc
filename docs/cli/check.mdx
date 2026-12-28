@@ -117,7 +117,7 @@ Check failed: @expressots/core has no Injectable.
 
 ### What it does not find
 
-`check` sends no request and runs no `bootstrap()`. It does not find a handler that throws, a guard that lets the wrong caller in, or a service that cannot be reached. Tests and a start do.
+`check` sends no request and runs no `bootstrap()`. It does not find a handler that throws, one written as Express's `(req, res)`, a guard that lets the wrong caller in, or a service that cannot be reached. Tests and a start do.
 
 ## JSON output
 
