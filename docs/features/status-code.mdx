@@ -1,12 +1,12 @@
 ---
 sidebar_position: 11
 title: Status code
-description: Use the StatusCode enum to set HTTP status codes consistently across controllers, use cases, and errors.
+description: Use the StatusCode enum for the status of a route and of an error, in v5 and on the 4.x API.
 ---
 
 # Status code
 
-`StatusCode` is the canonical enum that ExpressoTS uses everywhere a status code crosses a boundary: controller responses, `AppError` constructors, `@Http()` decorators, exception filters. It maps the standard [RFC 9110](https://httpwg.org/specs/rfc9110.html#overview.of.status.codes) status codes to typed numbers, eliminating the magic-number sprawl that creeps into Express apps.
+`StatusCode` is the enum of HTTP status codes in ExpressoTS. In v5 you use it in a route's options and in `AppError`; on the 4.x API also in `@Http()`, `res.status()` and exception filters. It maps the standard [RFC 9110](https://httpwg.org/specs/rfc9110.html#overview.of.status.codes) status codes to typed numbers, eliminating the magic-number sprawl that creeps into Express apps.
 
 ```typescript
 import { StatusCode } from "@expressots/core";
@@ -38,9 +38,43 @@ See the [MDN status code reference](https://developer.mozilla.org/en-US/docs/Web
 
 ## Where to use it
 
+Put the status of a successful answer in the route's options, and that of an error in `AppError`:
+
+```ts
+import { AppError, controller, GET, inject, type Input, POST, StatusCode } from "@expressots/core";
+
+const Get = { params: UserParamsSchema };
+const Create = { body: CreateUserRequestSchema, status: StatusCode.Created };
+
+@controller("/users")
+export class UserController {
+  private readonly users = inject(UserRepository);
+
+  @GET("/:id", Get)
+  get({ params }: Input<typeof Get>): User {
+    const user = this.users.find(params.id);
+    if (!user) throw new AppError("No such user", StatusCode.NotFound);
+    return user;
+  }
+
+  @POST("/", Create)
+  create({ body }: Input<typeof Create>): User {
+    return this.users.create(body);
+  }
+}
+```
+
+Without `status`, a route answers 200, a `@POST` too, or 204 when the handler returns nothing. To choose the status while the handler runs, return a `Response`, which has its own: `Response.json(job, { status: StatusCode.Accepted })`.
+
+See [Route options](../framework/routes.mdx#route-options), [What a handler returns](../framework/routes.mdx#what-a-handler-returns) and [Error responses](../errors/index.mdx).
+
+## On the 4.x API
+
+This section is for an application on the 4.x API, which 5.0 has in [`@expressots/compat`](../compat/index.mdx).
+
 ### `@Http(...)` decorator
 
-The cleanest pattern: declare the success status next to the route, return the body, and let the framework do the wiring.
+Declare the success status next to the route, return the body, and let the framework do the wiring.
 
 ```typescript
 import { controller, Get, Http, Post, body, param } from "@expressots/adapter-express";
@@ -141,9 +175,10 @@ export class CreateUserUseCase {
 
 - **Refactor-safe**: your IDE rejects typos.
 - **Searchable**: `StatusCode.Conflict` is greppable; `409` is not.
-- **Consistent**: the framework also uses `StatusCode` in its built-in errors and filters, so your code matches its output.
+- **Consistent**: the framework also uses `StatusCode` in its built-in errors, so your code matches its output.
 
 ## See also
 
-- **[Error handling](../compat/features/error-handling.mdx)**: `AppError`, `report.error`, RFC 7807 responses.
-- **[Exception filters](../compat/features/exception-filters.mdx)**: custom error → response mapping.
+- **[Routes](../framework/routes.mdx)**: the options of a route, and what a handler returns.
+- **[Error handling](../compat/features/error-handling.mdx)** (4.x API): `AppError`, `report.error`, RFC 7807 responses.
+- **[Exception filters](../compat/features/exception-filters.mdx)** (4.x API): custom error → response mapping.

@@ -20,7 +20,7 @@ A route's guards need an authenticated caller, and the request has none: no cred
 }
 ```
 
-The response carries `Cache-Control: no-store`, and `WWW-Authenticate: Bearer` (the authenticator's scheme).
+The response carries `Cache-Control: no-store`, and `WWW-Authenticate: Bearer` (the authenticator's scheme). A 401 that your own code throws carries `Cache-Control: no-store` too; a `Response` of your own keeps its headers.
 
 ## Fix
 

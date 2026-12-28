@@ -153,6 +153,8 @@ The first refusal answers. Every guard a route lists runs. Only the same object 
 
 A 401 carries `WWW-Authenticate` with the scheme. Both carry `Cache-Control: no-store`, and neither says which role was missing.
 
+A 401 or 403 that your own code throws is sent with `Cache-Control: no-store` too. A `Response` of your own keeps its headers: set it there yourself.
+
 ## Writing a guard
 
 ```ts

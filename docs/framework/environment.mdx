@@ -52,7 +52,12 @@ The environment is not valid: DATABASE_URL is missing; PORT is not valid (too_bi
 
 ## Where the variables come from
 
-**Node:** `process.env`. Node itself reads the file: `node --env-file-if-exists=.env`. The `dev` and `prod` scripts of the [starter](../intro.mdx#create-a-project) do this.
+`defineEnv()` itself reads no file. What starts the application does:
+
+- **`expressots dev`**, in a v5 project, and **Bun** read `.env`.
+- **Node** needs `node --env-file-if-exists=.env`. The `dev` and `prod` scripts of the [starter](../intro.mdx#create-a-project) have it.
+
+**Node and Bun:** the variables are in `process.env`.
 
 An application moved by [`expressots upgrade`](../prologue/migrate-to-v5.mdx) has a `src/env.ts` already, which calls `loadEnvSync()`. Keep that call, and write `defineEnv()` after it in the same file.
 

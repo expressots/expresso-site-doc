@@ -204,6 +204,7 @@ Request and transient scope work as before.
 - **With `problemJson`**, a refused upload, rate limit, format or DTO no longer repeats the members `error`, `message`, `errorMessage` and `DTO`. Read `detail`, `errors` and `availableTypes`. Without `problemJson`, these answers stay as they are.
 - **`showStackTrace` in production** leaves out the stack of an error whose text is not sent. Read it in the log.
 - **Every 5xx is in the log.** Remove a log line of your own that repeats it.
+- **`FrameworkErrorCodeInfo` has no `preview` field.** Every [framework code](../errors/index.mdx#framework-codes) is stable. Remove code that reads the field.
 
 ### Security
 
@@ -300,7 +301,8 @@ These compile, and the application starts. `upgrade` handles or reports each one
 | In 4.x | In v5 | How you notice |
 | --- | --- | --- |
 | `AuthProvider` with a principal for everybody | [`Authenticator`](../framework/guards.mdx), which returns `undefined` for a caller who is not signed in | **Check this one yourself** |
-| `new AppError(message, status, service, options)` | `new AppError(message, status, options)` | Compile error; in JavaScript, nothing |
+| `new AppError(message, status, service, options)` | `new AppError(message, status, { errorCode, details })` | Compile error; in JavaScript, nothing |
+| `AppError.notFound()` and the other statics | `new AppError(message, status)` | Compile error |
 | `await principal.isInRole()`, `isAuthenticated()` | `principal.isInRole()` without `await`; there is no `isAuthenticated()` | Compile error |
 | `@Get`, `@Http(n)`, `CreateModule`, `@OnEvent` | The [v5 names](../framework/overview.mdx#from-v4-to-v5) | Compile error |
 | `@param()`, `@body()` and the other parameter decorators | The object that the handler receives | Compile error |

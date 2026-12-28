@@ -14,7 +14,7 @@ The request cannot be carried out because of the current state of a resource, fo
 
 ## When it is sent
 
-A handler throws `AppError.conflict(message, details?)`.
+A handler throws `new AppError(message, 409, { details })` in v5, or `AppError.conflict(message, details?)` on the 4.x API.
 
 ```json
 {

@@ -20,7 +20,7 @@ A route's guards refused the authenticated caller, for example because it lacks 
 }
 ```
 
-The response carries `Cache-Control: no-store`.
+The response carries `Cache-Control: no-store`. So does a 403 that your own code throws; a `Response` of your own keeps its headers.
 
 ## Fix
 
