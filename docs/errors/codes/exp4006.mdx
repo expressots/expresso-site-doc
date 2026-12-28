@@ -13,7 +13,7 @@ A function was given an option, or a cookie's name or value, that it cannot use.
 An option has a value that cannot be used, or a name the function does not have. In middleware, sending no header, or a wrong one, would look like protection that is not there.
 
 ```text
-cors() cannot use true as credentials.
+cors({ credentials }) cannot use true.
   Requested by: cors({ credentials })
   Why: with any origin allowed, every site could act as the signed-in user.
   Fix: Use true or false, and with true name the origins: origin: "https://app.example.com".
@@ -48,11 +48,12 @@ Do what the message's `Fix` line says. The usual causes:
 ```text
 DELETE /invoice/:id (Invoices.remove) has no option "guard".
   Requested by: DELETE /invoice/:id (Invoices.remove)
-  Fix: Did you mean guards? The options are body, params, query, headers, status, middleware, maxBodySize, guards, interceptors, public.
+  Why: it would do nothing.
+  Fix: The options are body, params, query, headers, status, middleware, maxBodySize, guards, interceptors, public.
   Code: EXP4006
 ```
 
-The first line names the route, the controller or `createApp()`. The fix names the nearest option, when one is close, and lists all of them. Correct the name, or remove it. If you keep data of your own beside the options, take it out before you pass them.
+The first line names the route, the controller or `createApp()`. The fix lists all the options there are. Correct the name, or remove it. If you keep data of your own beside the options, take it out before you pass them.
 
 [A misspelled option](../../framework/routes.mdx#a-misspelled-option) says what the compiler finds before the start does.
 
@@ -61,11 +62,27 @@ The first line names the route, the controller or `createApp()`. The fix names t
 `createApp()` takes a list of modules. It names anything else in that list.
 
 ```text
-createApp() lists modules, not UserController.
+createApp() cannot take UserController.
+  Requested by: createApp()
+  Why: it is no module.
   Fix: List it in a createModule([...]).
   Code: EXP4006
 ```
 
 Put the controller in a [module](../../framework/application.mdx), and give `createApp()` the module.
+
+### Found by `expressots check` {#found-by-check}
+
+The start lets some mistakes in a v5 route pass, and a request then shows them. [`expressots check`](../../cli/check.mdx#wiring-mistakes) reports them with this code, and its `Fix` line has the code to write:
+
+| Given | Without a fix | Write |
+| --- | --- | --- |
+| `status: 700` | 500 | A status from 200 to 599 |
+| `@GET("/{id}")` | 404 | `@GET("/:id")` |
+| A `params` schema with a field that the path does not have | 400 for every request | The same name in both |
+| A `body` schema on a `GET` | 400 for every request | `query` in place of `body` |
+| One parameter twice in a path (a warning) | The first value is lost | Two names |
+
+It also explains what stops the start with a JavaScript error: `createModule({ controllers })` in place of a list, a function in `guards`, and `@onEvent()` above a method in place of a class.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

@@ -2,7 +2,7 @@ import * as Preset from "@docusaurus/preset-classic";
 import type { Config } from "@docusaurus/types";
 import expressotsDarkTheme from "./src/css/prism.dark-theme";
 import expressotsLightTheme from "./src/css/prism.light-theme";
-import { redirects } from "./redirects";
+import { redirects, redirectsBefore5 } from "./redirects";
 import { v5IsOut } from "./src/release";
 
 // Where the navigation leads. 5.0 is the current version as soon as 5.0.0 is in
@@ -100,19 +100,16 @@ const config: Config = {
         ],
     ],
 
-    plugins: v5IsOut
-        ? [
-              [
-                  "@docusaurus/plugin-client-redirects",
-                  {
-                      redirects: Object.entries(redirects).map(([from, to]) => ({
-                          from,
-                          to,
-                      })),
-                  },
-              ],
-          ]
-        : [],
+    plugins: [
+        [
+            "@docusaurus/plugin-client-redirects",
+            {
+                redirects: Object.entries(v5IsOut ? redirects : redirectsBefore5).map(
+                    ([from, to]) => ({ from, to }),
+                ),
+            },
+        ],
+    ],
 
     themeConfig: {
         image: "img/expressots-discord-banner-darkbg.png",

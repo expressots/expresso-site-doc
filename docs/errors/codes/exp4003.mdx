@@ -5,9 +5,25 @@ description: "ExpressoTS framework code EXP4003: application did not start. What
 
 # EXP4003: Application did not start
 
-Answered with status 503, in every environment. Raised only by the [v5 API](../../framework/overview.mdx).
+Raised as an error by `serve()`, or answered with status 503, in every environment. Raised only by the [v5 API](../../framework/overview.mdx).
 
-A provider's `bootstrap()` failed, so the application answers no request until it is restarted. Seen on Workers and in tests, where the first request starts the application.
+A provider's `bootstrap()` failed, so the application cannot answer requests.
+
+## With `serve()`
+
+The start waits for every `bootstrap()`. When one fails, `serve()` rejects with this code and opens no port. The error has the original one as its `cause`, and names the provider:
+
+```text
+Database.bootstrap() failed: connect ECONNREFUSED 127.0.0.1:5432.
+  Requested by: Database.bootstrap()
+  Why: the server listens only once every provider's bootstrap() has finished.
+  Fix: Correct what the error says. If the application can run without it, catch it in Database.bootstrap().
+  Code: EXP4003
+```
+
+## On Workers and in tests
+
+There the first request starts the application. When that fails, every request is answered with 503, until the application is restarted:
 
 ```json
 {
@@ -26,8 +42,8 @@ The answer goes through the application's middleware, so `cors()` and `secureHea
 
 ## Fix
 
-- Read the logged error: it is what a provider's `bootstrap()` threw.
-- Fix the cause (a database that is down, a missing secret), then restart the application. It does not retry on its own, so a broken start is not hidden behind a slow one.
-- With `serve()`, a failing `bootstrap()` stops the start instead, and no port is opened.
+- Read the original error: the `cause` with `serve()`, and the logged one elsewhere. It is what the provider's `bootstrap()` threw.
+- Fix the cause (a database that is down, a missing secret), then start the application again. It does not retry on its own, so a broken start is not hidden behind a slow one.
+- If the application can do without it, such as a cache, catch the error in `bootstrap()`.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

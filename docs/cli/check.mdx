@@ -18,15 +18,18 @@ expressots check
 ✔ Check passed in 227 ms: 4 modules, 5 controllers, 9 routes (1 public), 9 providers.
 ```
 
-The number of public routes is there to be read: each is open without a caller. A new v5 project runs `check` before its tests, with `npm test`.
+The number of public routes is there to be read: on each, no guard runs, whether it is marked `public: true` or not. A marked route with a guard of its own is not counted.
+
+In a new v5 project, `npm test` runs `check` first and then the tests. `npm test` also builds and starts the application, so it needs what the application needs to start, such as a database. `check` alone does not.
 
 When something cannot be resolved, the framework's own error is printed, with what to change:
 
 ```text
-Check failed: ListUsersUseCase needs UserRepository, but nothing provides it.
+Check failed: ListUsersUseCase needs UserRepository.
   Requested by: ListUsersUseCase
   Dependency chain: UserController --> ListUsersUseCase --> UserRepository
-  Fix: Mark UserRepository with @provide(), @provideSingleton() or @provideTransient().
+  Why: nothing provides it.
+  Fix: Mark UserRepository with @provide() or @provideSingleton().
   Code: EXP1001
 ```
 
@@ -38,6 +41,19 @@ The code at the end has its own page: see [Framework codes](../errors/index.mdx#
 | ------ | --------------------------------------------------------- |
 | `0`    | The wiring holds.                                         |
 | `1`    | It does not, or the check could not be run or timed out.  |
+
+## Before it loads the application {#node-and-packages}
+
+`check` fails, and names the command that helps, when:
+
+- **Node.js is older than `engines` in `package.json` asks for.** The starter needs Node.js 22.9.0 or later.
+- **Packages are missing,** because nothing was installed yet.
+
+```text
+Check failed: Node.js 20.18.0 is too old for this project, which needs 22.9.0 or later.
+  Why: "engines" in package.json asks for >=22.9.0. The script "dev" in package.json uses --env-file-if-exists, which this Node.js refuses.
+  Fix: install a newer one, for example: nvm install 22
+```
 
 ## Options
 
@@ -61,23 +77,47 @@ The code at the end has its own page: see [Framework codes](../errors/index.mdx#
 
 ### Wiring mistakes
 
-`createApp()` lets some mistakes pass. `check` finds them, and names the class or token, the file, the reason and the fix.
+`createApp()` lets some mistakes pass, and only a request would show them. `check` finds these, and names the class, route or token, the file, the reason and the fix.
 
 | It fails for | Code |
 | --- | --- |
 | A listed class with routes and no `@controller()` | [EXP1016](../errors/codes/exp1016.mdx) |
 | A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | [EXP1016](../errors/codes/exp1016.mdx) |
 | A constructor that asks for something: v5 gives it `undefined`. Use [`inject()`](../framework/application.mdx) | [EXP1002](../errors/codes/exp1002.mdx) |
-| A `status` of a route that is not from 200 to 599 | [EXP4006](../errors/codes/exp4006.mdx) |
+| A handler that no request can call: `static`, `#private` or a getter | [EXP1016](../errors/codes/exp1016.mdx) |
+| A handler that changes a field of its controller, which is frozen | [EXP1010](../errors/codes/exp1010.mdx) |
+| A `status` of a route that is not from 200 to 599, a path with `{id}` in place of `:id`, a `params` schema with a field that the path does not have, a `body` schema on a `GET` | [EXP4006](../errors/codes/exp4006.mdx#found-by-check) |
 | `@expressots/compat` installed in the place of `@expressots/core`, as an install can leave it after [an upgrade](./upgrade.mdx#which-core-the-project-gets). The message has the command that corrects it | [EXP4022](../errors/codes/exp4022.mdx) |
 
 | It passes with a warning for | Code |
 | --- | --- |
 | A controller that no module lists, also when no file imports it: its routes answer 404 | [EXP4002](../errors/codes/exp4002.mdx) |
+| A class with `@onEvent()` that no module lists: it hears no event | [EXP4002](../errors/codes/exp4002.mdx) |
+| A method that nothing calls, because its name is nearly `bootstrap()` or `shutdown()`, or NestJS's `onModuleInit()` | [EXP1016](../errors/codes/exp1016.mdx) |
+| One parameter twice in a path | [EXP4006](../errors/codes/exp4006.mdx#found-by-check) |
 | A controller without a route, a factory that gives a promise, a key that no provider has | [EXP1016](../errors/codes/exp1016.mdx) |
 | Routes that change data and have no guard, when the application has `authenticate` | none |
 
 An unlisted controller passes because the project may hold another application. Test files and controllers still on v4 are left out.
+
+### Habits from NestJS, Express and v4 {#habits}
+
+When the application does not start because of a name or a form that v5 does not have, `check` says where it comes from and writes the v5 way:
+
+```text
+Check failed: @expressots/core has no Injectable.
+  Requested by: src/health.controller.ts:2
+  Why: It is a name of NestJS or of ExpressoTS v4.
+  Fix: Write @provideSingleton() above the class, with provideSingleton from "@expressots/core".
+```
+
+- **It knows** the usual names of NestJS and v4 that are imported from `@expressots/core`, decorators on a parameter such as `@Body()`, `createModule({ controllers })` in place of a list, a function in `guards`, and `@onEvent()` above a method.
+- **It does not know** every name of another framework, and it looks only when the application does not start. For the rest it prints the error as it is.
+- **[`expressots dev`](./running.mdx#dev) prints the plain error,** such as `TypeError: (0 , import_core.Injectable) is not a function`. Run `expressots check` to have it explained.
+
+### What it does not find
+
+`check` sends no request and runs no `bootstrap()`. It does not find a handler that throws, one written as Express's `(req, res)`, a guard that lets the wrong caller in, or a service that cannot be reached. Tests and a start do.
 
 ## JSON output
 
@@ -88,7 +128,7 @@ expressots check --json
 ```
 
 ```json
-{ "ok": true, "modules": 3, "controllers": 3, "routes": 7, "public": 1, "providers": 11, "durationMs": 38 }
+{ "ok": true, "modules": 3, "controllers": 3, "routes": 7, "public": 1, "providers": 9, "durationMs": 405 }
 ```
 
 A v4 project has no `modules` and `public`. A failure carries the framework's error in parts, here shortened:
@@ -99,10 +139,11 @@ A v4 project has no `modules` and `public`. A failure carries the framework's er
     "error": {
         "name": "FrameworkError",
         "code": "EXP1001",
-        "summary": "ListUsersUseCase needs UserRepository, but nothing provides it.",
+        "summary": "ListUsersUseCase needs UserRepository.",
         "requestedBy": "ListUsersUseCase",
-        "fix": "Mark UserRepository with @provide(), @provideSingleton() or @provideTransient().",
-        "message": "ListUsersUseCase needs UserRepository, but nothing provides it.\n  Requested by: ListUsersUseCase\n  Fix: ...\n  Code: EXP1001"
+        "why": "nothing provides it.",
+        "fix": "Mark UserRepository with @provide() or @provideSingleton().",
+        "message": "ListUsersUseCase needs UserRepository.\n  Requested by: ListUsersUseCase\n  Fix: ...\n  Code: EXP1001"
     }
 }
 ```
@@ -121,7 +162,7 @@ A warning does not fail the check: the exit status stays 0. A controller that no
 
 ## v4 projects
 
-A v4 project has `@expressots/adapter-express` in its `package.json`. There, `check` runs `src/main.ts` and stops before the port:
+A v4 project has `npm:@expressots/compat@…` under `@expressots/core` in its `package.json`, or `@expressots/adapter-express`. There, `check` runs `src/main.ts` and stops before the port:
 
 ```text
 Check passed: 4 controllers, 11 routes and 9 providers resolved. No port was opened.

@@ -10,9 +10,10 @@ Logged when a request reaches a guarded route, which is answered with 500. Raise
 `authenticate()` returned an error, or an object that has no `details`. Neither is a caller.
 
 ```text
-JwtAuthenticator gave an Error or no details.
-  Why: that is no caller.
-  Fix: Return { details, roles }, or undefined for no caller.
+JwtAuthenticator gave no caller.
+  Requested by: JwtAuthenticator
+  Why: it is an Error or has no details.
+  Fix: Return { details, roles } or undefined.
   Code: EXP4016
 ```
 

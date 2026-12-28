@@ -10,18 +10,18 @@ Raised as an error by `createApp()`, in every environment, before anything start
 `createApp()` has no `authenticate` it can use, for one of these reasons:
 
 - None was given, and a route has guards, which need to know who is calling.
-- An object was given, or a class without the method `authenticate()`.
+- An object was given, such as an instance of the class, or a class without the method `authenticate()`.
 - A function was given, which 4.6.1 to 4.6.4 took. This stops the start also when no route has guards.
 
 ```text
-GET /api/users/me has guards, but createApp() has no authenticate
-  Requested by: UserController.me
+GET /api/users/me (UserController.me) has guards, but createApp() has no authenticate.
+  Requested by: GET /api/users/me (UserController.me)
   Why: a guard asks who is calling.
   Fix: Pass a @provideSingleton() class, not an instance, with authenticate(request).
   Code: EXP1007
 ```
 
-For a function, the first line is `createApp() has an authenticate that is no class`.
+For a function, the first line is `createApp() has an authenticate that is no class.`
 
 ## Fix
 

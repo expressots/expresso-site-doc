@@ -54,4 +54,18 @@ Since 5.0. In 4.x it was a development warning, and the parameter was `undefined
 
 Add `@inject()` to each parameter the container is to fill, and put those before the ones with `@unmanaged()`.
 
+## In v5
+
+The text above is about the v4 API. A v5 class is created with no arguments, so a constructor that asks for something gets `undefined`, and the application starts all the same. [`expressots check`](../../cli/check.mdx#wiring-mistakes) fails for it:
+
+```text
+The constructor of UserController asks for users, and gets undefined.
+  Requested by: src/users/user.controller.ts:7
+  Why: v5 creates a class with no arguments: dependencies come from inject().
+  Fix: Remove the parameter "private readonly users: UserRepository", and write in the class: private readonly users = inject(UserRepository);
+  Code: EXP1002
+```
+
+Remove the parameter and ask for it in a field with [`inject()`](../../framework/application.mdx), as the `Fix` line shows.
+
 All codes are listed under [Error responses](../index.mdx#framework-codes).

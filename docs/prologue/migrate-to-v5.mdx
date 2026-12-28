@@ -181,7 +181,7 @@ A finding that is blocked keeps its module on v4. One that is changed does not. 
 
 ### agents-file
 
-Changed. `AGENTS.md` teaches v4. Take the two files of the v5 template: [`AGENTS.md`](https://github.com/expressots/expressots/blob/main/templates/v5-preview/AGENTS.md), and [`docs/agents.md`](https://github.com/expressots/expressots/blob/main/templates/v5-preview/docs/agents.md) for what only some changes need.
+Changed. `AGENTS.md` teaches v4. Take the two files of the v5 template: [`AGENTS.md`](https://github.com/expressots/expressots/blob/main/templates/starter/AGENTS.md), and [`docs/agents.md`](https://github.com/expressots/expressots/blob/main/templates/starter/docs/agents.md) for what only some changes need.
 
 ### app-hook
 
@@ -224,7 +224,9 @@ Changed once the application moves: v4's class is no longer used. Delete it, kee
 
 ### body-parsing
 
-Changed. v4 reads a body only when `parse()` or a preset says so. v5 reads JSON and forms where a route has a body schema. Nothing to do if they should be read.
+Changed. v4 reads a body only when `parse()` or a preset says so. v5 reads the body where a route has a body schema. Nothing to do if it should be read.
+
+A body schema checks JSON, forms, multipart and text. A route that wants raw bytes has no body schema and reads `body`.
 
 ### class-schema
 

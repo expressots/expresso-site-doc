@@ -17,7 +17,7 @@ The ExpressoTS CLI (`@expressots/cli`) is a single binary that covers the full l
 
 | Requirement | Version       |
 | ----------- | ------------- |
-| Node.js     | 22 or later; the v5 starter needs 22.9 |
+| Node.js     | 22 or later. The starter needs Node.js 22.9.0 or later |
 | Package mgr | npm, yarn, pnpm, or bun (bun is unavailable on Windows for `expressots new`) |
 
 ## Installation
@@ -27,6 +27,10 @@ npm install -g @expressots/cli
 ```
 
 You can also call it without installing globally via `npx @expressots/cli ...`. A new project has `@expressots/cli` among its `devDependencies`, so its scripts and `npx expressots` use the version it was made with.
+
+### TypeScript
+
+The CLI brings its own TypeScript 5.9 to read `expressots.config.ts`, and your source files where the project has TypeScript 7. Do not override `typescript` for every package, with `overrides` or `resolutions` in `package.json`: the CLI would get that version too. When it cannot read with it, it says so and names the entry to remove.
 
 ## Command catalogue
 
@@ -72,10 +76,10 @@ The CLI is grouped by what stage of the app's life it serves.
 
 | Command     | Alias | Purpose                                                            | Page |
 | ----------- | ----- | ------------------------------------------------------------------ | ---- |
-| `check`     | (none) | Check that modules, routes and dependencies resolve, without starting the application. A failure names the mistake and its fix | [check](./check.mdx) |
+| `check`     | (none) | Check that modules, routes and dependencies resolve, without starting the application. A failure names the mistake and its fix, also for habits from NestJS, Express and v4 | [check](./check.mdx) |
 | `inspect`   | (none) | Print routes, controllers, providers, middleware, modules and dependencies. In a v4 project they are read from source with `@expressots/studio`, which must be installed | [inspect](./inspect.mdx) |
 | `openapi`   | (none) | Write an OpenAPI 3.1 document, or with `--fail-on-drift` compare one with the application in CI. In a v4 project it installs `@expressots/studio` if missing | [openapi](../features/openapi.mdx) |
-| `upgrade`   | (none) | Move a v4 project to the v5 API: show what each module becomes and what blocks the rest, and with `--write` change the files | [upgrade](./upgrade.mdx) |
+| `upgrade`   | (none) | Move a v4 project to the v5 API: show what each module becomes and what blocks the rest, and with `--write` change the files. Without `--write` it only reports | [upgrade](./upgrade.mdx) |
 | `llms`      | (none) | Print the installed framework's guidance for AI coding tools. In a v5 project it prints the v5 API alone. `--package` names another package | (none) |
 | `completion` | (none) | Print a script that completes commands in your shell | (none) |
 | `info`      | `i`   | Print OS, Node, CLI bundle version, and project info from `package.json` | [info](./info.mdx#info) |
@@ -120,7 +124,7 @@ export default config;
 | `preview` | `"v5"`, only in a project that has both APIs: see below |
 | `scaffoldSchematics` | Another folder for a kind of file, such as `{ provider: "services" }` |
 
-**v4 or v5?** The CLI looks at `package.json`: a project with `@expressots/adapter-express` is on v4, and one without it on v5. A new project needs no more. While you [move a project](./upgrade.mdx#while-a-module-stays-on-v4), it has the adapter and v5 code: `preview: "v5"`, which `expressots upgrade` adds, says so. Then `generate` writes v5 code, and `check` and `inspect` cover both halves.
+**v4 or v5?** `package.json` decides whether a project is v4 or v5: `npm:@expressots/compat@…` under `@expressots/core` means v4, and so does `@expressots/adapter-express`. Without either it is v5. A new project needs no more. While you [move a project](./upgrade.mdx#while-a-module-stays-on-v4), it has the adapter and v5 code: `preview: "v5"`, which `expressots upgrade` adds, says so. Then `generate` writes v5 code, and `check` and `inspect` cover both halves.
 
 A v4 project uses the type `ExpressoConfig` and has a folder for each kind of file. See [Configuration File](../features/expressots-config.mdx).
 

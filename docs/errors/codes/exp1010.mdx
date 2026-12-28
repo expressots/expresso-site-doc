@@ -17,10 +17,10 @@ export class OrderController {
 ```
 
 ```text
-OrderController.recent can change, and every request shares it.
-  Requested by: OrderController
-  Why: one caller's data would reach the next.
-  Fix: Use a local variable, a @provideSingleton() provider, or Object.freeze() for a constant.
+OrderController.recent can change.
+  Requested by: OrderController.recent
+  Why: every request shares it.
+  Fix: Use a local variable, a provider, or Object.freeze().
   Code: EXP1010
 ```
 
@@ -31,6 +31,10 @@ OrderController.recent can change, and every request shares it.
 - **A constant:** move it to a `const` outside the class, or freeze it: `readonly sizes = Object.freeze(["s", "m"])`. Freeze nested arrays and objects too. A frozen `Map` or `Set` can still change, so it is refused: move it out of the class.
 
 What the controller injects is not checked, nor is a controller made per request (`@controller("/reports", { scope: "request" })`).
+
+## A handler that changes the controller
+
+`createApp()` freezes a controller made once per application, so a handler that sets a field, `this.count++`, or changes a frozen list fails when it runs, and the request is answered with 500. [`expressots check`](../../cli/check.mdx#wiring-mistakes) finds this in the source before a request does, with this code, and names the method and the field. The fix is the same as above.
 
 :::caution `#private` fields are not seen
 JavaScript hides `#private` fields from this check, and from the freeze that protects the other fields. Keep no state in one.

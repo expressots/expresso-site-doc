@@ -15,7 +15,7 @@ expressots cost ...
 expressots pricing ...
 ```
 
-The pricing data behind these commands is updated independently from the CLI. See [Pricing Data Management](./pricing.mdx) for sources and overrides.
+`estimate` and `compare` calculate with the prices built into the CLI. `pricing` can also show prices of your own: see [Pricing Data](./pricing.mdx).
 
 ## Actions
 
@@ -25,8 +25,8 @@ The pricing data behind these commands is updated independently from the CLI. Se
 | `compare`    | Compare every supported provider for the same workload.                                   |
 | `optimize`   | Recommend cost-saving changes (right-sizing, region selection, reserved instances).       |
 | `pricing`    | Print the underlying per-resource prices for a provider.                                  |
-| `update`     | Refresh the local pricing cache from the remote pricing index.                            |
-| `info`       | Show the active pricing data version and where it came from (API / remote JSON / local).  |
+| `update`     | Read the prices that `pricing` shows again.                            |
+| `info`       | Show the active pricing data version and where it came from (API / remote JSON / local file).  |
 
 ## Supported providers
 
@@ -37,16 +37,16 @@ The pricing data behind these commands is updated independently from the CLI. Se
 | Option            | Alias | Default        | Description                                       |
 | ----------------- | ----- | -------------- | ------------------------------------------------- |
 | `--provider`      | `-p`  | (none)         | One of the providers above.                       |
-| `--service`       | `-s`  | (auto)         | Specific service tier (e.g. `ecs`).        |
+| `--service`       | `-s`  | (auto)         | Accepted, without an effect: each provider has one service in the price list. |
 | `--instances`     | `-i`  | `1`            | Number of instances.                              |
 | `--cpu`           | `-c`  | `1`            | CPU cores per instance.                           |
 | `--memory`        | `-m`  | `1`            | Memory in GB per instance.                        |
 | `--storage`      |       | `10`           | Storage in GB.                                    |
 | `--bandwidth`    |       | `100`          | Outbound bandwidth in GB / month.                 |
-| `--region`        | `-r`  | `us-east-1`    | Region (provider-specific names).                  |
+| `--region`        | `-r`  | `us-east-1`    | Accepted, without an effect on the prices. |
 | `--hours`        |       | `720`          | Hours per month (use 730 for full month).          |
-| `--format`       |       | `text`         | `text` / `json` / `markdown`.                     |
-| `--output`        | `-o`  | stdout         | Write the report to a file.                       |
+| `--format`       |       | `text`         | Of `compare`: `text` / `json` / `markdown`.                     |
+| `--output`        | `-o`  | stdout         | Of `compare`, with `--format json` or `markdown`: write the report to a file. |
 
 ## Examples
 
@@ -85,7 +85,7 @@ Aws                 ECS Fargate    $85.59         +$81.05
 ```
 
 :::caution Pricing accuracy
-Cloud pricing changes constantly. Run `expressots costs update` regularly, and treat the output as an estimate. Always verify in the provider's calculator before committing to a deployment.
+Cloud pricing changes constantly, and the built-in prices change only with a new version of the CLI. Treat the output as an estimate, and verify in the provider's calculator before committing to a deployment.
 :::
 
 ## See also
