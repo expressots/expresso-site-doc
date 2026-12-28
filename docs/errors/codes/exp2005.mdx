@@ -24,8 +24,8 @@ The response carries `Cache-Control: no-store`, and `WWW-Authenticate: Bearer` (
 
 ## Fix
 
-- Send credentials the application's authenticator accepts, such as `Authorization: Bearer <token>`.
+- Send what `authenticate()` reads, such as a Bearer token: `Authorization: Bearer <token>`.
 - The response's `WWW-Authenticate` header names the scheme the application expects.
-- If the route should be open to everyone, mark it `{ public: true }` (when the guards come from `createApp`), or remove its guards.
+- If only the application's guards refuse, the route can be `public: true`. Guards of the route or its controller still ask for a caller.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP4003: application did not start. What
 
 # EXP4003: Application did not start
 
-Raised as an error by `serve()`, or answered with status 503, in every environment. Raised only by the [v5 API](../../framework/overview.mdx).
+Raised as an error by `serve()`, or answered with status 503 by an exported handler, in every environment. Raised only by the [v5 API](../../framework/overview.mdx).
 
 A provider's `bootstrap()` failed, so the application cannot answer requests.
 
@@ -21,9 +21,9 @@ Database.bootstrap() failed: connect ECONNREFUSED 127.0.0.1:5432.
   Code: EXP4003
 ```
 
-## On Workers and in tests
+## With an exported handler
 
-There the first request starts the application. When that fails, every request is answered with 503, until the application is restarted:
+Only an exported handler, as on Workers, answers 503. Its first request starts the application. When that fails, every request is answered with 503, until the application is restarted:
 
 ```json
 {

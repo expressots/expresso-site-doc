@@ -9,7 +9,7 @@ import TabItem from "@theme/TabItem";
 
 # Generate
 
-`expressots generate` writes the file you name, in the right folder. For a route it also lists the controller in its module, and a new module in `createApp()`.
+`expressots generate` writes the file you name, in the right folder. It lists a route in its module, and a new module in `createApp()`; [an `@onEvent` handler you list yourself](#other-files).
 
 ```bash
 expressots generate <schematic> [path] [method] [options]
@@ -46,7 +46,7 @@ Use cases and providers are one per application. They are not listed in a module
 | `path` | every schematic | (none) | The name, with its folders. See [Path forms](#path-forms) |
 | `method`, or `--method` `-m` | `controller`, `service` | `get` | `get`, `post`, `put`, `patch` or `delete` |
 | `--event` | `handler` | `MyEvent` | The event the handler listens to. `UserCreated` and `UserCreatedEvent` name the same one |
-| `--priority` | `handler`, and `interceptor` in a v4 project | `10` | **Lower runs earlier** |
+| `--priority` | `handler`, `interceptor` | `10` | Priority of an event handler, and of a v4 interceptor (lower runs first) |
 
 ## A route
 

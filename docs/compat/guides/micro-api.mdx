@@ -945,7 +945,7 @@ interface MicroConfig {
 | `setErrorHandler({ problemJson: true })` | Answer every failure as a problem document |
 | `listen(port, appInfo?)` | Start the server |
 | `getHttpServer()` | Get HTTP server instance |
-| `getApp()` | Get underlying Express app |
+| `getApp()` | Get underlying Express app. A server you open with it does not [share its time between connections](../core/bootstrap.mdx#many-requests-on-one-connection) |
 
 ## When to Use Micro API
 

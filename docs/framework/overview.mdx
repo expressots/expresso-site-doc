@@ -94,7 +94,7 @@ v4's API goes on in 5.0 as [`@expressots/compat`](../compat/index.mdx). If you k
 | `@OnEvent(E)` with `IEventHandler` | `@onEvent(E)` with `EventHandler`, listed in a module |
 | `IBootstrap`, `IShutdown` | `Bootstrap`, `Shutdown`: the same `bootstrap()` and `shutdown()` |
 | `AppError(message, status)`, `StatusCode` | The same |
-| Express middleware | micro middleware [`(request, ctx, next)`](./middleware.mdx#errors-in-middleware) |
+| Express middleware | micro middleware [`(request, ctx, next)`](./middleware.mdx#write-your-own) |
 | `process.env`, `loadEnvSync()` | [`defineEnv()`](./environment.mdx), checked and typed |
 | `this.Middleware.logger()` | [`requestLog()`](./middleware.mdx#request-log) |
 | helmet and CORS, from a middleware preset | [`secureHeaders()` and `cors({ origin })`](./middleware.mdx) |

@@ -240,7 +240,11 @@ cors() cannot use undefined as origin.
 
 That is also the answer when `origin` comes from an environment variable that is not set: it never becomes `"*"`.
 
-## Errors in middleware
+## Write your own
+
+Middleware is `(request, ctx, next)`, typed `Middleware` from `@expressots/micro`. **One that returns nothing lets the request go on**, with `next()` called for it: refuse with a [guard](./guards.mdx#writing-a-guard), which refuses unless it returns `true`. To answer in place of the handler, return a `Response` or throw an `AppError`.
+
+### Errors in middleware
 
 `next()` resolves with the error's response and never rejects. So middleware can add headers to a 401, 403, 404 or 500 as to any other answer:
 
@@ -259,10 +263,6 @@ export const app = createApp([AppModule], {
   middleware: [secureHeaders(), cors({ origin: "https://app.example.com" }), timing],
 });
 ```
-
-**A middleware that returns nothing lets the request go on**, with `next()` called for it. To refuse, return a `Response` or throw an `AppError`. A [guard](./guards.mdx#writing-a-guard) is the other way round: it refuses unless it returns `true`.
-
-**Await what you start.** A promise that nobody awaits ends the Node process when it rejects. That is Node's own rule, and it holds in handlers, too.
 
 :::warning `try` / `catch` around `next()` sees no error
 Read `response.status` instead. To answer errors your own way in a `micro()` application, use [`app.setErrorHandler()`](../guides/micro-runtime.mdx#errors). `createApp()` has no such method: throw an `AppError`, or catch in an [interceptor](./interceptors-events.mdx#interceptors), whose `next()` does reject.
