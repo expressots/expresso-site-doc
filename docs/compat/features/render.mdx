@@ -425,279 +425,75 @@ await this.Middleware.render();
 
 ## Testing Render Engine
 
-### Unit Testing View Rendering
+Test a page made with `@Render()` over HTTP. This application renders the `views/index.ejs` shown under [EJS](#ejs):
 
-Test view rendering with mocked templates:
+```typescript title="src/app.ts"
+import { AppExpress, controller, Get, Render } from "@expressots/adapter-express";
+import { CreateModule } from "@expressots/core";
 
-```typescript
-import { Response } from "express";
+@controller("/")
+class HomeController {
+    @Get("/")
+    @Render("index")
+    home(): object {
+        return { title: "Home", user: { name: "John" }, items: ["Item 1", "Item 2"] };
+    }
+}
 
-describe("HomeController", () => {
-    let controller: HomeController;
-    let mockResponse: jest.Mocked<Response>;
+export class App extends AppExpress {
+    private readonly container = this.configContainer([CreateModule([HomeController])]);
 
-    beforeEach(() => {
-        mockResponse = {
-            render: jest.fn(),
-        } as any;
-
-        controller = new HomeController();
-    });
-
-    it("should render home view with correct data", async () => {
-        await controller.home(mockResponse);
-
-        expect(mockResponse.render).toHaveBeenCalledWith(
-            "index",
-            expect.objectContaining({
-                title: "Home",
-                user: expect.objectContaining({ name: "John" })
-            })
-        );
-    });
-
-    it("should pass all required variables to template", async () => {
-        await controller.userProfile(mockResponse);
-
-        expect(mockResponse.render).toHaveBeenCalledWith(
-            "profile",
-            expect.objectContaining({
-                user: expect.any(Object),
-                stats: expect.any(Object),
-                activity: expect.any(Array)
-            })
-        );
-    });
-});
+    async configureServices(): Promise<void> {
+        await this.Middleware.render({ engine: "ejs", viewsDir: "views" });
+    }
+}
 ```
 
-### Testing @Render() Decorator
+[`createTestApp()`](./testing.mdx) starts it on a free port:
 
-Test the decorator pattern:
+```typescript title="test/home.spec.ts"
+import { createTestApp, TestAppResult } from "@expressots/core/testing";
+import { App } from "../src/app";
 
-```typescript
-describe("@Render() Decorator", () => {
-    it("should return data that gets passed to template", async () => {
-        @controller("/test")
-        class TestController {
-            @Get("/")
-            @Render("index")
-            async home(): Promise<object> {
-                return { 
-                    title: "Test",
-                    data: "example"
-                };
-            }
-        }
-
-        const controller = new TestController();
-        const result = await controller.home();
-
-        expect(result).toEqual({
-            title: "Test",
-            data: "example"
-        });
-    });
-
-    it("should use default data when handler returns nothing", async () => {
-        @controller("/test")
-        class TestController {
-            @Get("/about")
-            @Render("about", { title: "About Us", company: "ExpressoTS" })
-            async about(): Promise<void> {
-                // Returns nothing - uses default data
-            }
-        }
-
-        // The @Render decorator handles passing default data to template
-        expect(true).toBe(true);
-    });
-});
-```
-
-### E2E Testing with Template Engines
-
-Test actual template rendering:
-
-```typescript
-import { bootstrap } from "@expressots/core";
-import { App } from "./app";
-
-describe("Render Engine E2E", () => {
-    let app: any;
+describe("the home page", () => {
+    let testApp: TestAppResult;
 
     beforeAll(async () => {
-        app = await bootstrap(App, { port: 0 });
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
-        await app.close();
+        await testApp.cleanup();
     });
 
-    describe("EJS Templates", () => {
-        it("should render EJS template correctly", async () => {
-            const response = await fetch(`http://localhost:${app.port}/`);
-            const html = await response.text();
+    it("is the view with the handler's data", async () => {
+        const response = await testApp.request.get("/").expectStatus(200).execute();
 
-            expect(html).toContain("<title>Welcome</title>");
-            expect(html).toContain("Welcome, John!");
-            expect(html).toContain("<li>Item 1</li>");
-        });
-
-        it("should interpolate variables correctly", async () => {
-            const response = await fetch(
-                `http://localhost:${app.port}/profile/user-123`
-            );
-            const html = await response.text();
-
-            expect(html).toContain("user-123");
-        });
-
-        it("should render loops correctly", async () => {
-            const response = await fetch(`http://localhost:${app.port}/items`);
-            const html = await response.text();
-
-            expect(html).toContain("<li>Alpha</li>");
-            expect(html).toContain("<li>Beta</li>");
-            expect(html).toContain("<li>Gamma</li>");
-        });
-    });
-
-    describe("Pug Templates", () => {
-        it("should render Pug template correctly", async () => {
-            const response = await fetch(`http://localhost:${app.port}/pug`);
-            const html = await response.text();
-
-            expect(html).toContain("<!DOCTYPE html>");
-            expect(html).toContain("<h1>Welcome, Jane!</h1>");
-        });
-
-        it("should handle Pug conditionals", async () => {
-            const response = await fetch(
-                `http://localhost:${app.port}/pug/conditional`
-            );
-            const html = await response.text();
-
-            expect(html).toContain("User is logged in");
-        });
-    });
-
-    describe("Handlebars Templates", () => {
-        it("should render Handlebars template correctly", async () => {
-            const response = await fetch(`http://localhost:${app.port}/hbs`);
-            const html = await response.text();
-
-            expect(html).toContain("<title>Handlebars Page</title>");
-        });
-
-        it("should use Handlebars helpers", async () => {
-            const response = await fetch(`http://localhost:${app.port}/hbs/date`);
-            const html = await response.text();
-
-            expect(html).toMatch(/\d{1,2}\/\d{1,2}\/\d{4}/); // Date format
-        });
-
-        it("should render Handlebars partials", async () => {
-            const response = await fetch(`http://localhost:${app.port}/hbs`);
-            const html = await response.text();
-
-            expect(html).toContain("<nav>"); // From header partial
-            expect(html).toContain("<a href=\"/\">Home</a>");
-        });
-    });
-
-    describe("Content Negotiation", () => {
-        it("should return JSON when Accept header is application/json", async () => {
-            const response = await fetch(`http://localhost:${app.port}/data`, {
-                headers: { Accept: "application/json" }
-            });
-
-            expect(response.headers.get("content-type")).toContain("application/json");
-            
-            const data = await response.json();
-            expect(data).toHaveProperty("users");
-        });
-
-        it("should return HTML when Accept header is text/html", async () => {
-            const response = await fetch(`http://localhost:${app.port}/data`, {
-                headers: { Accept: "text/html" }
-            });
-
-            expect(response.headers.get("content-type")).toContain("text/html");
-            
-            const html = await response.text();
-            expect(html).toContain("<!DOCTYPE html>");
-        });
-    });
-
-    describe("Performance", () => {
-        it("should render templates quickly", async () => {
-            const start = Date.now();
-            await fetch(`http://localhost:${app.port}/`);
-            const duration = Date.now() - start;
-
-            expect(duration).toBeLessThan(100); // Should render in < 100ms
-        });
-
-        it("should benefit from caching in production", async () => {
-            const times: number[] = [];
-
-            for (let i = 0; i < 5; i++) {
-                const start = Date.now();
-                await fetch(`http://localhost:${app.port}/`);
-                times.push(Date.now() - start);
-            }
-
-            // Later requests should be faster (cached templates)
-            const avgFirst2 = (times[0] + times[1]) / 2;
-            const avgLast2 = (times[3] + times[4]) / 2;
-
-            expect(avgLast2).toBeLessThanOrEqual(avgFirst2);
-        });
+        expect(response.headers["content-type"]).toContain("text/html");
+        expect(response.body).toContain("<h1>Welcome, John!</h1>");
+        expect(response.body).toContain("<li>Item 2</li>");
     });
 });
 ```
 
-### Testing Render Configuration
+`Middleware.render()` loads the engine with a dynamic `import()`, which Jest allows only with this Node.js option:
 
-Test different engine configurations:
+```bash
+NODE_OPTIONS=--experimental-vm-modules npx jest
+```
 
-```typescript
-describe("Render Configuration", () => {
-    it("should auto-detect installed engine", async () => {
-        const app = new App();
-        await app.configureServices();
+A controller that injects the render service needs no application. Give it a mock, here for the `PreviewController` [above](#using-renderservice-directly):
 
-        const renderService = app.Middleware.getRenderService();
-        const activeEngine = renderService?.getActiveEngine();
+```typescript title="test/preview.controller.spec.ts"
+import type { RenderService } from "@expressots/core";
+import { PreviewController } from "../src/preview.controller";
 
-        expect(activeEngine).toBeDefined();
-        expect(["ejs", "pug", "hbs"]).toContain(activeEngine?.name);
-    });
+it("renders the view that the path names", async () => {
+    const render = jest.fn().mockResolvedValue("<p>Hello</p>");
+    const controller = new PreviewController({ render } as unknown as RenderService);
 
-    it("should configure EJS with custom options", async () => {
-        await app.Middleware.render({
-            engine: "ejs",
-            viewsDir: "custom-views",
-            ejsOptions: {
-                serverOptions: {
-                    cache: true,
-                    compileDebug: false
-                }
-            }
-        });
-
-        expect(app.Middleware.getRenderService()).toBeDefined();
-    });
-
-    it("should use development preset in development", async () => {
-        process.env.NODE_ENV = "development";
-
-        await app.Middleware.render("development");
-
-        const renderService = app.Middleware.getRenderService();
-        expect(renderService).toBeDefined();
-    });
+    await expect(controller.preview("welcome")).resolves.toBe("<p>Hello</p>");
+    expect(render).toHaveBeenCalledWith("welcome", { preview: true });
 });
 ```
 
