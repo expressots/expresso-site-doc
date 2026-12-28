@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP4023: sessions have no secret. What i
 
 # EXP4023: Sessions have no secret
 
-Raised as an error, in every environment. The application does not start. New in 5.0, and only in the v4 API.
+Raised as an error, in every environment. The application does not start. It belongs to the v4 API.
 
 `this.Middleware.session()`, or a preset with sessions, was given no secret, an empty one, or a list that is empty or has an empty entry. The secret signs the session cookie, which shows that the application made it. The usual cause is an environment variable that is not set.
 
