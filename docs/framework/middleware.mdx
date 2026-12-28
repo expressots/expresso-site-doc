@@ -260,6 +260,10 @@ export const app = createApp([AppModule], {
 });
 ```
 
+**A middleware that returns nothing lets the request go on**, with `next()` called for it. To refuse, return a `Response` or throw an `AppError`. A [guard](./guards.mdx#writing-a-guard) is the other way round: it refuses unless it returns `true`.
+
+**Await what you start.** A promise that nobody awaits ends the Node process when it rejects. That is Node's own rule, and it holds in handlers, too.
+
 :::warning `try` / `catch` around `next()` sees no error
 Read `response.status` instead. To answer errors your own way in a `micro()` application, use [`app.setErrorHandler()`](../guides/micro-runtime.mdx#errors). `createApp()` has no such method: throw an `AppError`, or catch in an [interceptor](./interceptors-events.mdx#interceptors), whose `next()` does reject.
 :::

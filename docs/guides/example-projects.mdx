@@ -50,7 +50,7 @@ The README of each example has its commands and requests to try. `./scripts/test
 
 Run these in the folder of the example.
 
-**02-jwt-authentication, 03-authorization-rbac:** copy `.env.example` to `.env`, and set `JWT_SECRET` (at least 32 random characters) and `DEMO_PASSWORD`, the password of the demo accounts.
+**02-jwt-authentication, 03-authorization-rbac:** copy `.env.example` to `.env`, and set `JWT_SECRET` (at least 32 random characters) and `DEMO_PASSWORD`, the password of the demo accounts. Without `DEMO_PASSWORD` there are no demo accounts.
 
 **05-database-postgres** needs PostgreSQL:
 
@@ -80,11 +80,20 @@ npx prisma migrate deploy
 npm run dev
 ```
 
+Without a database, run the tests of these two with `SKIP_DB=1 npm test`. The second needs `npx prisma generate` first.
+
 **09-message-queue, 10-redis-cache** run in memory. To use Redis, start one and set `REDIS_URL`:
 
 ```bash
 docker run --name expressots-redis -p 127.0.0.1:6379:6379 -d redis:7-alpine
 REDIS_URL=redis://localhost:6379 npm run dev
+```
+
+**11-testing** needs a token to start. Its tests make their own:
+
+```bash
+echo "API_TOKEN=$(openssl rand -hex 32)" > .env
+npm run dev
 ```
 
 **12-docker-compose** starts everything in Docker:

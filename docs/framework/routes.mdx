@@ -119,6 +119,8 @@ get({ params }: { params: { id: string } }) {} // TS1241: the schema makes id a 
 
 ## Body size and uploads
 
+A body schema checks JSON, forms, multipart and text. A route that wants raw bytes has no body schema and reads `body`.
+
 A route reads a body of up to 1 MiB, or `createApp()`'s `maxBodySize`. Give a route its own limit, larger or smaller:
 
 ```ts

@@ -42,7 +42,7 @@ An application that does not call `defineEnv()` carries none of its code.
 The environment is not valid: DATABASE_URL is missing; PORT is not valid (too_big).
   Requested by: defineEnv()
   Why: An empty variable counts as missing. Values are not shown, nor the schema's messages, which can repeat them.
-  Fix: Set DATABASE_URL, PORT as the schema asks: in .env (read only with node --env-file-if-exists=.env), the platform's settings, or a Worker's wrangler vars and secrets (.dev.vars locally).
+  Fix: Set DATABASE_URL, PORT as the schema asks: in .env (read by expressots dev and Bun; node needs --env-file-if-exists=.env), the platform's settings, or a Worker's wrangler vars and secrets (.dev.vars locally).
   Code: EXP4008
 ```
 

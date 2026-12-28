@@ -1,7 +1,7 @@
 ---
 sidebar_position: 19
 title: Content Negotiation
-description: RFC 7231-compliant content negotiation in ExpressoTS v4. Accept / Consumes / Produces decorators, built-in JSON / XML / CSV / YAML / plain-text formatters, and streaming responses.
+description: RFC 7231-compliant content negotiation in ExpressoTS v4. Accept / Consumes / Produces decorators, built-in JSON / XML / CSV / YAML / plain-text formatters, and how to stream.
 ---
 
 import Tabs from "@theme/Tabs";
@@ -83,11 +83,12 @@ Requests carrying a `Content-Type` that doesn't match any declared type are reje
 
 ```json
 {
-  "type": "https://expressots.dev/errors/unsupported-media-type",
+  "type": "https://doc.expresso-ts.com/docs/errors/unsupported-media-type",
   "title": "Unsupported Media Type",
   "status": 415,
   "detail": "Content-Type \"text/plain\" is not supported by this route. Supported: application/json, application/xml",
-  "instance": "/users"
+  "instance": "/users",
+  "errorCode": "EXP2004"
 }
 ```
 
@@ -192,18 +193,23 @@ Fields: `indent` (default `2`), `quoteStrings` (default `false`).
 
 ## Streaming responses
 
-For large payloads, mark the route with the `@StreamResponse()` decorator and return an async iterator:
+The formatters need the whole value before they send it. For a large payload, write to the response yourself, and wait until it is sent:
 
 ```ts
-import { Get, Produces, StreamResponse } from "@expressots/adapter-express";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { Get, response } from "@expressots/adapter-express";
+import { Response } from "express";
 
 @Get("/export")
-@Produces("text/csv")
-@StreamResponse()
-exportUsers() {
-  return this.usersService.streamLargeDataset(); // returns an async iterator
+async exportUsers(@response() res: Response): Promise<void> {
+  res.type("text/csv");
+  // csvLines() is an async generator that yields strings
+  await pipeline(Readable.from(this.usersService.csvLines()), res);
 }
 ```
+
+Such a route takes no part in the negotiation. The decorator `@StreamResponse()` alone does not stream: what the handler returns still goes to a formatter, so do not return an async iterator.
 
 ## Quality value handling
 

@@ -175,6 +175,8 @@ A guard class is created by the container: list it in a route's options and it c
 
 **Only `true` lets a request through,** or a promise of `true`. Anything else is refused, with 401 if there is no caller and 403 if there is one. That includes `1`, a string and an object. It is the same inside `combineGuards()` and `anyGuards()`.
 
+A guard that returns nothing refuses, too. A [middleware](./middleware.mdx#errors-in-middleware) that returns nothing lets the request go on.
+
 So return a boolean. Where a value is not one, or may be missing, compare it:
 
 ```ts

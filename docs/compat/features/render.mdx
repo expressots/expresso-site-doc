@@ -9,8 +9,7 @@ import TabItem from "@theme/TabItem";
 
 # Render engine
 
-ExpressoTS v4 introduces a unified render engine system that supports traditional template engines
-(EJS, Pug, Handlebars) and modern frameworks (React, Vue, Svelte) with a consistent API.
+v4's API renders views with EJS, Pug, Handlebars and React. One call, `this.Middleware.render()`, sets up the engine.
 
 ## Quick start
 
@@ -29,14 +28,14 @@ ExpressoTS will automatically detect which template engine you have installed an
 
 ## Supported engines
 
-| Engine | Package | Extensions | SSR | Streaming |
-|--------|---------|------------|-----|-----------|
-| EJS | `ejs` | `.ejs` | No | No |
-| Pug | `pug` | `.pug`, `.jade` | No | No |
-| Handlebars | `hbs` | `.hbs`, `.handlebars` | No | No |
-| React | `react`, `react-dom` | `.tsx`, `.jsx` | Yes | Yes |
-| Vue | `vue` | `.vue` | Yes | Yes |
-| Svelte | `svelte` | `.svelte` | Yes | Yes |
+| Engine | Package | Extensions | Render with |
+|--------|---------|------------|-------------|
+| EJS | `ejs` | `.ejs` | `@Render()`, `res.render()`, the render service |
+| Pug | `pug` | `.pug`, `.jade` | `@Render()`, `res.render()`, the render service |
+| Handlebars | `hbs` | `.hbs`, `.handlebars` | `@Render()`, `res.render()`, the render service |
+| React | `react`, `react-dom` | `.tsx`, `.jsx` | [The render service](#react-ssr) only |
+
+There is no engine for Vue or Svelte: `engine: 'vue'` and `engine: 'svelte'` stop the start with `Render engine 'vue' not found or not registered`. To use one, register an adapter of your own first, with `registerEngine()` of the render service.
 
 ## Configuration
 
@@ -48,7 +47,7 @@ Presets provide pre-configured settings for common scenarios:
 // Development: Hot reload, no caching, debug mode
 await this.Middleware.render('development');
 
-// Production: Caching enabled, streaming, no debug
+// Production: Caching enabled, no debug
 await this.Middleware.render('production');
 
 // SSR: Optimized for server-side rendering with hydration
@@ -64,28 +63,34 @@ await this.Middleware.render({
     
     // Directories
     viewsDir: 'src/views',
-    layoutsDir: 'src/views/layouts',
-    partialsDir: 'src/views/partials',
+    partialsDir: 'src/views/partials', // Handlebars
     
     // Performance
     cache: 'auto',      // true in production, false in development
-    streaming: true,    // Enable streaming render
     
     // Development
     watch: 'auto',      // Hot reload in development
-    debug: true,        // Enable /__views debug endpoint
+    debug: true,        // The view debugger at /__views: see below
     
-    // SSR configuration (for React/Vue/Svelte)
+    // SSR configuration (for React)
     ssr: {
         hydrate: true,      // Enable client-side hydration
-        streaming: true,    // Use streaming render
-        preload: true,      // Preload data
     },
     
-    // Client bundle directory (for React/Vue/Svelte)
+    // Client bundle directory (for React), served at /assets
     clientBundleDir: 'public/assets',
 });
 ```
+
+### Views in more than one folder {#views-folders}
+
+A view given to `render()` of the render service is always a file inside `viewsDir`. For views in more than one folder, give a list:
+
+```typescript
+await this.Middleware.render({ viewsDir: ["views", "../shared"] });
+```
+
+Every engine looks in the folders in that order. A symbolic link may lead only to a folder in the list. `res.render()` and `@Render` use the view lookup of Express instead.
 
 ## Traditional engines
 
@@ -188,20 +193,22 @@ await this.Middleware.render({
 
 ## React SSR
 
-ExpressoTS v4 supports React Server-Side Rendering with hydration:
+React components are rendered by the [render service](#using-renderservice-directly). `@Render()` and `res.render()` do not find them.
 
 ### Setup
 
-```typescript
+```typescript title="app.ts"
+import { RenderService } from "@expressots/core";
+
 await this.Middleware.render({
     engine: 'react',
     viewsDir: 'src/views',
     clientBundleDir: 'public/assets',
-    ssr: {
-        hydrate: true,
-        streaming: true,
-    }
+    ssr: { hydrate: true },
 });
+
+// For the controllers: they inject the render service
+this.container.Container.bind(RenderService).toConstantValue(this.Middleware.getRenderService()!);
 ```
 
 ### Create React components
@@ -212,58 +219,49 @@ import React from 'react';
 
 interface HomeProps {
     title: string;
-    user: { name: string };
     items: string[];
 }
 
-export default function Home({ title, user, items }: HomeProps) {
+function Home({ title, items }: HomeProps) {
     return (
-        <html>
-        <head><title>{title}</title></head>
-        <body>
-            <h1>Welcome, {user.name}!</h1>
+        <main>
+            <h1>{title}</h1>
             <ul>
-                {items.map((item, i) => (
-                    <li key={i}>{item}</li>
+                {items.map((item) => (
+                    <li key={item}>{item}</li>
                 ))}
             </ul>
-        </body>
-        </html>
+        </main>
     );
 }
+
+export = Home; // in an ES module project: export default Home
 ```
+
+- **In a CommonJS project, write `export =`.** A component behind `export default` is not found there: `Element type is invalid`.
+- **With `hydrate: true`, return no `<html>`.** The engine writes the document around the component, with its data in `window.__INITIAL_DATA__`, its name in `window.__COMPONENT__` and a script `/assets/client.js`, which is your bundle.
+- **With `hydrate: false`**, the answer is the component's HTML alone.
+- **A view in `pages/`** is found without the folder, too: `render("Home")`.
 
 ### Render in controllers
 
 ```typescript
+import { inject, RenderService } from "@expressots/core";
+import { controller, Get, response } from "@expressots/adapter-express";
+import type { Response } from "express";
+
 @controller("/")
 export class HomeController {
+    constructor(@inject(RenderService) private readonly views: RenderService) {}
+
     @Get("/")
     async home(@response() res: Response): Promise<void> {
-        res.render('pages/Home', {
-            title: 'Welcome',
-            user: { name: 'John' },
-            items: ['Item 1', 'Item 2', 'Item 3']
-        });
+        res.send(await this.views.render("pages/Home", { title: "Welcome", items: ["Item 1"] }));
     }
 }
 ```
 
 ## Rendering views
-
-### Using res.render()
-
-The standard Express way to render views:
-
-```typescript
-@Get("/")
-async home(@response() res: Response): Promise<void> {
-    res.render('index', { 
-        title: 'Home',
-        user: { name: 'John' }
-    });
-}
-```
 
 ### Using @Render() decorator
 
@@ -285,27 +283,49 @@ async home(): Promise<object> {
 async about(): Promise<void> {}
 ```
 
-### Using RenderService directly
+### Using res.render()
 
-For advanced use cases:
+The way of Express. In a GET handler, wait until the view is sent:
 
 ```typescript
-import { controller, Get, param, response } from "@expressots/adapter-express";
-import type { Response } from "express";
+@Get("/")
+async home(@response() res: Response): Promise<void> {
+    const html = await new Promise<string>((resolve, reject) => {
+        res.render("index", { title: "Home" }, (error, page) => (error ? reject(error) : resolve(page)));
+    });
+    res.send(html);
+}
+```
+
+:::caution A GET handler that returns nothing before the answer is sent gets a 404
+`res.render()` without a callback returns before the view is ready, and a view that comes after the 404 ends the process. `@Render()` has no such case.
+:::
+
+### Using RenderService directly
+
+`this.Middleware.getRenderService()` gives the render service, in `app.ts`. Bind it there, and a controller can inject it:
+
+```typescript title="app.ts"
+await this.Middleware.render({ engine: "ejs", viewsDir: "views" });
+this.container.Container.bind(RenderService).toConstantValue(this.Middleware.getRenderService()!);
+```
+
+```typescript
+import { inject, RenderService } from "@expressots/core";
+import { controller, Get, param } from "@expressots/adapter-express";
 
 @controller("/api")
-export class ApiController {
+export class PreviewController {
+    constructor(@inject(RenderService) private readonly views: RenderService) {}
+
     @Get("/preview/:template")
-    async preview(
-        @param("template") template: string,
-        @response() res: Response
-    ): Promise<void> {
-        const renderService = (this.Middleware as any).getRenderService();
-        const html = await renderService.render(template, { preview: true });
-        res.send(html);
+    async preview(@param("template") template: string): Promise<string> {
+        return this.views.render(template, { preview: true });
     }
 }
 ```
+
+A name that leads out of [`viewsDir`](#views-folders) is refused: `render()` rejects.
 
 ## Advanced features
 
@@ -315,11 +335,16 @@ ExpressoTS auto-detects the best engine based on:
 
 1. **Installed packages** in `package.json`
 2. **View files** in common directories (`views/`, `src/views/`)
-3. **Priority**: React > Vue > Svelte > EJS > Pug > Handlebars
+
+With several installed, the first of this order is taken: React, EJS, Pug, Handlebars. Where `vue` or `svelte` is installed, name the engine you want: detection finds them before EJS, and there is no engine for them.
 
 ### Hot reload
 
-Automatically enabled in development:
+Hot reload is on outside production, when `chokidar` is installed:
+
+```bash
+npm install -D chokidar
+```
 
 ```typescript
 await this.Middleware.render({
@@ -327,28 +352,11 @@ await this.Middleware.render({
 });
 ```
 
-Changes to view files are immediately reflected without server restart.
-
-### Streaming render
-
-For React/Vue/Svelte, enable streaming for better Time-to-First-Byte:
-
-```typescript
-await this.Middleware.render({
-    streaming: true,
-    ssr: { streaming: true }
-});
-```
+Changes to view files show without a restart. Without `chokidar`, the log says that hot reload is off.
 
 ### View debugger
 
-Enable the debug endpoint in development:
-
-```typescript
-await this.Middleware.render({
-    debug: true,
-});
-```
+`/__views` is on when `NODE_ENV` is `development`, which `expressots dev` sets, or with `render({ debug: true })`. It answers only requests made on the same machine to a local name, and not those a page of another website makes. Do not turn it on behind a proxy that others can reach.
 
 Access `/__views` to see:
 - Registered engines
@@ -404,9 +412,7 @@ await this.Middleware.render();
    await this.Middleware.render({ cache: true });
    ```
 
-3. **Use streaming** for React/Vue/Svelte to improve TTFB
-
-4. **Keep views organized**:
+3. **Keep views organized**:
    ```
    views/
    ├── layouts/
@@ -415,451 +421,80 @@ await this.Middleware.render();
    └── components/
    ```
 
-5. **Use the @Render() decorator** for cleaner controller code
+4. **Use the @Render() decorator** for cleaner controller code
 
 ## Testing Render Engine
 
-### Unit Testing View Rendering
+Test a page made with `@Render()` over HTTP. This application renders the `views/index.ejs` shown under [EJS](#ejs):
 
-Test view rendering with mocked templates:
+```typescript title="src/app.ts"
+import { AppExpress, controller, Get, Render } from "@expressots/adapter-express";
+import { CreateModule } from "@expressots/core";
 
-```typescript
-import { Response } from "express";
+@controller("/")
+class HomeController {
+    @Get("/")
+    @Render("index")
+    home(): object {
+        return { title: "Home", user: { name: "John" }, items: ["Item 1", "Item 2"] };
+    }
+}
 
-describe("HomeController", () => {
-    let controller: HomeController;
-    let mockResponse: jest.Mocked<Response>;
+export class App extends AppExpress {
+    private readonly container = this.configContainer([CreateModule([HomeController])]);
 
-    beforeEach(() => {
-        mockResponse = {
-            render: jest.fn(),
-        } as any;
-
-        controller = new HomeController();
-    });
-
-    it("should render home view with correct data", async () => {
-        await controller.home(mockResponse);
-
-        expect(mockResponse.render).toHaveBeenCalledWith(
-            "index",
-            expect.objectContaining({
-                title: "Home",
-                user: expect.objectContaining({ name: "John" })
-            })
-        );
-    });
-
-    it("should pass all required variables to template", async () => {
-        await controller.userProfile(mockResponse);
-
-        expect(mockResponse.render).toHaveBeenCalledWith(
-            "profile",
-            expect.objectContaining({
-                user: expect.any(Object),
-                stats: expect.any(Object),
-                activity: expect.any(Array)
-            })
-        );
-    });
-});
+    async configureServices(): Promise<void> {
+        await this.Middleware.render({ engine: "ejs", viewsDir: "views" });
+    }
+}
 ```
 
-### Testing @Render() Decorator
+[`createTestApp()`](./testing.mdx) starts it on a free port:
 
-Test the decorator pattern:
+```typescript title="test/home.spec.ts"
+import { createTestApp, TestAppResult } from "@expressots/core/testing";
+import { App } from "../src/app";
 
-```typescript
-describe("@Render() Decorator", () => {
-    it("should return data that gets passed to template", async () => {
-        @controller("/test")
-        class TestController {
-            @Get("/")
-            @Render("index")
-            async home(): Promise<object> {
-                return { 
-                    title: "Test",
-                    data: "example"
-                };
-            }
-        }
-
-        const controller = new TestController();
-        const result = await controller.home();
-
-        expect(result).toEqual({
-            title: "Test",
-            data: "example"
-        });
-    });
-
-    it("should use default data when handler returns nothing", async () => {
-        @controller("/test")
-        class TestController {
-            @Get("/about")
-            @Render("about", { title: "About Us", company: "ExpressoTS" })
-            async about(): Promise<void> {
-                // Returns nothing - uses default data
-            }
-        }
-
-        // The @Render decorator handles passing default data to template
-        expect(true).toBe(true);
-    });
-});
-```
-
-### E2E Testing with Template Engines
-
-Test actual template rendering:
-
-```typescript
-import { bootstrap } from "@expressots/core";
-import { App } from "./app";
-
-describe("Render Engine E2E", () => {
-    let app: any;
+describe("the home page", () => {
+    let testApp: TestAppResult;
 
     beforeAll(async () => {
-        app = await bootstrap(App, { port: 0 });
+        testApp = await createTestApp(App, { autoCleanup: false });
     });
 
     afterAll(async () => {
-        await app.close();
+        await testApp.cleanup();
     });
 
-    describe("EJS Templates", () => {
-        it("should render EJS template correctly", async () => {
-            const response = await fetch(`http://localhost:${app.port}/`);
-            const html = await response.text();
+    it("is the view with the handler's data", async () => {
+        const response = await testApp.request.get("/").expectStatus(200).execute();
 
-            expect(html).toContain("<title>Welcome</title>");
-            expect(html).toContain("Welcome, John!");
-            expect(html).toContain("<li>Item 1</li>");
-        });
-
-        it("should interpolate variables correctly", async () => {
-            const response = await fetch(
-                `http://localhost:${app.port}/profile/user-123`
-            );
-            const html = await response.text();
-
-            expect(html).toContain("user-123");
-        });
-
-        it("should render loops correctly", async () => {
-            const response = await fetch(`http://localhost:${app.port}/items`);
-            const html = await response.text();
-
-            expect(html).toContain("<li>Alpha</li>");
-            expect(html).toContain("<li>Beta</li>");
-            expect(html).toContain("<li>Gamma</li>");
-        });
-    });
-
-    describe("Pug Templates", () => {
-        it("should render Pug template correctly", async () => {
-            const response = await fetch(`http://localhost:${app.port}/pug`);
-            const html = await response.text();
-
-            expect(html).toContain("<!DOCTYPE html>");
-            expect(html).toContain("<h1>Welcome, Jane!</h1>");
-        });
-
-        it("should handle Pug conditionals", async () => {
-            const response = await fetch(
-                `http://localhost:${app.port}/pug/conditional`
-            );
-            const html = await response.text();
-
-            expect(html).toContain("User is logged in");
-        });
-    });
-
-    describe("Handlebars Templates", () => {
-        it("should render Handlebars template correctly", async () => {
-            const response = await fetch(`http://localhost:${app.port}/hbs`);
-            const html = await response.text();
-
-            expect(html).toContain("<title>Handlebars Page</title>");
-        });
-
-        it("should use Handlebars helpers", async () => {
-            const response = await fetch(`http://localhost:${app.port}/hbs/date`);
-            const html = await response.text();
-
-            expect(html).toMatch(/\d{1,2}\/\d{1,2}\/\d{4}/); // Date format
-        });
-
-        it("should render Handlebars partials", async () => {
-            const response = await fetch(`http://localhost:${app.port}/hbs`);
-            const html = await response.text();
-
-            expect(html).toContain("<nav>"); // From header partial
-            expect(html).toContain("<a href=\"/\">Home</a>");
-        });
-    });
-
-    describe("Content Negotiation", () => {
-        it("should return JSON when Accept header is application/json", async () => {
-            const response = await fetch(`http://localhost:${app.port}/data`, {
-                headers: { Accept: "application/json" }
-            });
-
-            expect(response.headers.get("content-type")).toContain("application/json");
-            
-            const data = await response.json();
-            expect(data).toHaveProperty("users");
-        });
-
-        it("should return HTML when Accept header is text/html", async () => {
-            const response = await fetch(`http://localhost:${app.port}/data`, {
-                headers: { Accept: "text/html" }
-            });
-
-            expect(response.headers.get("content-type")).toContain("text/html");
-            
-            const html = await response.text();
-            expect(html).toContain("<!DOCTYPE html>");
-        });
-    });
-
-    describe("Performance", () => {
-        it("should render templates quickly", async () => {
-            const start = Date.now();
-            await fetch(`http://localhost:${app.port}/`);
-            const duration = Date.now() - start;
-
-            expect(duration).toBeLessThan(100); // Should render in < 100ms
-        });
-
-        it("should benefit from caching in production", async () => {
-            const times: number[] = [];
-
-            for (let i = 0; i < 5; i++) {
-                const start = Date.now();
-                await fetch(`http://localhost:${app.port}/`);
-                times.push(Date.now() - start);
-            }
-
-            // Later requests should be faster (cached templates)
-            const avgFirst2 = (times[0] + times[1]) / 2;
-            const avgLast2 = (times[3] + times[4]) / 2;
-
-            expect(avgLast2).toBeLessThanOrEqual(avgFirst2);
-        });
+        expect(response.headers["content-type"]).toContain("text/html");
+        expect(response.body).toContain("<h1>Welcome, John!</h1>");
+        expect(response.body).toContain("<li>Item 2</li>");
     });
 });
 ```
 
-### Testing Render Configuration
+`Middleware.render()` loads the engine with a dynamic `import()`, which Jest allows only with this Node.js option:
 
-Test different engine configurations:
+```bash
+NODE_OPTIONS=--experimental-vm-modules npx jest
+```
 
-```typescript
-describe("Render Configuration", () => {
-    it("should auto-detect installed engine", async () => {
-        const app = new App();
-        await app.configureServices();
+A controller that injects the render service needs no application. Give it a mock, here for the `PreviewController` [above](#using-renderservice-directly):
 
-        const renderService = app.Middleware.getRenderService();
-        const activeEngine = renderService?.getActiveEngine();
+```typescript title="test/preview.controller.spec.ts"
+import type { RenderService } from "@expressots/core";
+import { PreviewController } from "../src/preview.controller";
 
-        expect(activeEngine).toBeDefined();
-        expect(["ejs", "pug", "hbs"]).toContain(activeEngine?.name);
-    });
+it("renders the view that the path names", async () => {
+    const render = jest.fn().mockResolvedValue("<p>Hello</p>");
+    const controller = new PreviewController({ render } as unknown as RenderService);
 
-    it("should configure EJS with custom options", async () => {
-        await app.Middleware.render({
-            engine: "ejs",
-            viewsDir: "custom-views",
-            ejsOptions: {
-                serverOptions: {
-                    cache: true,
-                    compileDebug: false
-                }
-            }
-        });
-
-        expect(app.Middleware.getRenderService()).toBeDefined();
-    });
-
-    it("should use development preset in development", async () => {
-        process.env.NODE_ENV = "development";
-
-        await app.Middleware.render("development");
-
-        const renderService = app.Middleware.getRenderService();
-        expect(renderService).toBeDefined();
-    });
+    await expect(controller.preview("welcome")).resolves.toBe("<p>Hello</p>");
+    expect(render).toHaveBeenCalledWith("welcome", { preview: true });
 });
-```
-
-## SSR Examples
-
-### React SSR
-
-Full React Server-Side Rendering setup:
-
-```typescript
-// app.ts
-export class App extends AppExpress {
-    async configureServices(): Promise<void> {
-        this.Middleware.parse();
-        
-        await this.Middleware.render({
-            engine: "react",
-            viewsDir: "src/views",
-            clientBundleDir: "public/assets",
-            cache: process.env.NODE_ENV === "production",
-            ssr: {
-                hydrate: true,
-                streaming: true,
-                preload: true,
-            }
-        });
-    }
-}
-```
-
-```tsx
-// src/views/pages/Home.tsx
-import React from "react";
-
-interface HomeProps {
-    title: string;
-    user: { name: string; avatar: string };
-    posts: Array<{ id: string; title: string; excerpt: string }>;
-}
-
-export default function Home({ title, user, posts }: HomeProps) {
-    return (
-        <html lang="en">
-        <head>
-            <meta charSet="UTF-8" />
-            <title>{title}</title>
-            <script src="/assets/client.js" defer />
-        </head>
-        <body>
-            <header>
-                <h1>Welcome, {user.name}!</h1>
-                <img src={user.avatar} alt={user.name} />
-            </header>
-            
-            <main>
-                <h2>Recent Posts</h2>
-                {posts.map(post => (
-                    <article key={post.id}>
-                        <h3>{post.title}</h3>
-                        <p>{post.excerpt}</p>
-                    </article>
-                ))}
-            </main>
-        </body>
-        </html>
-    );
-}
-```
-
-```typescript
-// controllers/home.controller.ts
-@controller("/")
-export class HomeController {
-    @Get("/")
-    async home(@response() res: Response): Promise<void> {
-        const user = await this.userService.getCurrentUser();
-        const posts = await this.postService.getRecent(10);
-
-        res.render("pages/Home", {
-            title: "Home - ExpressoTS",
-            user: {
-                name: user.name,
-                avatar: user.avatarUrl
-            },
-            posts: posts.map(p => ({
-                id: p.id,
-                title: p.title,
-                excerpt: p.excerpt
-            }))
-        });
-    }
-}
-```
-
-### Vue SSR
-
-```typescript
-// app.ts
-await this.Middleware.render({
-    engine: "vue",
-    viewsDir: "src/views",
-    clientBundleDir: "public/assets",
-    ssr: {
-        hydrate: true,
-        streaming: false,  // Vue streaming is experimental
-    }
-});
-```
-
-```vue
-<!-- src/views/Home.vue -->
-<template>
-  <div>
-    <h1>{{ title }}</h1>
-    <div v-for="item in items" :key="item.id">
-      <h2>{{ item.title }}</h2>
-      <p>{{ item.content }}</p>
-    </div>
-  </div>
-</template>
-
-<script setup lang="ts">
-interface Props {
-  title: string;
-  items: Array<{ id: string; title: string; content: string }>;
-}
-
-defineProps<Props>();
-</script>
-```
-
-### Svelte SSR
-
-```typescript
-// app.ts
-await this.Middleware.render({
-    engine: "svelte",
-    viewsDir: "src/views",
-    clientBundleDir: "public/assets",
-    ssr: {
-        hydrate: true,
-        streaming: true,
-    }
-});
-```
-
-```svelte
-<!-- src/views/Home.svelte -->
-<script lang="ts">
-  export let title: string;
-  export let items: Array<{ id: string; name: string }>;
-</script>
-
-<main>
-  <h1>{title}</h1>
-  <ul>
-    {#each items as item (item.id)}
-      <li>{item.name}</li>
-    {/each}
-  </ul>
-</main>
-
-<style>
-  main {
-    max-width: 1200px;
-    margin: 0 auto;
-  }
-</style>
 ```
 
 ## Troubleshooting
@@ -882,7 +517,9 @@ await this.Middleware.render({
 
 ### Engine Not Detected
 
-**Problem:** `Error: No template engine found`
+**Problem:** `Error: Template engine package 'ejs' is not installed. Run: npm install ejs`
+
+When auto-detection finds neither an engine nor a view file, it takes EJS.
 
 **Solution:**
 1. Install the template engine: `npm install ejs`
@@ -961,21 +598,7 @@ await this.Middleware.render({
 });
 ```
 
-2. **Use streaming for React/Vue/Svelte:**
-```typescript
-await this.Middleware.render({
-    streaming: true,
-    ssr: { streaming: true }
-});
-```
-
-3. **Precompile templates:**
-```bash
-# For EJS
-npm run precompile-templates
-```
-
-4. **Minimize template complexity:**
+2. **Minimize template complexity:**
 - Avoid deep nesting
 - Reduce logic in templates
 - Move complex operations to controllers
@@ -985,7 +608,7 @@ npm run precompile-templates
 **Problem:** Changes to templates not reflected
 
 **Solution:**
-1. Enable watch mode:
+1. Install `chokidar`, and enable watch mode:
 
 ```typescript
 await this.Middleware.render({
@@ -1000,10 +623,6 @@ await this.Middleware.render("development");
 ```
 
 3. Restart server if hot reload fails
-
----
-
-5. **Use the @Render() decorator** for cleaner controller code
 
 ---
 

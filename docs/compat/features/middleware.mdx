@@ -64,6 +64,7 @@ ExpressoTS v4 introduces a unified, intuitive middleware API:
 | `security()`        | Unified security (CORS, Helmet, rate limiting) with presets    |
 | `compress()`        | Auto-detect compression (shrink-ray or compression)            |
 | `static()`          | Enhanced static file serving with SPA support                  |
+| `session()`         | Sessions in a signed cookie or in a store                      |
 | `logger()`          | Pluggable logging (auto-detects pino, winston, morgan)         |
 | `register()`        | Middleware registry for route-level use                        |
 | `when()`            | Conditional middleware execution                               |
@@ -179,6 +180,19 @@ this.Middleware.static({
 });
 ```
 
+`cacheControl` sets `Cache-Control` for every file, in place of `maxAge`. `headers` adds headers to every file and to the page of SPA mode, which does not get `cacheControl`, so a new version is seen at once:
+
+```typescript
+this.Middleware.static({
+    path: "./dist/assets", // files with a hash in their names
+    prefix: "/assets",
+    cacheControl: "public, max-age=31536000, immutable",
+    headers: { "X-Content-Type-Options": "nosniff" },
+});
+```
+
+A header that cannot be sent stops the start with [EXP4006](../../errors/codes/exp4006.mdx), which names it. `directoryListing` has no effect; add `serve-index` with `this.Middleware.add()`.
+
 With `spa: true`, every request that no file matches gets the index file, also one for a route of your controllers, and also when you set `prefix`. Use it only in an application without routes of its own.
 
 Beside controllers, serve the files without `spa`, and give the single-page application a path of its own:
@@ -201,6 +215,32 @@ export class PagesController {
 ```
 
 Build the single-page application with `/app/` as its base path. To have it at `/`, let the web server in front answer its paths.
+
+### session() - Sessions
+
+```typescript
+// The session itself in a signed cookie: npm install cookie-session
+this.Middleware.session({
+    type: "cookie",
+    secret: process.env.SESSION_SECRET!,
+    cookie: { maxAge: 86_400_000, httpOnly: true, sameSite: "lax" },
+});
+```
+
+```typescript
+// The session on the server, its id in the cookie: npm install express-session
+this.Middleware.session({
+    type: "store",
+    secret: process.env.SESSION_SECRET!,
+    store: sessionStore, // such as the one of connect-redis
+});
+```
+
+Both types need a secret. When it is missing or blank, alone, in a list or in `keys`, the application does not start: the error EXP4023 names the option and the fix.
+
+To change the secret and keep the sessions, give a list: `secret: [newSecret, oldSecret]`. The first signs, all are accepted. Remove the old one when its cookies have expired, and leave out a secret that is not set.
+
+The type `jwt` adds nothing but a warning in the log. Add your own JWT middleware with `this.Middleware.add()`.
 
 ### logger() - Pluggable Logging
 

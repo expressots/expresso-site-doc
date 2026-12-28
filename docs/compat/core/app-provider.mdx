@@ -509,11 +509,11 @@ render(config?: RenderConfig | PresetName): Promise<void>
 **Configuration Options:**
 
 -   `engine`: Engine type - `'ejs'`, `'pug'`, `'hbs'`, `'react'`, or `'auto'`
--   `viewsDir`: Path to view templates
+-   `viewsDir`: Path to view templates, or a list of folders
 -   `cache`: Enable caching - `true`, `false`, or `'auto'`
 -   `watch`: Enable hot reload - `true`, `false`, or `'auto'`
--   `debug`: Enable debug endpoint at `/__views`
--   `ssr`: SSR options for React/Vue/Svelte
+-   `debug`: The [view debugger](../features/render.mdx#view-debugger) at `/__views`. Without it, the debugger is on only when `NODE_ENV` is `development`
+-   `ssr`: SSR options for React
 
 **Examples:**
 
@@ -529,7 +529,7 @@ await this.Middleware.render({
     engine: "react",
     viewsDir: "src/views",
     cache: "auto",
-    ssr: { hydrate: true, streaming: true },
+    ssr: { hydrate: true },
 });
 ```
 
