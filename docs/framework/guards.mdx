@@ -99,7 +99,7 @@ remove({ params }: Input<typeof Remove>): void {}
 | `requireAuth<T>()` | Any authenticated caller |
 | `requireRoles<T>(...roles)` | A caller holding one of the roles, as v4's `RequireRoles` |
 | `combineGuards(...guards)` | A request every guard lets through, as in v4 |
-| `anyGuards(...guards)` | A request some guard lets through |
+| `anyGuards(...guards)` | A request some guard lets through: `guards: [anyGuards(requireRoles("a"), requireRoles("b"))]` lets either of two through |
 
 ## The principal is typed by the guard
 
@@ -175,7 +175,7 @@ A guard class is created by the container: list it in a route's options and it c
 
 **Only `true` lets a request through,** or a promise of `true`. Anything else is refused, with 401 if there is no caller and 403 if there is one. That includes `1`, a string and an object. It is the same inside `combineGuards()` and `anyGuards()`.
 
-A guard that returns nothing refuses, too. A [middleware](./middleware.mdx#errors-in-middleware) that returns nothing lets the request go on.
+A guard that returns nothing refuses, too, unlike [middleware](./middleware.mdx#write-your-own).
 
 So return a boolean. Where a value is not one, or may be missing, compare it:
 

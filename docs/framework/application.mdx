@@ -97,6 +97,8 @@ export class PaymentsProvider {
 | `{ provide: Mailer, useClass: SmtpMailer }` | By the container, under another token |
 | `{ provide: Clock, useFactory: () => new SystemClock() }` | By calling the factory, which may call `inject()` |
 
+`{ provide: NAME, useFactory }` runs once per request. For one value per application add `scope: "application"`; without it, a singleton that injects it stops the start ([EXP1003](../errors/codes/exp1003.mdx)).
+
 `inject(token)` works in a field or the constructor of anything the container creates. `inject(token, { optional: true })` gives `undefined` when nothing provides the token.
 
 ## Scopes and controllers
@@ -152,9 +154,10 @@ export class DatabaseProvider implements Bootstrap, Shutdown {
 - Only what lives once per application has these hooks run, as in v4.
 - They run once for each instance, also when two tokens name it.
 - A singleton that is first made during a request gets neither. That happens only when `inject()` stands under a condition that was not met at `createApp()`. List the provider in a module.
-- `serve(app)` runs every `bootstrap()` before it listens, each provider after the ones it needs. If one fails, `serve()` rejects with [EXP4003](../errors/codes/exp4003.mdx), which names the provider and has its error as `cause`, and opens no port. An exported handler answers 503.
-- On Workers and in tests there is no `serve()`: the handler runs them on its first request. If one fails, every request answers 503 with [EXP4003](../errors/codes/exp4003.mdx) until the application restarts; it does not retry. The answer has the error's message only when `environment` or `NODE_ENV` says `"development"`, since it may quote a connection string. The log has it everywhere.
+- `serve(app)` runs every `bootstrap()` before it listens, each provider after the ones it needs. If one fails, `serve()` opens no port and rejects with [EXP4003](../errors/codes/exp4003.mdx), which names the provider and has its error as `cause`.
+- An exported handler, as on Workers, runs them on its first request. Only there does a failure answer 503: every request gets it, with EXP4003, until the application restarts; it does not retry. The answer has the error's message only when `environment` or `NODE_ENV` says `"development"`, since it may quote a connection string. The log has it everywhere.
 - When the server closes, [`shutdown()`](#appstop) runs in the reverse order.
+- **A promise nobody awaits ends the Node process when it rejects.** That is Node's own rule, and it holds in handlers and middleware, too.
 
 ### app.stop()
 
@@ -180,6 +183,10 @@ serve(app, { port }).then(() => {
 ```
 
 For a line for each request, use [`requestLog()`](./middleware.mdx#request-log).
+
+### Many requests on one connection
+
+On Node, a connection starts at most 64 requests in a turn of the event loop, and the other connections are served in between. This holds for `serve()` and `toNodeHandler()`, and there is nothing to set.
 
 ### Stopping
 

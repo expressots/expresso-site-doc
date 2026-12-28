@@ -48,7 +48,7 @@ This runs against the [starter](../intro.mdx#create-a-project), whose own `test/
 
 `npm test` of the starter runs `expressots check` first. Then its tests run, and one of them builds the application, starts it and sends it requests.
 
-- **`.execute()` sends the request.** Without it nothing is sent and nothing is checked. When such a request expects something, `cleanup()` throws [EXP1015](../errors/codes/exp1015.mdx) and names its line.
+- **`.execute()` sends the request.** Without it nothing is sent. `cleanup()` fails with [EXP1015](../errors/codes/exp1015.mdx), which names the line, only if the request has an expectation.
 - **Call `cleanup()` in `afterAll`.** `autoCleanup` is off for a v5 application, so `createTestApp(app)` works inside `beforeAll`, where Jest accepts no further hook. With `autoCleanup: true` it registers its own `afterAll`, which works only while tests are being defined.
 - **Each call makes the application again** from its modules and starts it, so tests share no instances, and an application that failed to start in one test starts in the next.
 - **`cleanup()`** waits for deferred work, such as `emit(event, { defer: true })`, then runs every `shutdown()` and puts the environment back.
@@ -65,6 +65,8 @@ const test = await createTestApp(app, {
 ```
 
 `provide` is a class or a typed token, with `useValue`, `useFactory` or `useClass`. The mock is in place before anything is created, so a singleton that injects it gets it too. `test.app.get(MailProvider)` gives the instance the application uses.
+
+`mockProviders` ignores a token the application does not use, so check the name.
 
 ## Set variables
 
