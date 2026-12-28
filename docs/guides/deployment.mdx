@@ -17,7 +17,7 @@ import TabItem from "@theme/TabItem";
 ExpressoTS aims to make deployment a one-command experience. The
 [`expressots containerize`](../cli/containerize.mdx) command
 inspects your project and writes production-ready container
-artifacts; the [`expressots cicd init`](../cli/cicd.mdx) command
+artifacts; the [`expressots cicd generate`](../cli/cicd.mdx) command
 writes a matching CI pipeline. This guide stitches them together
 into an end-to-end workflow.
 
@@ -32,7 +32,7 @@ expressots containerize
 docker compose up --build
 
 # 3. Generate a CI workflow (lint, test, build, image).
-expressots cicd init github
+expressots cicd generate github
 
 # 4. Push to your registry / deploy from CI.
 git push origin main
@@ -141,7 +141,7 @@ npm run docker:build       # or pnpm/yarn/bun, matching your project
 ## Step 3: Generate a CI pipeline
 
 ```bash
-expressots cicd init github       # or gitlab / circleci / jenkins / bitbucket / azure
+expressots cicd generate github       # or gitlab / circleci / jenkins / bitbucket / azure
 ```
 
 This writes `.github/workflows/ci.yml` (or the canonical config
@@ -153,11 +153,11 @@ platform: see [Tests in CI](../cli/cicd.mdx#tests-in-ci).
 Need a deploy step too?
 
 ```bash
-expressots cicd init github --deploy-target kubernetes
-expressots cicd init github --deploy-target railway
-expressots cicd init github --deploy-target fly
-expressots cicd init github --deploy-target ecs
-expressots cicd init github --deploy-target cloudrun
+expressots cicd generate github --deploy-target kubernetes
+expressots cicd generate github --deploy-target railway
+expressots cicd generate github --deploy-target fly
+expressots cicd generate github --deploy-target ecs
+expressots cicd generate github --deploy-target cloudrun
 ```
 
 For an **additional CD-only Docker workflow** on GitHub (kept
@@ -208,7 +208,7 @@ kubectl rollout status deployment/expressots-app
 
 ### Managed PaaS
 
-The deploy targets that ship with `cicd init --deploy-target` cover
+The deploy targets that ship with `cicd generate --deploy-target` cover
 the most common platforms (Railway, Render, Fly.io, AWS ECS, Google
 Cloud Run, Kubernetes). The generated workflow contains the
 recommended deploy steps plus the secrets you need to add to your
@@ -217,7 +217,7 @@ repository.
 ## Step 5: Customize freely
 
 Every generated file is **owned by you** once written. Running
-`containerize` or `cicd init` again keeps the files that exist. With
+`containerize` or `cicd generate` again keeps the files that exist. With
 `--force` they are written anew and your changes in them are lost, so
 commit first.
 
@@ -303,7 +303,7 @@ directory"**: re-run `expressots containerize compose` so the
 referenced `Dockerfile` is generated alongside the compose file.
 The CLI has done this automatically since v4.
 
-**`cicd init` or `containerize` does not change my file**: they keep a
+**`cicd generate` or `containerize` does not change my file**: they keep a
 file that exists. Add `--force` to have it written anew.
 
 **The container runs as root**: every image that the command writes uses

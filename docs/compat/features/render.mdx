@@ -47,7 +47,7 @@ Presets provide pre-configured settings for common scenarios:
 // Development: Hot reload, no caching, debug mode
 await this.Middleware.render('development');
 
-// Production: Caching enabled, streaming, no debug
+// Production: Caching enabled, no debug
 await this.Middleware.render('production');
 
 // SSR: Optimized for server-side rendering with hydration
@@ -63,12 +63,10 @@ await this.Middleware.render({
     
     // Directories
     viewsDir: 'src/views',
-    layoutsDir: 'src/views/layouts',
-    partialsDir: 'src/views/partials',
+    partialsDir: 'src/views/partials', // Handlebars
     
     // Performance
     cache: 'auto',      // true in production, false in development
-    streaming: true,    // Enable streaming render
     
     // Development
     watch: 'auto',      // Hot reload in development
@@ -77,11 +75,9 @@ await this.Middleware.render({
     // SSR configuration (for React)
     ssr: {
         hydrate: true,      // Enable client-side hydration
-        streaming: true,    // Use streaming render
-        preload: true,      // Preload data
     },
     
-    // Client bundle directory (for React)
+    // Client bundle directory (for React), served at /assets
     clientBundleDir: 'public/assets',
 });
 ```
@@ -340,11 +336,11 @@ ExpressoTS auto-detects the best engine based on:
 1. **Installed packages** in `package.json`
 2. **View files** in common directories (`views/`, `src/views/`)
 
-With several installed, the first of this order is taken: React, EJS, Pug, Handlebars. Where `vue` or `svelte` is installed, name the engine: they come before EJS, and have none.
+With several installed, the first of this order is taken: React, EJS, Pug, Handlebars. Where `vue` or `svelte` is installed, name the engine you want: detection finds them before EJS, and there is no engine for them.
 
 ### Hot reload
 
-On outside production, when `chokidar` is installed:
+Hot reload is on outside production, when `chokidar` is installed:
 
 ```bash
 npm install -D chokidar
@@ -357,14 +353,6 @@ await this.Middleware.render({
 ```
 
 Changes to view files show without a restart. Without `chokidar`, the log says that hot reload is off.
-
-### Streaming render
-
-Only React streams, through `renderStream()` of the render service:
-
-```typescript
-this.views.renderStream("pages/Home", { title: "Welcome", items: [] }).pipe(res);
-```
 
 ### View debugger
 
