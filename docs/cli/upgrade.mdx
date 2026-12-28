@@ -58,7 +58,13 @@ A module moves with everything it injects, or not at all.
 
 ## Before you run it
 
-- The installed `@expressots/core` must be 4.6 or later. Use `@expressots/cli` 5: it writes for 5.0.
+- The installed `@expressots/core` must be 4.6 or later.
+- Use `@expressots/cli` 5: it writes for 5.0. `npx expressots` runs the version your project has, so install 5 there first, and commit `package.json` and the lock file:
+
+  ```bash
+  npm install --save-dev "@expressots/cli@^5.0.0"
+  ```
+
 - Install the project's packages, and generate any code a tool writes. `upgrade` reads types to find problems, so an import that leads nowhere blocks every module with `unresolved-import`.
 - The project's own TypeScript is used. TypeScript 7 has no compiler API for tools, so it is refused with the version to install meanwhile.
 
@@ -242,6 +248,7 @@ After that last run, a plain `npm install` keeps the compat package in the place
 A project made with `expressots new --preview` of 4.6 is on the v5 API already. One run moves its packages and imports to 5.0:
 
 ```bash
+npm install --save-dev "@expressots/cli@^5.0.0"   # then commit it
 npx expressots upgrade           # shows the change
 npx expressots upgrade --write
 npm install "@expressots/core@^5.0.0"
@@ -352,7 +359,7 @@ Each rule links to its fix.
 | [`shadowed-route`](../prologue/migrate-to-v5.mdx#shadowed-route) | blocked | Two routes match one request, and v5 would not give it to the one that answers in v4. List that one first, or move both if one stays on v4 |
 | [`shared-class`](../prologue/migrate-to-v5.mdx#shared-class) | blocked | A class is used by a module that moves and by one that stays, or by v4's authenticator, and each version would make its own. Give the authenticator a copy |
 | [`shutdown-signal`](../prologue/migrate-to-v5.mdx#shutdown-signal) | changed | `shutdown()` reads the signal. v5 passes none |
-| [`string-html`](../prologue/migrate-to-v5.mdx#string-html) | changed | A route returns a string. v4 sends it as `text/html`, v5 as `text/plain`. If it is HTML, return a [`Response`](../framework/routes.mdx#what-a-handler-returns). Or it returns a `Buffer`, which gets no `content-type` in v5 |
+| [`string-html`](../prologue/migrate-to-v5.mdx#string-html) | changed | A route returns a string. v4 sends it as `text/html`, v5 as `text/plain`. If it is HTML, return a [`Response`](../framework/routes.mdx#what-a-handler-returns) |
 | [`string-token`](../prologue/migrate-to-v5.mdx#string-token) | blocked | A string or symbol token. Use a class, also in place of a token v4 binds itself |
 | [`trust-proxy`](../prologue/migrate-to-v5.mdx#trust-proxy) | blocked, changed | `setTrustProxy()` cannot move to `serve()` as it is written, or Express's own `trust proxy` is set |
 | [`type-error`](../prologue/migrate-to-v5.mdx#type-error) | blocked | The module, or a test of it, does not compile as rewritten. Gives the v4 line and TypeScript's message |
