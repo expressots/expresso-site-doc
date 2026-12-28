@@ -88,8 +88,7 @@ Check failed: Node.js 20.18.0 is too old for this project, which needs 22.15.0 o
 | A handler that changes a field of its controller, which is frozen | [EXP1010](../errors/codes/exp1010.mdx) |
 | A `status` of a route that is not from 200 to 599, a path with `{id}` in place of `:id`, a `params` schema with a field that the path does not have, a `body` schema on a `GET` | [EXP4006](../errors/codes/exp4006.mdx#found-by-check) |
 | `@expressots/compat` installed in the place of `@expressots/core`, as an install can leave it after [an upgrade](./upgrade.mdx#which-core-the-project-gets). The message has the command that corrects it | [EXP4022](../errors/codes/exp4022.mdx) |
-
-Where `@expressots/compat` is installed under the name `@expressots/micro`, as `upgrade --write` of the CLI of 4.6 left it, `check` says so and names the install command that corrects it.
+| `@expressots/compat` installed under the name `@expressots/micro`, as `upgrade --write` of the CLI of 4.6 left it. The message has the command that corrects it | [EXP4022](../errors/codes/exp4022.mdx) |
 
 | It passes with a warning for | Code |
 | --- | --- |
