@@ -721,7 +721,9 @@ await this.Middleware.render({
 
 ### Engine Not Detected
 
-**Problem:** `Error: No template engine found`
+**Problem:** `Error: Template engine package 'ejs' is not installed. Run: npm install ejs`
+
+When auto-detection finds neither an engine nor a view file, it takes EJS.
 
 **Solution:**
 1. Install the template engine: `npm install ejs`

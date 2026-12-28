@@ -184,7 +184,8 @@ this.Middleware.static({
 
 ```typescript
 this.Middleware.static({
-    path: "./dist",
+    path: "./dist/assets", // files with a hash in their names
+    prefix: "/assets",
     cacheControl: "public, max-age=31536000, immutable",
     headers: { "X-Content-Type-Options": "nosniff" },
 });
