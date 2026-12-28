@@ -221,6 +221,8 @@ When the client closes the connection before its body was read, `ctx.body()`, `r
 
 **You need not read a request's body.** On Node, up to 256 KiB of it is dropped, and the connection is kept. With more left, also after a 413, the client gets its answer and the connection closes.
 
+**Requests of one connection take turns.** On Node, a connection starts up to 64 requests per turn of the event loop; the rest follow in order.
+
 **A stream you began to read is yours after the answer, too.** Cancel it when you need no more: with over 256 KiB left, it holds up the connection's next request.
 
 For an answer:

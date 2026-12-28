@@ -46,6 +46,8 @@ describe("users", () => {
 
 This runs against the [starter](../intro.mdx#create-a-project), whose own `test/app.spec.ts` tests more of it the same way. Its `src/env.ts` reads the two tokens when the test imports the application, so `jest.config.ts` sets them first: see [Set variables](#set-variables).
 
+`npm test` of the starter runs `expressots check` first. Then its tests run, and one of them builds the application, starts it and sends it requests.
+
 - **`.execute()` sends the request.** Without it nothing is sent and nothing is checked. When such a request expects something, `cleanup()` throws [EXP1015](../errors/codes/exp1015.mdx) and names its line.
 - **Call `cleanup()` in `afterAll`.** `autoCleanup` is off for a v5 application, so `createTestApp(app)` works inside `beforeAll`, where Jest accepts no further hook. With `autoCleanup: true` it registers its own `afterAll`, which works only while tests are being defined.
 - **Each call makes the application again** from its modules and starts it, so tests share no instances, and an application that failed to start in one test starts in the next.

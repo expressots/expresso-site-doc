@@ -69,7 +69,9 @@ await this.events.emit(new UserCreated(user.id, user.email));
 
 - `EventEmitter` is provided by `createApp()`; no module lists it.
 - `emit()` runs the handlers in `priority` order and resolves when all have run. A handler that fails is reported, and the others still run.
-- `emit(event, { defer: true })` answers the request first and runs the handlers after it: through `waitUntil` on Workers, in the background on Node. Use it for work the caller need not wait for, such as an email.
+- `emit(event, { defer: true })` does not wait for the handlers: they go on through `waitUntil` on Workers, in the background on Node. Use it for work the caller need not wait for, such as an email.
+- **A deferred handler still starts right away**, so what it does before its first real wait, such as a long calculation, delays the answer.
+- **An `@onEvent` class that no module lists never runs.** [`expressots check`](../cli/check.mdx) warns of it with [EXP4002](../errors/codes/exp4002.mdx).
 - A handler lives once per application; `@onEvent` alone makes it so. Adding `@provide()`, which is per request, stops the start with [EXP1008](../errors/codes/exp1008.mdx).
 - Without decorators: `createModule([on(UserCreated, { deps: { mail: MailProvider } }, (event, { mail }) => mail.welcome(event.email))])`.
 
