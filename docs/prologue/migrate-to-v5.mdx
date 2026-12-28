@@ -141,7 +141,7 @@ Any other call stops with [`trust-proxy`](#trust-proxy), which names every use. 
 ```ts title="src/app.ts"
 export const app = createApp([createModule([AppController])], {
   prefix: "/api",
-  middleware: [secureHeaders(), cors({ origin: "*" })],
+  middleware: [secureHeaders()],
   maxBodySize: 10 * 1024 * 1024,
 });
 ```
@@ -169,10 +169,8 @@ These answers change in every project, and no finding names them:
 - **The JSON body `null`** still answers 400, now as a validation error, [EXP3003](../errors/codes/exp3003.mdx). v4 said that the body could not be parsed.
 - **A body over 1 MB** answers 413 where v4 was not told to read bodies, as in the two application templates. v4 answered 400 there, to a body of any size.
 - **The `content-type` of a JSON answer** has no `charset=utf-8`. JSON is always UTF-8.
-- **`OPTIONS` that is no preflight,** such as one without an `Origin`, answers 200 with `Allow` once no module is on v4. v4 with CORS answered 204. A preflight still gets 204.
 - **The message of an `AppError`** is in `detail`, and `title` has the name of the status, also where an exception filter of v4 had the message in `title`.
 - **A redirect** written as a `Response` has no body. Express sent a line of text.
-- **`ETag` goes,** so `If-None-Match` gets the whole answer again, not 304.
 - **`X-Powered-By` goes.** No answer has it.
 
 ## Findings
@@ -258,6 +256,8 @@ This finding does not appear where `main.ts` imports `./env` first: v4 then load
 
 Changed, for every application. Without `problemJson: true`, errors were `{ code, error }` and become [problem documents](../errors/index.mdx). With it, the documents lose `code` and `error`: read `status` and `detail`. What v4's exception filters added goes too: `timestamp`, `service`, and an object as `detail`. Validation errors gain `in`, and guards refuse with another `detail`.
 
+The finding also names [what v5 does not have yet](../cli/upgrade.mdx#not-in-v5-yet), and the new answer to `OPTIONS` where v4 had CORS.
+
 ### event-options
 
 Blocked. v5's events have only `priority`, and only `emit()`. Retry inside `handle()` or use a queue, test a condition in `handle()`, and write one handler per event. v5 has no `EventRecorder`: in a test, replace a handler or a provider and look at its calls.
@@ -316,8 +316,8 @@ A rate limit on a single route can stay until the v5 route has its own:
 **helmet and CORS** passed to `Middleware.add()` are blocked too, since their options are not read. Accept them by name, and add [`secureHeaders()` and `cors()`](../framework/middleware.mdx#cors-and-security-headers) yourself. Where a preset or `security()` turns them on, they are changed, and `upgrade` writes the two:
 
 - `secureHeaders()` sends four headers. Give it a value for others, such as `contentSecurityPolicy: {}` for helmet's policy.
-- Where v4 named no origin, `upgrade` writes no `cors()`. If a page of another website calls your API, name it in `cors({ origin })`.
-- `cors({ origin: "*" })` lets every website read the answers, without cookies. Name your own websites, unless the API is public. If your pages send cookies, use `cors({ origin: "https://app.example.com", credentials: true })`.
+- Where your code names no origin, as with the preset `api`, `upgrade` writes no `cors()`. If a page of another website calls your API, name it in `cors({ origin })`.
+- `cors({ origin: "*" })` stands where your code allows every website, or has the preset `relaxed` or `development`. Every website can then read the answers, without cookies. Name your own websites, unless the API is public. If your pages send cookies, use `cors({ origin: "https://app.example.com", credentials: true })`.
 - `cors()` is left out if the `cors` package is not installed, since v4 sent no header either. Without `helmet`, v4 sent none of its headers, and the finding says so.
 - A `createApp()` you already have must have them in its `middleware`. If it does not, the finding is blocked: add what it names.
 

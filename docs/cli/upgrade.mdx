@@ -37,11 +37,11 @@ BLOCKED  src/users/user.controller.ts:9  empty-get
   Fix: In UserController.find, throw new AppError("Not found", StatusCode.NotFound) when there is nothing to return. Then run upgrade again.
 
 CHANGED  src/app.ts:17  error-shape
-  Error documents lose the members `code` and `error`, which say `status` and `detail` again. Validation errors gain `in`, and guards refuse with another `detail`.
+  Error documents lose the members `code` and `error`, which say `status` and `detail` again. Validation errors gain `in`, and guards refuse with another `detail`. Not in v5 yet: ETag, and request bodies sent with Content-Encoding (400). OPTIONS answers 200 with Allow, not 204.
   Fix: Let clients read `status`, and `errorCode` where there is one.
 
 CHANGED  src/app.ts:32  express-middleware
-  configureServices() applies the preset "api": helmet, CORS. secureHeaders() and cors() of @expressots/micro/middleware will do it. …
+  configureServices() applies the preset "api": helmet, CORS. secureHeaders() of @expressots/micro/middleware will do it. … No other website can read the answers, as with @expressots/compat 5, because the code names none: …
   Fix: Compare the response headers before and after, above all if you pass options.
 
 Next: fix what is blocked, then expressots upgrade
@@ -158,6 +158,13 @@ What the code becomes:
 The whole project, tests included, is type-checked in memory with these changes. A module is `ready` only when they bring no new error; otherwise it is blocked with `type-error`. That finding may follow once the others of a module are cleared: only then is the module rewritten and compiled.
 
 Some answers change in every project, and no finding names them: see [What changes without a finding](../prologue/migrate-to-v5.mdx#what-changes-without-a-finding).
+
+### Not in v5 yet
+
+- **`ETag`:** a client gets the whole answer again, not 304.
+- **Request bodies sent with `Content-Encoding`,** such as `gzip`: they answer 400.
+
+Where v4 had CORS, `OPTIONS` that is no preflight answers 200 with `Allow`, not 204, once no module is on v4. Without `cors()`, a preflight does too.
 
 ### Interceptors
 
@@ -305,16 +312,18 @@ If the project is on a version before 4.6.4, read what [4.6.1, 4.6.2, 4.6.3 and 
 
 ### CORS
 
-`upgrade` writes `cors()` with the origins your v4 code names.
+A moved application allows no other website until it names one, as `@expressots/compat` 5 does. This holds for `security()` and the presets, such as `api`. To allow one, add `cors()` of `@expressots/micro/middleware` to the `middleware` of `createApp()`:
 
-- **`security()` names no origin:** it writes no `cors()`. No page of another website can then read the answers. If one calls your API, name it:
+```ts
+middleware: [secureHeaders(), cors({ origin: "https://app.example.com" })],
+```
 
-  ```ts
-  middleware: [secureHeaders(), cors({ origin: "https://app.example.com" })],
-  ```
+Add `credentials: true` if it sends cookies.
 
-  Add `credentials: true` if the page sends cookies.
-- **A setting that allows every website,** such as `origin: true` or the preset `api`, becomes `cors({ origin: "*" })`. Replace `"*"` by your own websites, unless the API is public.
+- **What your code writes itself is kept.** A list or a function stays as it is. `cors: true` and `origin: true` become `cors({ origin: "*" })`, as `origin: "*"` does.
+- **The presets `relaxed` and `development` stay open,** with `cors({ origin: "*" })`.
+
+`"*"` lets every website read the answers, without cookies. Replace it by your own websites, unless the API is public.
 
 ### While a module stays on v4
 

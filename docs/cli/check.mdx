@@ -46,12 +46,12 @@ The code at the end has its own page: see [Framework codes](../errors/index.mdx#
 
 `check` fails, and names the command that helps, when:
 
-- **Node.js is older than `engines` in `package.json` asks for.** The starter needs Node.js 22.9.0 or later.
+- **Node.js is older than `engines` in `package.json` asks for.** A project with Studio, as `new` writes it, needs 22.15.0 or later.
 - **Packages are missing,** because nothing was installed yet.
 
 ```text
-Check failed: Node.js 20.18.0 is too old for this project, which needs 22.9.0 or later.
-  Why: "engines" in package.json asks for >=22.9.0. The script "dev" in package.json uses --env-file-if-exists, which this Node.js refuses.
+Check failed: Node.js 20.18.0 is too old for this project, which needs 22.15.0 or later.
+  Why: "engines" in package.json asks for >=22.15.0. The script "dev" in package.json uses --env-file-if-exists, which this Node.js refuses.
   Fix: install a newer one, for example: nvm install 22
 ```
 
@@ -88,6 +88,8 @@ Check failed: Node.js 20.18.0 is too old for this project, which needs 22.9.0 or
 | A handler that changes a field of its controller, which is frozen | [EXP1010](../errors/codes/exp1010.mdx) |
 | A `status` of a route that is not from 200 to 599, a path with `{id}` in place of `:id`, a `params` schema with a field that the path does not have, a `body` schema on a `GET` | [EXP4006](../errors/codes/exp4006.mdx#found-by-check) |
 | `@expressots/compat` installed in the place of `@expressots/core`, as an install can leave it after [an upgrade](./upgrade.mdx#which-core-the-project-gets). The message has the command that corrects it | [EXP4022](../errors/codes/exp4022.mdx) |
+
+Where `@expressots/compat` is installed under the name `@expressots/micro`, as `upgrade --write` of the CLI of 4.6 left it, `check` says so and names the install command that corrects it.
 
 | It passes with a warning for | Code |
 | --- | --- |
@@ -170,12 +172,13 @@ Check passed: 4 controllers, 11 routes and 9 providers resolved. No port was ope
 
 ### Packages of 5.0
 
-A v4 project on 5.0 sets three packages:
+A v4 project on 5.0 sets these packages, and `@expressots/studio` and `@expressots/studio-agent` where it has them:
 
 ```json title="package.json"
 "@expressots/core": "npm:@expressots/compat@^5.0.0",
 "@expressots/adapter-express": "^5.0.0",
-"@expressots/shared": "^5.0.0"
+"@expressots/shared": "^5.0.0",
+"@expressots/cli": "^5.0.0"
 ```
 
 - **[EXP1012](../errors/codes/exp1012.mdx):** the line for core has no `npm:@expressots/compat`, so it is v5's core.
