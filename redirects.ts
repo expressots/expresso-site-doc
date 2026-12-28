@@ -89,3 +89,11 @@ export const redirectsBefore5: Record<string, string> = {
     "/docs/prologue/migrate-to-v5": "/docs/v5-preview/migrate-to-v5",
     "/docs/prologue/upgrade_to_v5": "/docs/v5-preview/migrate-to-v5",
 };
+
+// GitHub Pages answers a `from` of redirectsBefore5 with a 301 to the same
+// address with a slash, because the plugin writes <from>/index.html. Browsers and
+// search engines may have kept that address, and a page of 5.0, <from>.html, does
+// not answer it. So in 5.0 a page there leads on to the real one, which is its
+// canonical address. <from> itself stays the real page: GitHub Pages looks for
+// <from>.html first.
+for (const from of Object.keys(redirectsBefore5)) redirects[`${from}/`] = from;
