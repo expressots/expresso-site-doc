@@ -14,7 +14,7 @@ The request carries no credentials, or credentials that are not valid.
 
 ## When it is sent
 
-- A handler, guard or middleware throws `AppError.unauthorized(message?)`. The default message is `Unauthorized`.
+- A handler, guard or middleware throws `new AppError(message, 401)`. On the 4.x API there is also `AppError.unauthorized(message?)`, with the default message `Unauthorized`.
 - A [guard](../compat/features/guards.mdx#what-a-refusal-says) refuses a caller who is not signed in. The message is `Authentication required`. Since 5.0, the guards for a role, a permission, a policy or an owner do so too.
 - Any error that carries the status 401 and is meant for the client.
 
@@ -29,6 +29,8 @@ The request carries no credentials, or credentials that are not valid.
 ```
 
 Since 4.6.1 it is sent with the headers `WWW-Authenticate: Bearer` and `Cache-Control: no-store`. To name another scheme, see [Authorization](../compat/features/authorization.mdx#headers-of-a-401-and-a-403).
+
+In [v5](../framework/guards.mdx#refusals) and [`micro()`](../guides/micro-runtime.mdx#errors), a 401 that your own code throws is sent with `Cache-Control: no-store` too. A `Response` of your own keeps its headers.
 
 ## What to do
 

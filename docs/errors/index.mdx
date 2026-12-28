@@ -92,7 +92,7 @@ This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, 
 
 ## What reaches the client
 
-- Throw `new AppError(message, status)`, or one of its helpers such as `AppError.notFound("User", id)`, for a failure you expect. Its message is sent as `detail`.
+- Throw `new AppError(message, status)` for a failure you expect. The 4.x API also has helpers, such as `AppError.notFound("User", id)`. Its message is sent as `detail`.
 - Any other error without a 4xx status is answered with 500 and written to the log. Its message is sent as `detail` outside production only; in production `detail` is `An unexpected error occurred.`
 - An error that is no `AppError` and carries a 4xx status keeps that status. Since 5.0, production sends its message only when the error has `expose: true`, as the errors of `http-errors` with a 4xx status have. Otherwise `detail` is the general text above, `details`, `errorCode` and `validationErrors` are left out, and the log has the whole error. For a body or a path that cannot be read, `detail` is a text of the framework.
 
@@ -135,7 +135,7 @@ The type URIs changed in 4.4.0. Earlier releases sent `https://expressots.dev/er
 
 ## Framework codes
 
-An error or development warning that the framework raises ends with a line `Code: EXPnnnn`. With JSON logs (`EXPRESSOTS_LOG=json`) the code is the field `code`. The wording of a message can change between releases; its code does not.
+An error or development warning that the framework raises ends with a line `Code: EXPnnnn`. With JSON logs (`EXPRESSOTS_LOG=json`) the code is the field `code`. Every code below is stable: the wording of a message can change between releases, its code does not.
 
 | Code | Failure | Area |
 | ---- | ------- | ---- |

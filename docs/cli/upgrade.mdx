@@ -70,7 +70,7 @@ An application made with `micro()` or `createMicroAPI()` has no modules to move,
 | ------ | ------------ |
 | `--write` | Move the modules that are ready, once git has every file it changes committed. See [Write the change](#write-the-change) |
 | `[modules..]` | The modules to look at, by name, such as `UserModule`. The others stay on v4. Default: every module |
-| `--without <names>` | Accept losing application-wide middleware that `upgrade` does not replace, separated by commas: `--without rate-limit,session`. The finding that blocks names what to write. A name `upgrade` does not know is refused |
+| `--without <names>` | Accept losing application-wide middleware that `upgrade` does not replace, separated by commas: `--without rate-limit,session`. You can also give the option more than once. The finding that blocks names what to write. A name `upgrade` does not know is refused |
 | `--json` | Print the result as one JSON object and nothing else |
 
 :::danger Middleware that keeps callers out
@@ -174,6 +174,22 @@ v4 runs interceptors before the guards, v5 after them: a caller the guard refuse
 
 **Order.** v4 always counts a `priority` field of the class. It counts `@Interceptor({ priority })` only where the project calls `setupInterceptorsForExpress()`. If the code does not say whether that call runs, and the order depends on it, `express-interceptor` blocks and gives both orders. Call it without a condition, or write the priority as a field.
 
+### More than one way to sign in
+
+A v4 application may sign callers in in more than one way, such as a session on some routes and a key on others. v5 has one `Authenticator`, so a caller of any kind it knows gets into every route that only asks for a caller. [`middleware-dropped`](../prologue/migrate-to-v5.mdx#middleware-dropped) names every route that a further kind of caller gets into:
+
+- those that move,
+- those `createApp()` has already, written by hand or not,
+- those still to be written by hand.
+
+:::danger Do not deploy before each kind of caller has its role
+Return a role for each kind in `authenticate()`, and put `requireRoles()` on the routes that are for one kind.
+:::
+
+- **Where `upgrade` cannot read a path or the guards,** it names the module and the file. Look there yourself.
+- **A route with `public: true` and no guard** is open to everyone, and is not in the list.
+- **Where v4's `isInRole()` lets an administrator into everything,** give them a role only for the routes that asked for that role in v4, not for those that a different check protected, such as a session or a key.
+
 ## Write the change
 
 ```bash
@@ -209,6 +225,8 @@ On v4 and v5: 12 files written. It compiles, and both halves pass expressots che
 
 The first line keeps v4's API under the name `@expressots/core`. The report says which file still needs it.
 
+v4's form of `AppError` needs it too: `new AppError(message, status, service)`, and statics such as `AppError.notFound()`. While one is left, `@expressots/compat` stays installed, and a note names its line. Write v5's form, `new AppError(message, status, { errorCode, details })`.
+
 The run that moves the last v4 code writes the second line, changes the imports, and takes out v4's packages that nothing uses. Then install with the command it prints:
 
 ```bash
@@ -234,7 +252,7 @@ It writes `@expressots/core` `^5.0.0` and imports from `@expressots/core` instea
 
 Then look for what 5.0 does differently from 4.6's v5 API. These stop the start, with the code and the fix:
 
-- **`authenticate` takes only a class** ([EXP1007](../errors/codes/exp1007.mdx)). To turn a function into one, move its body into the method:
+- **`authenticate` takes only a class** ([EXP1007](../errors/codes/exp1007.mdx)). 4.6.1 to 4.6.4 took a plain function too. To turn a function into one, move its body into the method:
 
   ```ts
   // Before: a function, not in 5.0
@@ -318,7 +336,7 @@ Each rule links to its fix.
 | [`controller-state`](../prologue/migrate-to-v5.mdx#controller-state) | changed | A controller keeps data in a field. It stays one per request, with `{ scope: "request" }` |
 | [`empty-get`](../prologue/migrate-to-v5.mdx#empty-get) | blocked, changed | A GET can return `undefined` (404 in v4, 204 in v5) or `null`. `changed` when it returns `any`, so nobody can tell |
 | [`env-order`](../prologue/migrate-to-v5.mdx#env-order) | changed | Code reads `process.env` while its file is loaded. v4 ran it before `.env` was loaded, v5 runs it after. Not reported where `main.ts` imports `./env` first |
-| [`error-shape`](../prologue/migrate-to-v5.mdx#error-shape) | changed | Always reported. Errors become problem documents; with `problemJson: true` they lose the members `code` and `error` |
+| [`error-shape`](../prologue/migrate-to-v5.mdx#error-shape) | changed | Always reported. Errors become problem documents; with `problemJson: true` they lose the members `code` and `error`. What v4's exception filters added goes too: `timestamp`, `service`, and an object as `detail` |
 | [`event-options`](../prologue/migrate-to-v5.mdx#event-options) | blocked | Events use what v5 does not have: `@When()`, `@OnEvents()`, an option other than `priority`, a method other than `emit()` |
 | [`express-guard`](../prologue/migrate-to-v5.mdx#express-guard) | blocked | A guard reads Express's request, refuses with an error of its own, or returns `any`. v5 lets a request through only on `true`, v4 also on `1` or a `GuardResult` that allows. Return `details.isStaff === true` |
 | [`express-interceptor`](../prologue/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or would [answer differently in v5](#interceptors), or its order is not clear. `changed` when it catches errors and throws them again, or when it no longer sees the callers a guard refuses |
@@ -326,9 +344,9 @@ Each rule links to its fix.
 | [`express-response`](../prologue/migrate-to-v5.mdx#express-response) | blocked | A handler takes `@request()`, `@response()`, `@next()`, or a parameter with no decorator. The fix writes out the `Response` that keeps its headers, cookies or redirect |
 | [`guard-status`](../prologue/migrate-to-v5.mdx#guard-status) | changed | An anonymous caller got 403 and will get 401, a guard throws, or a route's guard ran before one of the controller |
 | [`legacy-decorators`](../prologue/migrate-to-v5.mdx#legacy-decorators) | changed | Decorators of v4 or of another library keep `experimentalDecorators` in `tsconfig.json` |
-| [`middleware-dropped`](../prologue/migrate-to-v5.mdx#middleware-dropped) | changed | What goes: compression, request logging, the start banner, and what `--without` accepted. Names what v5 has to add instead, the routes that lose a middleware you added, **those that are open**, and those that stay on v4 for want of an `Authenticator` |
+| [`middleware-dropped`](../prologue/migrate-to-v5.mdx#middleware-dropped) | changed | What goes: compression, request logging, the start banner, and what `--without` accepted. Names what v5 has to add instead, the routes that lose a middleware you added, **those that are open**, those that stay on v4 for want of an `Authenticator`, and those that [a further kind of caller](#more-than-one-way-to-sign-in) gets into |
 | [`mixed-state`](../prologue/migrate-to-v5.mdx#mixed-state) | changed | Some modules stay on v4, behind the v5 application. Says what differs until they move |
-| [`no-v5-form`](../prologue/migrate-to-v5.mdx#no-v5-form) | blocked | A v4 name with no v5 form, such as `@FileUpload()`, `@Version()` or `@RequirePermissions()`, a path with a pattern, or a guard that asks an `isAuthenticated()` of your own that [asks more](#the-diff) |
+| [`no-v5-form`](../prologue/migrate-to-v5.mdx#no-v5-form) | blocked | A v4 name with no v5 form, such as `@FileUpload()`, `@Version()` or `@RequirePermissions()`, a path with a pattern, or a guard that asks an `isAuthenticated()` of your own that [asks more](#the-diff). For `@FileUpload()` it names `limits.fileSize` and the status 201 where v4's route has them: write both by hand |
 | [`param-type`](../prologue/migrate-to-v5.mdx#param-type) | blocked, changed | A parameter's type says more than the text it holds, such as `@query("page") page: number`. `changed` where a number or boolean path parameter will be converted, or answered with 400 |
 | [`request-scope`](../prologue/migrate-to-v5.mdx#request-scope) | blocked, changed | A class that keeps data in its fields, or injects one that does. `changed` when it can stay one per request |
 | [`shadowed-route`](../prologue/migrate-to-v5.mdx#shadowed-route) | blocked | Two routes match one request, and v5 would not give it to the one that answers in v4. List that one first, or move both if one stays on v4 |

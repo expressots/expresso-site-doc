@@ -31,7 +31,7 @@ Nothing matches the request: either no route has that method and path, or the ro
 }
 ```
 
-**A resource does not exist.** A handler throws `AppError.notFound("User", id)` or `new NotFoundError("User", id)`.
+**A resource does not exist.** A handler throws `new AppError(message, 404)` or, on the 4.x API, `AppError.notFound("User", id)` or `new NotFoundError("User", id)`.
 
 ```json
 {

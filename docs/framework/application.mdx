@@ -40,7 +40,7 @@ The result is a value:
 :::info Not set is production
 Only a written `development` or `test` shows details and prints text logs and development warnings. Studio starts by itself only in `development`.
 
-- **`expressots dev`** sets `development` for a v5 project when nothing is set. If you start the application another way while you develop, write `NODE_ENV=development` in `.env`.
+- **`expressots dev`** sets `development` for a v5 project when nothing is set. If you start the application another way while you develop, write `NODE_ENV=development` in `.env`. Node reads that file only with [`--env-file-if-exists=.env`](./environment.mdx#where-the-variables-come-from).
 - **`node --test` and `deno test`** set no `NODE_ENV`, so a test sees the texts of production, unless it uses [`createTestApp()`](./testing.mdx). Jest, Vitest and `bun test` set `test`.
 - **An application on v4's API** keeps its rule: not set is development.
 :::

@@ -203,7 +203,7 @@ export class TokenAuthenticator implements Authenticator {
 **v5 calls neither `isAuthenticated()` nor `isInRole()` of v4's caller.** Whoever `authenticate()` returns is signed in, with the roles it returns. The finding quotes yours if they ask more than who the caller is and which roles are in the list. Ask the same in `authenticate()`:
 
 - Return `undefined` for a caller `isAuthenticated()` refuses. With no roles, they would still be signed in.
-- Return only the roles `isInRole()` says yes to.
+- Return only the roles `isInRole()` says yes to. If it lets an administrator into everything, see [More than one way to sign in](../cli/upgrade.mdx#more-than-one-way-to-sign-in).
 - v5 has no `permissionHierarchy`. Return every role that a role includes, such as `["admin", "user"]`.
 
 Also blocked where:
@@ -251,7 +251,7 @@ This finding does not appear where `main.ts` imports `./env` first: v4 then load
 
 ### error-shape
 
-Changed, for every application. Without `problemJson: true`, errors were `{ code, error }` and become [problem documents](../errors/index.mdx). With it, the documents lose `code` and `error`: read `status` and `detail`. Validation errors gain `in`, and guards refuse with another `detail`.
+Changed, for every application. Without `problemJson: true`, errors were `{ code, error }` and become [problem documents](../errors/index.mdx). With it, the documents lose `code` and `error`: read `status` and `detail`. What v4's exception filters added goes too: `timestamp`, `service`, and an object as `detail`. Validation errors gain `in`, and guards refuse with another `detail`.
 
 ### event-options
 
@@ -344,7 +344,7 @@ Changed. What goes, because v5 has no equivalent or `--without` accepted it: req
 - **"These routes stay on v4, where it still runs":** there is no `Authenticator` yet. Nothing opens.
 - **"requireAuth() of createApp() refuses anonymous callers in its place":** the middleware [counts as authentication](#what-counts-as-authentication), and the routes need a caller. Write `public: true` on those meant for everyone, such as a sign-in.
 - **"These keep the guards they have, and lose what else it checked":** [refuse the rest](#what-else-it-refused) yourself.
-- **"v4 signs callers in with …, each on routes of its own":** v5 has one `Authenticator`, so a caller of any kind it knows gets in. Return a role for each kind, and put `requireRoles()` on the routes that are for one.
+- **"v4 signs callers in with …, each on routes of its own":** v5 has one `Authenticator`, so a caller of any kind it knows gets in. The finding names every route that a further kind of caller gets into. **Do not deploy before each kind has its role**, with `requireRoles()` on the routes that are for one: see [More than one way to sign in](../cli/upgrade.mdx#more-than-one-way-to-sign-in).
 
 If you need the others:
 
@@ -368,7 +368,7 @@ Run `upgrade --write` again as modules become ready.
 
 Blocked. The fix depends on the name. For `@Version`, put `/v1` in the path. For `@RequireOwnership`, check the owner in the service. For a guard that asks `isAuthenticated()`, see [what `upgrade` needs](../cli/upgrade.mdx#the-diff). Keep a controller with `@FileUpload` or `@Render` on v4, in a module of its own, so that the others can move.
 
-To move an upload, write the route for v5 by hand, in a `createModule([...])` that `createApp()` lists. Read the file from `body`, not from `request.formData()`:
+To move an upload, write the route for v5 by hand, in a `createModule([...])` that `createApp()` lists. Where v4's route has `limits.fileSize` or answers 201, the finding names them: write both by hand too, as `maxBodySize` and `status`. Read the file from `body`, not from `request.formData()`:
 
 ```ts
 import { POST, type Input } from "@expressots/core/next";
@@ -377,6 +377,7 @@ import { z } from "zod";
 const Upload = {
   body: z.object({ avatar: z.file() }), // zod 4
   maxBodySize: 5 * 1024 * 1024,
+  status: 201, // without it, 200
 };
 
 @POST("/avatar", Upload)
@@ -385,7 +386,7 @@ upload({ body }: Input<typeof Upload>): { size: number } {
 }
 ```
 
-The limit is for the whole form. Without it, the limit is the `maxBodySize` of `createApp()`, or 1 MiB. A larger form is a 413. See [Body size and uploads](../framework/routes.mdx#body-size-and-uploads).
+The limit is for the whole form, so set it a little above v4's `limits.fileSize`, which is for each file. Without it, the limit is the `maxBodySize` of `createApp()`, or 1 MiB. A larger form is a 413. See [Body size and uploads](../framework/routes.mdx#body-size-and-uploads).
 
 ### param-type
 
