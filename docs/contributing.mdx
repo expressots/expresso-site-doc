@@ -104,7 +104,7 @@ pnpm try-v5 ../my-v5-app              # --pm npm (default) | pnpm | yarn | bun
 cd ../my-v5-app && npm run dev        # then: curl http://localhost:3000/api/health
 ```
 
-`try-v5` installs and builds the monorepo, scaffolds your checkout's `templates/v5-preview` with your CLI, as `expressots new my-v5-app` does, and installs it from tarballs of your build. The folder must be new and outside the monorepo.
+`try-v5` installs and builds the monorepo, scaffolds your checkout's `templates/starter` with your CLI, as `expressots new my-v5-app` does, and installs it from tarballs of your build. The folder must be new and outside the monorepo.
 
 After a change to the framework, `pnpm pack:local --link ../my-v5-app` rebuilds and reinstalls. It works for any application, and replaces the tarballs in `.local-packs/`: run it for an older application before you reinstall that one. To remove the application, delete its folder.
 

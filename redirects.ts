@@ -68,3 +68,24 @@ export const redirects: Record<string, string> = {
     "/docs/category/features-1": "/docs/category/studio-features",
     "/docs/cli/architecture": "/docs/cli/templates",
 };
+
+/**
+ * The way back: addresses of 5.0 that its packages, starter and READMEs link to
+ * already, and the pages that say the same today. Used only while 5.0.0 is not
+ * in versions.json: then each `from` is a page of its own.
+ */
+export const redirectsBefore5: Record<string, string> = {
+    "/docs/intro": "/docs/v5-preview/overview",
+    "/docs/framework/application": "/docs/v5-preview/application",
+    "/docs/framework/environment": "/docs/v5-preview/environment",
+    "/docs/framework/guards": "/docs/v5-preview/guards",
+    "/docs/framework/interceptors-events": "/docs/v5-preview/interceptors-events",
+    "/docs/framework/middleware": "/docs/v5-preview/middleware",
+    "/docs/framework/overview": "/docs/v5-preview/overview",
+    "/docs/framework/routes": "/docs/v5-preview/routes",
+    "/docs/framework/sign-in": "/docs/v5-preview/sign-in",
+    "/docs/framework/testing": "/docs/v5-preview/testing",
+    "/docs/prologue/beside-v4": "/docs/v5-preview/beside-v4",
+    "/docs/prologue/migrate-to-v5": "/docs/v5-preview/migrate-to-v5",
+    "/docs/prologue/upgrade_to_v5": "/docs/v5-preview/migrate-to-v5",
+};

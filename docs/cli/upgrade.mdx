@@ -45,7 +45,7 @@ CHANGED  src/app.ts:32  express-middleware
   Fix: Compare the response headers before and after, above all if you pass options.
 
 Next: fix what is blocked, then expressots upgrade
-About each rule: https://doc.expresso-ts.com/docs/v5-preview/migrate-to-v5#<rule>
+About each rule: https://doc.expresso-ts.com/docs/prologue/migrate-to-v5#<rule>
 ```
 
 - **`BLOCKED`** keeps the module on v4 until it is fixed. Most fixes are valid v4, so make them with your tests still passing.
@@ -416,7 +416,7 @@ Shortened, one finding and one change of several:
             "fix": "If you need them, put rateLimit() of @expressots/micro/node on single routes such as sign-in (behind a proxy it needs trustProxy, an option of serve()), and add requestLog() of @expressots/micro/middleware to the middleware of createApp(). v5 has nothing for the rest: do it in your proxy."
         }
     ],
-    "docs": "https://doc.expresso-ts.com/docs/v5-preview/migrate-to-v5#<rule>",
+    "docs": "https://doc.expresso-ts.com/docs/prologue/migrate-to-v5#<rule>",
     "changes": [
         {
             "file": "src/users/user.repository.ts",
