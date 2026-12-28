@@ -136,7 +136,7 @@ describe("hello", () => {
 npm test
 ```
 
-`npm test` first runs [`expressots check`](./cli/check.mdx), which finds wiring mistakes, and then the tests. No port is opened.
+`npm test` first runs [`expressots check`](./cli/check.mdx), which finds wiring mistakes, and then the tests. The test above opens no port. Another one, in `test/built/`, builds the application and starts it, so `npm test` needs what the application needs to start, such as a database.
 
 ## Read on
 

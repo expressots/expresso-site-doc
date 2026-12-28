@@ -26,10 +26,9 @@ expressots scripts
   ◯ build
   ◯ prod
   ◯ test
-  ◯ test:watch
-  ◯ coverage
-  ◯ format
-  ◯ lint
+  ◯ check
+  ◯ inspect
+  ◯ studio
 ```
 
 ## By name
@@ -37,10 +36,10 @@ expressots scripts
 Pass one or more script names to run them in sequence:
 
 ```bash
-expressots scripts lint test build
+expressots scripts check test build
 ```
 
-Unknown names are reported and skipped, and the rest still run.
+Unknown names are reported and skipped, and the rest still run. A script that fails does not stop the next one, and `expressots scripts` still exits with 0. In a pipeline, call your package manager instead.
 
 ## Package manager detection
 
@@ -49,15 +48,12 @@ The CLI runs `<pm> run <script>` for each entry, where `<pm>` is detected from t
 | Lockfile present     | Runner used  |
 | -------------------- | ------------ |
 | `package-lock.json`  | `npm run`    |
-| `yarn.lock`          | `yarn`       |
+| `yarn.lock`          | `yarn run`   |
 | `pnpm-lock.yaml`     | `pnpm run`   |
+| `bun.lock`, `bun.lockb` | `bun run` |
 
 :::caution Lockfile required
-`expressots scripts` requires a lockfile to choose a runner. If none is present, install dependencies first (`npm install`, `yarn`, or `pnpm install`), which creates the lockfile.
-:::
-
-:::note bun not supported
-The `scripts` command does not currently run scripts through `bun`. Use `bun run` directly if your project's lockfile is `bun.lockb`.
+`expressots scripts` requires a lockfile to choose a runner. If none is present, install dependencies first (`npm install`, `yarn`, `pnpm install` or `bun install`), which creates the lockfile.
 :::
 
 ## Why use it
@@ -65,5 +61,5 @@ The `scripts` command does not currently run scripts through `bun`. Use `bun run
 | Use case                                              | Benefit                                                                       |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------- |
 | You forgot the script name                            | Interactive picker shows every script in the project.                         |
-| You want to chain a few scripts without `npm-run-all` | `expressots scripts lint test build` runs all three in order.                 |
+| You want to chain a few scripts without `npm-run-all` | `expressots scripts check test build` runs all three in order.                 |
 | You're switching between npm / yarn / pnpm projects   | One command, no need to remember the runner.                                  |

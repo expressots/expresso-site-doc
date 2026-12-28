@@ -242,7 +242,7 @@ A new v5 project has scripts that call the tools directly, so they run without t
 | `prod` | `node` with `.env`, `NODE_ENV=production` and `dist/main.js` |
 | `check`, `inspect` | `expressots check`, `expressots inspect` |
 | `studio` | ExpressoTS Studio |
-| `test` | `expressots check`, then Jest |
+| `test` | `expressots check`, then Jest. It also builds and starts the application, so it needs what that needs to start, such as a database |
 
 In a v4 project, `dev`, `build` and `prod` call `expressots dev`, `expressots build` and `expressots prod`.
 

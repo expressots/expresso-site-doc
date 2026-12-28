@@ -224,7 +224,9 @@ Changed once the application moves: v4's class is no longer used. Delete it, kee
 
 ### body-parsing
 
-Changed. v4 reads a body only when `parse()` or a preset says so. v5 reads JSON and forms where a route has a body schema. Nothing to do if they should be read.
+Changed. v4 reads a body only when `parse()` or a preset says so. v5 reads the body where a route has a body schema. Nothing to do if it should be read.
+
+A body schema checks JSON, forms, multipart and text. A route that wants raw bytes has no body schema and reads `body`.
 
 ### class-schema
 

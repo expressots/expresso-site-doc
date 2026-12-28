@@ -10,9 +10,11 @@ Raised as an error by `createApp()`, in every environment, before anything start
 A provider created once per application injects one created per request, which would carry one request's state into the next.
 
 ```text
-AuditLog is created once per application but injects RequestContext, which is created per request.
-  Dependency chain: AuditLog --> RequestContext
-  Fix: Make AuditLog per request too (@provide(), or { scope: "request" } on a controller), make RequestContext @provideSingleton(), or pass the value as an argument.
+AuditLog injects RequestContext, which is created per request.
+  Requested by: AuditLog
+  Dependency chain: UserController --> AuditLog --> RequestContext
+  Why: AuditLog is created once per application.
+  Fix: Mark RequestContext with @provideSingleton(), create AuditLog per request too, or pass the value as an argument.
   Code: EXP1003
 ```
 

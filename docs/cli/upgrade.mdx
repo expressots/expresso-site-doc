@@ -8,7 +8,7 @@ description: expressots upgrade shows what a v4 project becomes on the v5 API an
 
 `expressots upgrade` moves a v4 project to the [v5 API](../framework/overview.mdx). It reports, module by module, what stands in the way, and shows what the code becomes, as a diff. With `--write` it moves the modules that are ready. The others stay on v4, and the report says what blocks each.
 
-Without `--write` it writes no file and runs none of your code. [Migrate to v5](../prologue/migrate-to-v5.mdx) has the steps, and the fix of each finding.
+**Without `--write` it only reports:** it writes no file and runs none of your code. [Migrate to v5](../prologue/migrate-to-v5.mdx) has the steps, and the fix of each finding.
 
 To stay on v4's API with 5.0, you do not need this command: see [Upgrade from 4.x to 5.0](../prologue/upgrade_to_v5.mdx).
 
@@ -66,7 +66,7 @@ A module moves with everything it injects, or not at all.
   ```
 
 - Install the project's packages, and generate any code a tool writes. `upgrade` reads types to find problems, so an import that leads nowhere blocks every module with `unresolved-import`.
-- The project's own TypeScript is used. TypeScript 7 has no compiler API for tools, so it is refused with the version to install meanwhile.
+- The project's own TypeScript reads your code. TypeScript 7 has no compiler API for tools, so there the CLI uses the TypeScript 5.9 it brings. Do not override `typescript` for every package.
 
 An application made with `micro()` or `createMicroAPI()` has no modules to move, and is refused.
 

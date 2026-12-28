@@ -43,7 +43,9 @@ my-api/
 │   ├── auth/                   # The authenticator and the roles
 │   ├── common/                 # An interceptor that times every route
 │   └── providers/
-├── test/app.spec.ts
+├── test/
+│   ├── app.spec.ts             # Requests to the routes, without a port
+│   └── built/                  # Builds the application, starts it and stops it
 ├── docs/agents.md              # The guide for AI coding tools, with AGENTS.md
 ├── .env                        # Your own; not in git
 ├── .env.example
@@ -51,13 +53,13 @@ my-api/
 └── package.json
 ```
 
-- **It needs Node.js 22.9 or later.**
+- **The starter needs Node.js 22.9.0 or later.**
 - **`new` writes `.env`** with the tokens of two demo users: `ADMIN_TOKEN` for Ada, an admin, and `MEMBER_TOKEN` for Bo, a member. Both are random, so `npm run dev` starts at once. The application does not start while one is missing or shorter than 32 bytes, or when both are the same. In production, set both in the environment.
 - **`npm run studio`,** in a second terminal, opens [Studio](../studio/overview.mdx) at `http://localhost:3333` while `npm run dev` runs.
 - **`npm run prod` reads `.env`.** On Node.js, [`expressots prod`](./running.mdx) does not: set the variables in the environment.
 - **`.env` is in `.gitignore`,** and on Linux and macOS only you can read it.
 - **[`expressots generate`](./generate.mdx) writes v5 code** in this project.
-- **`npm test` runs [`expressots check`](./check.mdx) first,** then the tests.
+- **`npm test` runs [`expressots check`](./check.mdx) first,** then the tests. It also builds and starts the application, so it needs what the application needs to start, such as a database.
 
 Try it in a second terminal:
 

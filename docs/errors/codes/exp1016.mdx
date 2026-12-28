@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP1016: entry of a module does nothing.
 
 Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 application. The start does not report it. New in 5.0.
 
-A module lists a provider or a controller that cannot do what it is there for. The message names the module, the class or token, and the file:
+A module lists a provider or a controller that cannot do what it is there for. The message names the class or token, and the file:
 
 ```text
 AppModule provides MAIL_URL without a class, a value or a factory.
@@ -21,12 +21,14 @@ AppModule provides MAIL_URL without a class, a value or a factory.
 | --- | --- |
 | A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | Nothing says what `inject()` gives |
 | A listed class with routes and no `@controller()` | It counts as a provider, and its routes answer 404 |
+| A handler that cannot be called: `static`, `#private`, a getter, or named by a symbol | The route answers 404 or 500 |
 
 | The check passes with a warning for | What happens without a fix |
 | --- | --- |
 | A provider with a key that does not exist, such as `scoped` or `inject` | The key does nothing |
 | A factory that gives a promise | `inject()` gives the promise too, because `createApp()` does not wait for it |
 | A controller without a route | It answers nothing. One that listens to events is left out |
+| A method with nearly the name of `bootstrap()` or `shutdown()`, such as `bootstap()`, or NestJS's name for it, such as `onModuleInit()` | Nothing calls it |
 
 ## Example
 
@@ -45,6 +47,8 @@ Follow the `Fix:` line of the message.
 - **A provider** has the keys `provide`, `scope`, and one of `useClass`, `useValue` and `useFactory`.
 - **A factory that needs another provider** calls `inject()` itself: `useFactory: () => create(inject(MAIL_URL))`.
 - **A controller** needs `@controller("/path")` above the class and a route such as `@GET("/")` above a method.
+- **A handler** is a plain public method of the class.
+- **What runs at the start and at the stop** is named `bootstrap()` and `shutdown()`, in a class made once per application.
 - **Something that has to connect first** is a class with a `bootstrap()`, which the start waits for:
 
 ```typescript title="src/database.ts"

@@ -1,0 +1,26 @@
+---
+title: "EXP4023: Sessions have no secret"
+description: "ExpressoTS framework code EXP4023: sessions have no secret. What it means and how to fix it."
+---
+
+# EXP4023: Sessions have no secret
+
+Raised as an error, in every environment. The application does not start. New in 5.0, and only in the v4 API.
+
+`this.Middleware.session()`, or a preset with sessions, was given no secret, an empty one, or a list that is empty or has an empty entry. The secret signs the session cookie, which shows that the application made it. The usual cause is an environment variable that is not set.
+
+```text
+Sessions of the type "store" need a secret, and `secret` is missing.
+  Requested by: this.Middleware.session(), or a preset with session
+  Why: the secret signs the session cookie, which shows that the application made it. An environment variable that is not set gives undefined or an empty string.
+  Fix: set the variable that secret reads, such as SESSION_SECRET, to a long random value: node -p "crypto.randomBytes(32).toString('hex')". Leave an old secret that is no longer set out of the list.
+  Code: EXP4023
+```
+
+## Fix
+
+- **Set the variable** that the option reads, to a long random value. The `Fix` line has a command that makes one.
+- **To change the secret,** give a list with the new one first: `secret: [newSecret, oldSecret]`. Cookies signed with the old one stay valid until you take it out. An old secret that is no longer set must not be in the list.
+- **With `type: "cookie"`,** `keys` takes the place of `secret` where you give it, and the same rules apply to it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

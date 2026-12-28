@@ -60,7 +60,14 @@ void bootstrap(App); // EXP1012
 }
 ```
 
-**To move to the v5 API**, run `npx expressots upgrade`. [Upgrade from 4.x to 5.0](../../prologue/upgrade_to_v5.mdx) compares the two.
+**To move to the v5 API**, use `@expressots/cli` 5. `npx expressots` runs the version your project has, and only version 5 writes for 5.0, so install that first:
+
+```bash
+npm install --save-dev "@expressots/cli@^5.0.0"
+npx expressots upgrade           # reports what would change; writes nothing
+```
+
+[Upgrade from 4.x to 5.0](../../prologue/upgrade_to_v5.mdx) compares the two.
 
 [`expressots check`](../../cli/check.mdx) fails with this code too, before the application is started.
 

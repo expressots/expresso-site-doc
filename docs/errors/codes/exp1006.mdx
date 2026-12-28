@@ -10,8 +10,10 @@ Raised as an error by `createApp()`, in every environment, before anything start
 Two modules provide the same token, so it is not clear which one the application should use.
 
 ```text
-Mailer is provided twice, by UsersModule and NotifyModule.
-  Fix: Keep one of them, or replace it in a test with createApp(..., { overrides }).
+NotifyModule provides Mailer again.
+  Requested by: NotifyModule
+  Why: UsersModule already does.
+  Fix: List it once.
   Code: EXP1006
 ```
 

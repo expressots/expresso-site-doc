@@ -203,10 +203,11 @@ Routes (7, 1 public)
   GET     /api/users/:id      UserController.get       params · requireAuth · TimingInterceptor
   POST    /api/users          UserController.create    body · requireAuth · TimingInterceptor
   DELETE  /api/users/:id      UserController.remove    params · requireAuth, requireRoles(admin) · TimingInterceptor
-Providers (11)
-  UserRepository      application  provide
+Providers (9)
   TokenAuthenticator  application  createApp
+  UserRepository      application  provide
 Modules (3)
+  AppModule    HealthController, ENV
   UserModule   UserController
   AuditModule  AdminController, UserCreatedHandler
 Events
@@ -214,9 +215,9 @@ Events
 Authenticator: TokenAuthenticator
 ```
 
-Each route lists what its schemas validate, then its guards (or `public`), then its interceptors.
+This is the output of a new project, shortened. Each route lists what its schemas validate, then its guards, then its interceptors. `public` stands where no guard runs, whether the route is marked `public: true` or not. A marked route with a guard of its own shows the guard.
 
-- `--json` prints `describe()` unchanged (`version: 1`): the shape Studio and agents read.
+- `--json` prints `describe()` unchanged (`version: 1`): the shape Studio and agents read. There `public` of a route is the mark in its options, so read `guards` to know which routes are open.
 - **Routes still on v4 are listed after v5's** when [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules. With `--json` they are under `v4.routes`, beside the members of `describe()`: `method`, `path`, `controller` and `handler`. v5 is asked first: where one of its routes takes the requests of a v4 route, `answeredBy` names it. If the v4 half does not build, v5's routes are listed, `v4.error` says why, and the command exits with status 1.
 - **Unlike v4's `inspect`, this runs code:** the top level of the app file and what it imports, as `check` and `dev` do. `main.ts` runs only for routes still on v4, up to `getRequestListener()`. Nothing listens, and no `bootstrap()` runs.
 - It reads the project's `.env`, as [`check`](./check.mdx#v5-preview-applications) does.

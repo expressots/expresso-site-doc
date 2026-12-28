@@ -147,7 +147,7 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP1006`](./codes/exp1006.mdx) | Provider listed twice (v5) | Dependency injection |
 | [`EXP1007`](./codes/exp1007.mdx) | Guarded route, and no `authenticate` that `createApp()` can use (v5) | Dependency injection |
 | [`EXP1008`](./codes/exp1008.mdx) | Event handler made per request (v5) | Dependency injection |
-| [`EXP1009`](./codes/exp1009.mdx) | Two routes answer the same request (v5) | Routing |
+| [`EXP1009`](./codes/exp1009.mdx) | Route that can never answer (v5) | Routing |
 | [`EXP1010`](./codes/exp1010.mdx) | Controller field shared between requests (v5) | Dependency injection |
 | [`EXP1011`](./codes/exp1011.mdx) | Sign-in is not configured (v5) | Configuration and boot |
 | [`EXP1012`](./codes/exp1012.mdx) | A v4 name without v4's package (from 5.0) | Configuration and boot |
@@ -188,6 +188,7 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4019`](./codes/exp4019.mdx) | A class extends `GuardCache` (from 5.0) | Configuration and boot |
 | [`EXP4021`](./codes/exp4021.mdx) | No CORS origin is named (from 5.0) | Configuration and boot |
 | [`EXP4022`](./codes/exp4022.mdx) | Compat is installed under core's name (from 5.0) | Configuration and boot |
+| [`EXP4023`](./codes/exp4023.mdx) | Sessions have no secret (from 5.0) | Configuration and boot |
 
 Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
 

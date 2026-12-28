@@ -10,8 +10,10 @@ Raised as an error by `createApp()`, in every environment, before anything start
 `inject()` was called somewhere the container is not creating a provider or a controller, so there is nothing to inject from.
 
 ```text
-inject(AuditLog) was called outside the application.
-  Fix: Call inject() in a field or the constructor of a provider or controller, which createApp() creates.
+inject(AuditLog) cannot work here.
+  Requested by: inject(AuditLog)
+  Why: it was called outside the application.
+  Fix: Call it in a field or the constructor of a provider or controller.
   Code: EXP1005
 ```
 
