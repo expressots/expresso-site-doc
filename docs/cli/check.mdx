@@ -29,7 +29,7 @@ Check failed: ListUsersUseCase needs UserRepository.
   Requested by: ListUsersUseCase
   Dependency chain: UserController --> ListUsersUseCase --> UserRepository
   Why: nothing provides it.
-  Fix: Mark UserRepository with @provide() or @provideSingleton().
+  Fix: Mark a class that is not abstract with @provideSingleton(), or list { provide: UserRepository, useClass or useValue } in a module.
   Code: EXP1001
 ```
 
@@ -143,7 +143,7 @@ A v4 project has no `modules` and `public`. A failure carries the framework's er
         "summary": "ListUsersUseCase needs UserRepository.",
         "requestedBy": "ListUsersUseCase",
         "why": "nothing provides it.",
-        "fix": "Mark UserRepository with @provide() or @provideSingleton().",
+        "fix": "Mark a class that is not abstract with @provideSingleton(), or list { provide: UserRepository, useClass or useValue } in a module.",
         "message": "ListUsersUseCase needs UserRepository.\n  Requested by: ListUsersUseCase\n  Fix: ...\n  Code: EXP1001"
     }
 }

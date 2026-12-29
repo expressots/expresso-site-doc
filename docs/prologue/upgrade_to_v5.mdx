@@ -284,7 +284,7 @@ npm install "@expressots/core@^5.0.0"
 A plain `npm install` is not enough there: it keeps the compat package in core's place.
 
 - **Custom scopes:** `upgrade` names each class that has one, with the fix.
-- **CORS:** if your 4.x code names no origin, `upgrade` writes no `cors()`. A preset such as `api` names none. If a page of another website calls your API, name it: see [CORS](../cli/upgrade.mdx#cors).
+- **CORS:** if your 4.x code names no origin, `upgrade` writes no `cors()`. A preset such as `api` names none. If a page of another website calls your API, name it: see [CORS](../cli/upgrade.mdx#cors). `cors()` of v5 takes no RegExp as `origin`. Write a function: `cors({ origin: (origin) => /\.example\.com$/.test(origin) })`.
 - **A project from `expressots new --preview` of 4.6** moves with the same command: see [A project from the 4.6 preview](../cli/upgrade.mdx#a-project-from-the-46-preview).
 
 ### What changes without an error
@@ -296,7 +296,7 @@ These compile, and the application starts. `upgrade` handles or reports each one
 - **A request body with `Content-Encoding`**, such as `gzip`, answers 400. Send it uncompressed.
 - **`?a[b]=1` is a key named `a[b]`**, not a nested object. A `query` schema that expects the object answers 400. Send plain keys.
 - **A returned string is `text/plain`.** In 4.x it is HTML. For HTML, return a `Response` with that `content-type`.
-- **A body may have 1 MiB.** The `api` preset allows 10 MB. A larger body is answered with 413, which names the limit. `upgrade` carries your old limit over; by hand, see [Body size and uploads](../framework/routes.mdx#body-size-and-uploads).
+- **A body may have 1 MiB.** The `api` preset allows 10 MB. A larger body is answered with 413, which names the limit. 4.x has a limit for JSON and one for forms; v5 has one, `maxBodySize`. `upgrade` writes the larger and [reports it](./migrate-to-v5.mdx#body-parsing) when they differ. Lower it in `createApp()`, or set `maxBodySize` on single routes. By hand, see [Body size and uploads](../framework/routes.mdx#body-size-and-uploads).
 - **Without `NODE_ENV`, the application is in production.** In 4.x it is in development. `expressots dev` and the `dev` script of a new project set `development`. Set it yourself where you start the application in another way.
 
 ### The other changes

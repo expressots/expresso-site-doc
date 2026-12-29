@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP4006: option is not valid. What it me
 
 A function was given an option, or a cookie's name or value, that it cannot use. The message says which. Raised as an error, in every environment:
 
-- **At start**, by the [middleware of `@expressots/micro`](../../framework/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, by the `trustProxy` option of `serve()` and `toNodeHandler()`, by the [`maxBodySize`](../../framework/routes.mdx#body-size-and-uploads) of `createApp()`, `micro()` or a route, by `createApp()` for [an option that does not exist](#an-option-that-does-not-exist) and, from 4.6.2, for [something in its list that is not a module](#not-a-module), and, from 4.6.1, by [`setTrustProxy()`](../../compat/core/app-provider.mdx#behind-a-proxy) of a v4 application. The application does not start.
+- **At start**, by the [middleware of `@expressots/micro`](../../framework/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, by the `trustProxy` option of `serve()` and `toNodeHandler()`, by the [`maxBodySize`](../../framework/routes.mdx#body-size-and-uploads) of `createApp()`, `micro()` or a route, by `createApp()` for [an option that does not exist](#an-option-that-does-not-exist), from 4.6.2, for [something in its list that is not a module](#not-a-module), by `createModule()` for [an entry it cannot take](#not-an-entry-of-a-module) and, from 4.6.1, by [`setTrustProxy()`](../../compat/core/app-provider.mdx#behind-a-proxy) of a v4 application. The application does not start.
 - **While a request is answered**, usually, by [`cookie()`](../../framework/routes.mdx#cookies) of `@expressots/core`, when it is called, and by a `ctx.maxBodySize` that a middleware set, when the body is read. That request is answered with 500.
 
 An option has a value that cannot be used, or a name the function does not have. In middleware, sending no header, or a wrong one, would look like protection that is not there.
@@ -29,6 +29,7 @@ Do what the message's `Fix` line says. The usual causes:
 | `cors()`, or an `origin` from a variable that is not set | `origin: "https://app.example.com"`, or `"*"` for any site |
 | `origin: "https://app.example.com/"` | The origin with no path or final slash |
 | `origin: "https://*.example.com"` | A function: `(origin) => boolean` |
+| `origin: /\.example\.com$/` | A function: `(origin) => /\.example\.com$/.test(origin)` |
 | `origin: "*"` with `credentials: true` | The origins by name |
 | `middleware: [cors]` | A call: `cors({ origin })` |
 | `strictTransportSecurity: "31536000"` | `"max-age=31536000; includeSubDomains"` |
@@ -70,6 +71,20 @@ createApp() cannot take UserController.
 ```
 
 Put the controller in a [module](../../framework/application.mdx), and give `createApp()` the module.
+
+### Not an entry of a module
+
+`createModule([...])` takes classes, `{ provide }` objects, `defineController()` and `on()`. It names anything else in that list, such as another module:
+
+```text
+ShopModule cannot take OrderModule.
+  Requested by: ShopModule
+  Why: it is no class, { provide }, defineController() or on().
+  Fix: List one. Modules go in createApp([...]).
+  Code: EXP4006
+```
+
+A module does not go into another. List both in `createApp([ShopModule, OrderModule])`, or join them with [`combineModules()`](../../framework/application.mdx#modules).
 
 ### Found by `expressots check` {#found-by-check}
 
