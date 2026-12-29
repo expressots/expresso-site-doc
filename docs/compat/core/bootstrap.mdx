@@ -557,9 +557,9 @@ console.log(`Server running at ${address.address}:${address.port}`);
 
 ### Many requests on one connection
 
-A connection starts at most 64 requests in a turn of the event loop, and the other connections are served in between, so one client cannot take up the whole server. This holds for `AppExpress`, `micro()` and `createMicroAPI()` on Node, and there is nothing to set.
+A connection starts at most 64 requests in a turn of the event loop, and the other connections are served in between, so one client cannot take up the whole server. A connection holds at most 16 MiB of answers that wait for the one before them to be sent. With more it is closed after the answer under way, and a warning says so once. A client that is cut off asks again for the rest. Both limits hold for `AppExpress`, `micro()` and `createMicroAPI()` on Node, and there is nothing to set.
 
-A server you open yourself, with `getRequestListener()` or `micro().getApp()`, does not have this. Let the application `listen()` itself, or give the listener to v5's `serve()` as its [`fallback`](../../prologue/beside-v4.mdx) where that applies.
+A server you open yourself, with `getRequestListener()` or `micro().getApp()`, has neither. Let the application `listen()` itself, or give the listener to v5's `serve()` as its [`fallback`](../../prologue/beside-v4.mdx) where that applies.
 
 ### Server Cleanup
 
