@@ -157,7 +157,7 @@ See [What a refusal says](../compat/features/guards.mdx#what-a-refusal-says).
 
 ### Custom scopes stop the start
 
-A provider with a custom scope, from `@provideInScope()`, or `inScope()` on a binding, stops the start with [EXP4013](../errors/codes/exp4013.mdx). In a lazy module, it stops the loading of that module. The message names every such class. Later, `inScope()` throws, and [no container](../compat/core/di.mdx#custom-scope) gives an instance of such a class. In a child container that you make for each request, use `inSingletonScope()`. [`expressots check`](../cli/check.mdx#custom-scopes) names them too, also while you are still on 4.6. Make it a singleton, and pass the id of the tenant or user in each call:
+A provider with a custom scope, from `@provideInScope()`, or `inScope()` on a binding, stops the start with [EXP4013](../errors/codes/exp4013.mdx). In a lazy module, it stops the loading of that module. The message names every such class. Later, `inScope()` throws, and [no container](../compat/core/di.mdx#custom-scope) gives an instance of such a class. In a child container that you make for each request, use `inSingletonScope()`. [`expressots check`](../cli/check.mdx#custom-scopes) names the classes too, also while you are still on 4.6. Make it a singleton, and pass the id of the tenant or user in each call:
 
 ```typescript
 @provideSingleton(TenantCache)

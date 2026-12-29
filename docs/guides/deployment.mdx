@@ -60,7 +60,8 @@ This emits, in your project root:
 - `.dockerignore`: keeps `node_modules/`, `dist/` and IDE metadata out of
   the build, and the env files, `.dev.vars`, `*.pem` and `*.key` of every
   folder. Of the registry settings, such as `.npmrc`, it lets in
-  [only what the install reads](../cli/containerize.mdx#registry-tokens). The development image has rules of its own: see
+  [only what the install reads](../cli/containerize.mdx#registry-tokens).
+  The development image has rules of its own for env files: see
   [Variables and env files](#variables-and-env-files). A certificate that
   the application reads
   [needs a line of its own](../cli/containerize.mdx#what-is-in-the-image),
