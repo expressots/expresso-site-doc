@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP4013: custom scopes are refused. What
 
 Raised as an error, in every environment. The application does not start. From 4.6.1 it was a warning, and 5.0 made it an error.
 
-A provider has a custom scope, such as `@provideInScope(TenantCache, "tenant")`. That gives one instance for the application, not one for each tenant.
+A provider has a custom scope, such as `@provideInScope(TenantCache, "tenant")`. That would have one instance for the whole application, not one for each tenant.
 
 ```text
 TenantCache (scope "tenant") has one instance, shared by all requests and all users.
@@ -19,7 +19,11 @@ TenantCache (scope "tenant") has one instance, shared by all requests and all us
 
 The message names every such class. A lazy module with one is refused when it is loaded.
 
-A scope given in a module, by `ProviderManager` or with `inScope()` on a binding is refused too.
+The scope is refused wherever it is given: by `@provideInScope()`, `@Provider({ scope })`, `ProviderManager`, or `inScope()` on a binding, also in a module. Only `Singleton`, `Request` and `Transient` are accepted, written like this.
+
+- **Once the application has started,** `inScope()` throws this error at that line.
+- **No container gives an instance** of such a class, not even a child container made for one request.
+- **The scope of a module** has no effect on its controllers: [they are made for each request](../../compat/core/di.mdx#controller-scope).
 
 ## Fix
 
@@ -40,6 +44,10 @@ export class TenantCache {
     }
 }
 ```
+
+In a child container that you make for each request, use `inSingletonScope()`.
+
+`ScopeRegistry` and `globalScopeRegistry` are deprecated, and the container no longer uses them. Remove them from your code.
 
 See [Dependency injection](../../compat/core/di.mdx#custom-scope) for the scopes.
 

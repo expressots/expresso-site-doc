@@ -80,6 +80,7 @@ expressots containerize docker development
 - **The `outDir` of your tsconfig**, not always `dist`. See [Names from your project](#names-from-your-project).
 - **Nothing of Studio:** `.dockerignore` lists `.studio/`.
 - **No env files or keys.** `.dockerignore` keeps `.env`, `.env.*`, `.dev.vars`, `*.pem` and `*.key` of every folder out of the build. Only `.env.example`, and [what development reads](#the-development-image), come in.
+- **Registry settings:** only the file that your package manager reads in the project's root. See [Registry tokens](#registry-tokens).
 
 A certificate that the application reads needs a line of its own, at the end of `.dockerignore`:
 
@@ -99,7 +100,16 @@ A Dockerfile that you generated earlier [stays as it is](#files-that-exist-alrea
 
 ### Registry tokens
 
-Each install uses the registry settings of your `.npmrc`, `.yarnrc`, `.yarnrc.yml` or `bunfig.toml`. A token goes in as a build secret, so it does not stay in the image.
+The image gets only the registry settings file that your package manager reads in the project's root:
+
+| Package manager | File |
+| --- | --- |
+| npm, pnpm | `.npmrc` |
+| Yarn 1 | `.npmrc` and `.yarnrc` |
+| Yarn 2 and later | `.yarnrc.yml` |
+| Bun | `.npmrc` and `bunfig.toml` |
+
+Every other `.npmrc`, `.yarnrc`, `.yarnrc.yml` and `bunfig.toml` is left out, in every folder. A token goes in as a build secret, so it does not stay in the image.
 
 **As a variable,** the better way. Write its name in the file:
 
@@ -118,17 +128,18 @@ The build stops when the variable is missing. To let it be optional, write:
 | npm 11, pnpm 11 and later, Bun | `${NAME?}` |
 | pnpm, Yarn 2 and later | `${NAME:-default}`. An empty default needs pnpm 12. The default stays in the image, so put no token there |
 
-**In the file itself.** The file is then in `.dockerignore`:
+**In the file itself,** in plain text, also in a comment. The whole file is then left out of the image, and passed as a build secret:
 
 ```bash
 docker build --secret id=npmrc,src=.npmrc .
 ```
 
-A pipeline reads the text of the file from the secret `NPMRC`. Yarn 2 and later needs a variable.
+A pipeline reads the text of the file from the secret `NPMRC`. With Yarn 2 and later, use a variable, and delete a token in a comment: `containerize` stops otherwise.
 
 - **Compose files and pipelines** that the CLI writes pass the secret themselves. For who gets it in a pipeline, see [Registry tokens in CI](./cicd.mdx#registry-tokens-in-ci).
 - **Without a token,** `docker build .` is enough.
 - **When a project gets its first token,** run `containerize --force` and `cicd --force` again. Your changes in those files are lost.
+- **After an update from a CLI before 5.0.0,** run `expressots containerize --force`, rebuild, and replace tokens that were in these files.
 
 ### Options
 

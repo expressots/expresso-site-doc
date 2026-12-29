@@ -22,8 +22,8 @@ Imported from `@expressots/core`.
 | `@provide(target)` | Bind a class to the DI container at **request scope** (default). | `@provide(UserService) class UserService {}` |
 | `@provideSingleton(target)` | Same as `@provide` but **singleton scope**. | `@provideSingleton(Cache) class Cache {}` |
 | `@provideTransient(target)` | Same as `@provide` but **transient scope**. | `@provideTransient(IdGen) class IdGen {}` |
-| `@provideInScope(target, scope)` | Bind to a custom named scope. Since 5.0 it [stops the start](../core/di.mdx#custom-scope). | `@provideInScope(Cache, "cache") class Cache {}` |
-| `@Provider({ scope })` | Annotate a provider with metadata for `ProviderRegistry` introspection. | `@Provider({ scope: "singleton" })` |
+| `@provideInScope(target, scope)` | Bind to a custom named scope. [Refused since 5.0](../core/di.mdx#custom-scope): the application does not start. | `@provideInScope(Cache, "cache") class Cache {}` |
+| `@Provider({ scope })` | Annotate a provider with metadata for `ProviderRegistry` introspection. | `@Provider({ scope: "Singleton" })` |
 | `@injectable()` | Mark a class as injectable without binding it (re-export from InversifyJS). | `@injectable() class Helper {}` |
 | `@inject(token)` | Inject a dependency into a constructor / property. | `constructor(@inject(UserRepo) private repo: UserRepo) {}` |
 | `@multiInject(token)` | Inject **all** bindings registered for a token. | `@multiInject(IPlugin) plugins: IPlugin[]` |

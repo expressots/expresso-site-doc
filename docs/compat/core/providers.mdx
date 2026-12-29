@@ -308,7 +308,7 @@ Use `@provideSingleton()` for providers implementing `IBootstrap` or `IShutdown`
 
 ### Custom scopes with `@provideInScope()`
 
-Since 5.0, `@provideInScope(Provider, "name")` stops the start ([`EXP4013`](../../errors/codes/exp4013.mdx)). It gives one instance for the whole application, shared by all requests and all users, and not one for each tenant or user. Use `@provideSingleton()`, and pass the tenant's id to its methods:
+Since 5.0, custom scopes are refused ([`EXP4013`](../../errors/codes/exp4013.mdx)). `@provideInScope(Provider, "tenant")` would have one instance for the whole application, not one for each tenant, so an application with it does not start. The same holds for `inScope()`, in [every container](./di.mdx#custom-scope). Use `@provideSingleton()`, and pass the tenant's id to its methods:
 
 ```typescript title="One service for all tenants"
 import { inject, provideSingleton, RequireAuthentication, type Principal } from "@expressots/core";
