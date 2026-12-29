@@ -11,7 +11,7 @@ In 5.0, `@expressots/core` is the [v5 API](../framework/overview.mdx). The API o
 
 ## Move with one line
 
-You need Node.js 22 or later. Change `@expressots/core` in `package.json`, and give the adapter version 5:
+You need Node.js 22 or later, and 22.15 or later with Studio. Change `@expressots/core` in `package.json`, and give the adapter version 5:
 
 ```json title="package.json"
 {
@@ -23,13 +23,14 @@ You need Node.js 22 or later. Change `@expressots/core` in `package.json`, and g
 ```
 
 - **Your imports stay as they are.** `import { bootstrap } from "@expressots/core"` now loads `@expressots/compat`.
-- **Other ExpressoTS packages** that your `package.json` lists, such as `@expressots/shared` and `@expressots/cli`, go to `^5.0.0` too. Do not add one that is not there.
+- **Other ExpressoTS packages** that your `package.json` lists go to `^5.0.0` in the same step: `@expressots/shared`, `@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent`, in `devDependencies` or wherever they stand. Do not add one that is not there.
+- **Set the versions by hand.** `upgrade --write` of an older CLI writes a `package.json` that does not build with 5.0.
 - **`@expressots/core` must be listed**, also when only the adapter was. The adapter needs it beside it.
 
 Then install, check and test:
 
 ```bash
-node --version           # 22 or later
+node --version           # 22 or later, with Studio 22.15
 npm install
 npx expressots check     # builds the application without starting it
 npm test
@@ -41,6 +42,7 @@ Start the application once with the settings of production as well. Some changes
 | --- | --- |
 | [EXP1012](../errors/codes/exp1012.mdx), or a compile error at an import from `@expressots/core` | The line for `@expressots/core` is not the one above. Correct it and install again. |
 | [EXP4018](../errors/codes/exp4018.mdx) | The adapter is older than 5. Set `@expressots/adapter-express` to `^5.0.0`. |
+| `"@expressots/micro": "npm:@expressots/compat@…"` in `package.json` | Run `npm install "@expressots/micro@^5.0.0"`. `npm install` alone keeps the wrong package. |
 
 :::caution A library that contains only providers gets no message
 `@provide()` and `@provideSingleton()` exist in both APIs. A package that uses nothing else therefore compiles without the line above, and nothing names the mistake. Its providers are then registered for v5 only, and a 4.x application does not find them. Check the `package.json` of each such library yourself.
@@ -282,7 +284,7 @@ npm install "@expressots/core@^5.0.0"
 A plain `npm install` is not enough there: it keeps the compat package in core's place.
 
 - **Custom scopes:** `upgrade` names each class that has one, with the fix.
-- **CORS:** if your 4.x code names no origin, `upgrade` writes no `cors()`. Add `cors({ origin: "https://myapp.com" })` to the `middleware` of `createApp()` if a page of another website calls your API. If it writes `origin: "*"`, name your own: see [CORS](../cli/upgrade.mdx#cors).
+- **CORS:** if your 4.x code names no origin, `upgrade` writes no `cors()`. A preset such as `api` names none. If a page of another website calls your API, name it: see [CORS](../cli/upgrade.mdx#cors).
 - **A project from `expressots new --preview` of 4.6** moves with the same command: see [A project from the 4.6 preview](../cli/upgrade.mdx#a-project-from-the-46-preview).
 
 ### What changes without an error
@@ -291,6 +293,7 @@ These compile, and the application starts. `upgrade` handles or reports each one
 
 - **The status is 200 for every method.** It is 204 when the handler returns nothing. In 4.x, `POST` answers 201, and `PUT`, `PATCH` and `DELETE` answer 204. `upgrade` writes the old `status` on each such route.
 - **There is no `ETag`**, so no 304 either. A client gets the whole answer each time.
+- **A request body with `Content-Encoding`**, such as `gzip`, answers 400. Send it uncompressed.
 - **`?a[b]=1` is a key named `a[b]`**, not a nested object. A `query` schema that expects the object answers 400. Send plain keys.
 - **A returned string is `text/plain`.** In 4.x it is HTML. For HTML, return a `Response` with that `content-type`.
 - **A body may have 1 MiB.** The `api` preset allows 10 MB. A larger body is answered with 413, which names the limit. `upgrade` carries your old limit over; by hand, see [Body size and uploads](../framework/routes.mdx#body-size-and-uploads).

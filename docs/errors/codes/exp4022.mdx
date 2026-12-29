@@ -1,11 +1,13 @@
 ---
-title: "EXP4022: Compat is installed under core's name"
-description: "ExpressoTS framework code EXP4022: compat is installed under core's name. What it means and how to fix it."
+title: "EXP4022: Compat is installed under core's or micro's name"
+description: "ExpressoTS framework code EXP4022: compat is installed under core's or micro's name. What it means and how to fix it."
 ---
 
-# EXP4022: Compat is installed under core's name
+# EXP4022: Compat is installed under core's or micro's name
 
-Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 project. New in 5.0.
+Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes). New in 5.0.
+
+## Under core's name
 
 The project is on v5, and `node_modules/@expressots/core` holds `@expressots/compat`, which has the API of v4.
 
@@ -21,12 +23,27 @@ This happens after [an upgrade to v5](../../cli/upgrade.mdx#which-core-the-proje
 
 A project whose `package.json` names `npm:@expressots/compat` for `@expressots/core` is on v4 on purpose, and does not get this error.
 
+## Under micro's name
+
+`node_modules/@expressots/micro` holds `@expressots/compat`. This is always wrong, also in a project on v4.
+
+```text
+@expressots/compat 5.0.0 is installed under the name of @expressots/micro.
+  Requested by: node_modules/@expressots/micro/package.json
+  Why: It has the API of v4, so nothing that imports from @expressots/micro works. An install that does not name the package can keep it.
+  Fix: Run npm install "@expressots/micro@^5.0.0".
+  Code: EXP4022
+```
+
+It comes from `upgrade --write` of the CLI of 4.6, which wrote `"@expressots/micro": "npm:@expressots/compat@…"` in `package.json`. [`expressots upgrade`](../../cli/upgrade.mdx) of 5.0 stops for it too, without a code.
+
 ## Fix
 
-Run the command of the `Fix:` line. It is written for your package manager:
+Run the command of the `Fix:` line. It is written for your package manager. With npm, it is one of these:
 
 ```bash
-npm install "@expressots/core@^5.0.0"
+npm install "@expressots/core@^5.0.0"     # under core's name
+npm install "@expressots/micro@^5.0.0"    # under micro's name
 ```
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

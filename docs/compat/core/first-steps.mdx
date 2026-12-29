@@ -32,14 +32,14 @@ ExpressoTS centers on a DI container that wires controllers, use cases, provider
 
 ## Prerequisites
 
-- **Node.js** `>= 22.9`.
+- **Node.js** `>= 22.15` for a new project, also one made with `expressots new --compat`.
 - **npm**, **yarn**, **pnpm**, or **bun**.
 
 Verify your version:
 
 ```bash
 node --version
-# v22.9.0 or higher
+# v22.15.0 or higher
 ```
 
 ## Install the CLI
@@ -351,7 +351,11 @@ export class App extends AppExpress {
     }
 
     async configureServices(): Promise<void> {
-        this.Middleware.applyPreset("api"); // <- replaced by your -s preset
+        // Replaced by your -s preset
+        this.Middleware.applyPreset("api", {
+            // Lets no other website read the answers. To allow one: origin: ["https://app.example.com"]
+            security: { cors: { origin: [] } },
+        });
     }
 
     async postServerInitialization(): Promise<void> {}
@@ -359,6 +363,8 @@ export class App extends AppExpress {
     async serverShutdown(): Promise<void> {}
 }
 ```
+
+With the presets `api`, `web` and `graphql`, the new application lets no other website read its answers. The comment shows where to name one.
 
 | Hook | When it runs | Typical use |
 | --- | --- | --- |
