@@ -97,7 +97,11 @@ export class CorrelationId {
 
 ### Custom scope
 
-Since 5.0, a provider with a custom scope, such as `@provideInScope(Class, "name")`, stops the start ([`EXP4013`](../../errors/codes/exp4013.mdx)). Such a scope has one instance for the whole application, shared by all requests and all users, and not one for each tenant or user.
+**Refused since 5.0** ([`EXP4013`](../../errors/codes/exp4013.mdx)). A custom scope, as in `inScope("tenant")` or `@provideInScope(Class, "tenant")`, would have one instance for the whole application, not one for each tenant.
+
+- **At the start:** an application with such a class does not start, and the error names every one.
+- **After the start:** `inScope()` throws at that line.
+- **In every container:** none gives an instance of such a class, not even a child container made for one request. In a child container that you make for each request, use `inSingletonScope()`.
 
 Use `@provideSingleton()`, and pass the tenant's id to its methods: see [the example](./providers.mdx#custom-scopes-with-provideinscope).
 
@@ -300,25 +304,7 @@ class ServiceB {
 
 ## Scope registry
 
-`globalScopeRegistry` holds the instances of custom scopes, in one store per scope name. An application has none since 5.0, because [custom scopes are refused](#custom-scope). A container you make yourself can have them:
-
-```typescript
-import { globalScopeRegistry } from "@expressots/core";
-
-// Get the store for a named scope
-const reportScope = globalScopeRegistry.getScopeStore("reports");
-
-// Check if a scope exists
-globalScopeRegistry.hasScope("reports");
-
-// Drop the instances of a scope: the next lookup makes new ones, for all requests
-globalScopeRegistry.clearScope("reports");
-
-// List all registered scope names
-const scopes = globalScopeRegistry.getScopeNames();
-```
-
-Do not call `clearScope()` while requests run, for example to change the tenant. A running request keeps the old instance, and all requests after it share the new one.
+`ScopeRegistry` and `globalScopeRegistry` are deprecated. The container no longer uses them, because [custom scopes are refused](#custom-scope): `clearScope()` has no effect on it. Remove them from your code.
 
 ## Best practices
 

@@ -524,7 +524,7 @@ Any provider implementing `IHealthCheck` is auto-discovered and aggregated by `P
 
 ### Custom Scopes
 
-`@provideInScope(Class, "name")` makes one instance, which all requests share until `globalScopeRegistry.clearScope("name")` is called. [Not for new code](../compat/core/di.mdx#custom-scope): use `@provideSingleton()`.
+`@provideInScope(Class, "name")` is [refused since 5.0](../compat/core/di.mdx#custom-scope), and `globalScopeRegistry` is deprecated. Use `@provideSingleton()`.
 
 ### API Versioning
 

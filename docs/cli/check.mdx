@@ -185,7 +185,7 @@ A v4 project on 5.0 sets these packages, and `@expressots/studio` and `@expresso
 
 ### Custom scopes
 
-5.0 refuses to start with a custom scope, so `check` fails with [EXP4013](../errors/codes/exp4013.mdx). On 4.6 it passes with a warning, so you can correct them before you update. It names each class whose scope the source shows, with its file: `@provideInScope()`, `@Provider({ scope })`, `bind(…).inScope()`, and a scope that a module or `ProviderManager` gives.
+5.0 refuses custom scopes, and an application with one does not start, so `check` fails with [EXP4013](../errors/codes/exp4013.mdx). On 4.6 it passes with a warning, so you can correct them before you update. It names each class whose scope the source shows, with its file: `@provideInScope()`, `@Provider({ scope })`, `bind(…).inScope()`, and a scope that a module or `ProviderManager` gives.
 
 Use `@provideSingleton()`, and pass the id of the tenant or user in each call: see [the example](../prologue/upgrade_to_v5.mdx#custom-scopes-stop-the-start).
 
