@@ -186,7 +186,7 @@ For a line for each request, use [`requestLog()`](./middleware.mdx#request-log).
 
 ### Many requests on one connection
 
-On Node, a connection starts at most 64 requests in a turn of the event loop, and the other connections are served in between. This holds for `serve()` and `toNodeHandler()`, and there is nothing to set.
+On Node, a connection starts at most 64 requests in a turn of the event loop, and the other connections are served in between. A connection holds at most 16 MiB of answers that wait for the one before them to be sent. With more it is closed after the answer under way, and a warning says so once. A client that is cut off asks again for the rest. Both limits hold for `serve()` and `toNodeHandler()`, and there is nothing to set.
 
 ### Stopping
 
