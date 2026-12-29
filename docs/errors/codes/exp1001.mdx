@@ -34,10 +34,36 @@ UserController needs CreateUserUseCase.
   Requested by: UserController
   Dependency chain: UserController --> CreateUserUseCase
   Why: nothing provides it.
-  Fix: Mark CreateUserUseCase with @provide() or @provideSingleton().
+  Fix: Mark a class that is not abstract with @provideSingleton(), or list { provide: CreateUserUseCase, useClass or useValue } in a module.
   Code: EXP1001
 ```
 
-As in v4, a class is provided by marking it: `@provideSingleton()` for one per application, `@provide()` for one per request. No module has to list it. A value under a token is listed in a module: `createModule([{ provide: API_KEY, useValue }])`. See [The application](../../framework/application.mdx).
+As in v4, a class is provided by marking it: `@provideSingleton()` for one per application, `@provide()` for one per request. No module has to list it. A value under a token is listed in a module: `createModule([{ provide: API_KEY, useValue }])`.
+
+### An abstract class
+
+For an abstract class `Clock`, the message ends with:
+
+```text
+  Fix: Mark a class that is not abstract with @provideSingleton(), or list { provide: Clock, useClass or useValue } in a module.
+```
+
+Do not mark the abstract class: it would be created itself, without the methods it leaves open. The application would start, and a route that calls such a method would answer 500. Say in a module which class stands for it:
+
+```ts
+export abstract class Clock {
+  abstract now(): number;
+}
+
+export class SystemClock extends Clock {
+  now(): number {
+    return Date.now();
+  }
+}
+
+export const TimeModule = createModule([TimeController, { provide: Clock, useClass: SystemClock }]);
+```
+
+An object you already have goes under `useValue`, such as a fixed clock in a test. See [The application](../../framework/application.mdx).
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

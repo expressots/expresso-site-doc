@@ -87,7 +87,7 @@ Where middleware [counts as authentication](../prologue/migrate-to-v5.mdx#what-c
 
 More counts than what is named so: middleware of a package `upgrade` does not know, and a function of your project that can answer without calling `next()`, such as a health answer or a redirect to HTTPS. If it refuses nobody, take its call away in v4 first. With an `Authenticator` you can accept its loss instead: write `public: true` on the routes for everyone once they have moved.
 
-`--without` does not replace the middleware. Name one only when your proxy does its work, you will add it to the v5 application, or you do not need it. v5 has [`rateLimit()`](../framework/middleware.mdx#rate-limit) and [`requestLog()`](../framework/middleware.mdx#request-log) to add. It does not accept middleware on a route: see [`express-middleware`](../prologue/migrate-to-v5.mdx#express-middleware). helmet and CORS turned on by a preset or `security()` need no `--without`: [`secureHeaders()` and `cors()`](../framework/middleware.mdx) replace them. What you accepted is still listed once, under `middleware-dropped`.
+`--without` does not replace the middleware. Name one only when your proxy does its work, you will add it to the v5 application, or you do not need it. v5 has [`rateLimit()`](../framework/middleware.mdx#rate-limit) and [`requestLog()`](../framework/middleware.mdx#request-log) to add. It does not accept middleware on a route: see [`express-middleware`](../prologue/migrate-to-v5.mdx#express-middleware). helmet and CORS turned on by a preset or `security()` need no `--without`: [`secureHeaders()` and `cors()`](../framework/middleware.mdx) replace them. Only [a RegExp as CORS `origin`](#cors) does. What you accepted is still listed once, under `middleware-dropped`.
 
 ## Exit status
 
@@ -320,7 +320,8 @@ middleware: [secureHeaders(), cors({ origin: "https://app.example.com" })],
 
 Add `credentials: true` if it sends cookies.
 
-- **What your code writes itself is kept.** A list or a function stays as it is. `cors: true` and `origin: true` become `cors({ origin: "*" })`, as `origin: "*"` does.
+- **What your code writes itself is kept.** A list of strings or a function stays as it is. `cors: true` and `origin: true` become `cors({ origin: "*" })`, as `origin: "*"` does.
+- **A RegExp as `origin` is blocked,** also in a list: `cors()` of v5 takes none. The finding prints the function to write in its place. See [`express-middleware`](../prologue/migrate-to-v5.mdx#express-middleware).
 - **The presets `relaxed` and `development` stay open,** with `cors({ origin: "*" })`.
 
 `"*"` lets every website read the answers, without cookies. Replace it by your own websites, unless the API is public.
@@ -347,7 +348,7 @@ Each rule links to its fix.
 | [`agents-file`](../prologue/migrate-to-v5.mdx#agents-file) | changed | `AGENTS.md` teaches v4 |
 | [`app-hook`](../prologue/migrate-to-v5.mdx#app-hook) | blocked | A hook of the application class, such as `postServerInitialization()`, has code of its own |
 | [`auth-provider`](../prologue/migrate-to-v5.mdx#auth-provider) | blocked, changed | Guards, or routes that only middleware kept closed, need a v5 `Authenticator`, and the project has none, or two, or one that needs a class still on v4. The v4 `AuthProvider` is never rewritten: write the new class next to it. The finding quotes an `isAuthenticated()` or `isInRole()` that asks more than v5 does. `changed` where `getUser()` refuses callers on open routes, [until the guarded routes are written](#the-diff), and once nothing uses v4's class |
-| [`body-parsing`](../prologue/migrate-to-v5.mdx#body-parsing) | changed | v4 is not told to read JSON or form bodies, and a route takes one. v5 reads both where a route has a body schema |
+| [`body-parsing`](../prologue/migrate-to-v5.mdx#body-parsing) | changed | v4 is not told to read JSON or form bodies, and a route takes one. v5 reads both where a route has a body schema. Or v4's limits for JSON and forms differ: v5 has one, `maxBodySize`, and `upgrade` writes the larger |
 | [`class-schema`](../prologue/migrate-to-v5.mdx#class-schema) | blocked | A schema is a class-validator class, or not a Standard Schema. Use zod 3.24 or later, valibot, or yup 1.7 or later |
 | [`controller-state`](../prologue/migrate-to-v5.mdx#controller-state) | changed | A controller keeps data in a field. It stays one per request, with `{ scope: "request" }` |
 | [`empty-get`](../prologue/migrate-to-v5.mdx#empty-get) | blocked, changed | A GET can return `undefined` (404 in v4, 204 in v5) or `null`. `changed` when it returns `any`, so nobody can tell |
@@ -356,7 +357,7 @@ Each rule links to its fix.
 | [`event-options`](../prologue/migrate-to-v5.mdx#event-options) | blocked | Events use what v5 does not have: `@When()`, `@OnEvents()`, an option other than `priority`, a method other than `emit()` |
 | [`express-guard`](../prologue/migrate-to-v5.mdx#express-guard) | blocked | A guard reads Express's request, refuses with an error of its own, or returns `any`. v5 lets a request through only on `true`, v4 also on `1` or a `GuardResult` that allows. Return `details.isStaff === true` |
 | [`express-interceptor`](../prologue/migrate-to-v5.mdx#express-interceptor) | blocked, changed | An interceptor reads v4's context, or would [answer differently in v5](#interceptors), or its order is not clear. `changed` when it catches errors and throws them again, or when it no longer sees the callers a guard refuses |
-| [`express-middleware`](../prologue/migrate-to-v5.mdx#express-middleware) | blocked, changed | Express middleware on a route or the application, which v5 does not run. **If it counts as authentication, as that of a package `upgrade` does not know does, v5 needs an `Authenticator` in its place.** `changed` for helmet and CORS turned on by a preset or `security()`, which `upgrade` replaces |
+| [`express-middleware`](../prologue/migrate-to-v5.mdx#express-middleware) | blocked, changed | Express middleware on a route or the application, which v5 does not run. **If it counts as authentication, as that of a package `upgrade` does not know does, v5 needs an `Authenticator` in its place.** `changed` for helmet and CORS turned on by a preset or `security()`, which `upgrade` replaces, but not for a RegExp as CORS `origin`, which is blocked |
 | [`express-response`](../prologue/migrate-to-v5.mdx#express-response) | blocked | A handler takes `@request()`, `@response()`, `@next()`, or a parameter with no decorator. The fix writes out the `Response` that keeps its headers, cookies or redirect |
 | [`guard-status`](../prologue/migrate-to-v5.mdx#guard-status) | changed | An anonymous caller got 403 and will get 401, a guard throws, or a route's guard ran before one of the controller |
 | [`legacy-decorators`](../prologue/migrate-to-v5.mdx#legacy-decorators) | changed | Decorators of v4 or of another library keep `experimentalDecorators` in `tsconfig.json` |

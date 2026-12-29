@@ -224,6 +224,8 @@ Changed once the application moves: v4's class is no longer used. Delete it, kee
 
 Changed. v4 reads a body only when `parse()` or a preset says so. v5 reads the body where a route has a body schema. Nothing to do if it should be read.
 
+Changed too where the two limits differ. v4 has a limit for JSON and one for forms; v5 has one, `maxBodySize`. `upgrade` writes the larger and reports it when they differ. Lower it in `createApp()`, or set `maxBodySize` on single routes. See [Body size and uploads](../framework/routes.mdx#body-size-and-uploads).
+
 A body schema checks JSON, forms, multipart and text. A route that wants raw bytes has no body schema and reads `body`.
 
 ### class-schema
@@ -313,11 +315,12 @@ A rate limit on a single route can stay until the v5 route has its own:
 
 `morgan` or `pino-http` on a route takes the same steps, with `requestLog()`.
 
-**helmet and CORS** passed to `Middleware.add()` are blocked too, since their options are not read. Accept them by name, and add [`secureHeaders()` and `cors()`](../framework/middleware.mdx#cors-and-security-headers) yourself. Where a preset or `security()` turns them on, they are changed, and `upgrade` writes the two:
+**helmet and CORS** passed to `Middleware.add()` are blocked too, since their options are not read. Accept them by name, and add [`secureHeaders()` and `cors()`](../framework/middleware.mdx#cors-and-security-headers) yourself. Where a preset or `security()` turns them on, they are changed, and `upgrade` writes the two, except for a RegExp as `origin`:
 
 - `secureHeaders()` sends four headers. Give it a value for others, such as `contentSecurityPolicy: {}` for helmet's policy.
 - Where your code names no origin, as with the preset `api`, `upgrade` writes no `cors()`. If a page of another website calls your API, name it in `cors({ origin })`.
 - `cors({ origin: "*" })` stands where your code allows every website, or has the preset `relaxed` or `development`. Every website can then read the answers, without cookies. Name your own websites, unless the API is public. If your pages send cookies, use `cors({ origin: "https://app.example.com", credentials: true })`.
+- `cors()` of v5 takes no RegExp as `origin`. Write a function: `cors({ origin: (origin) => /\.example\.com$/.test(origin) })`. The finding is blocked and prints the function for your code, also for a list with a RegExp in it. Run `upgrade` again with `--without cors`, then add that `cors()` to the `middleware` of `createApp()`.
 - `cors()` is left out if the `cors` package is not installed, since v4 sent no header either. Without `helmet`, v4 sent none of its headers, and the finding says so.
 - A `createApp()` you already have must have them in its `middleware`. If it does not, the finding is blocked: add what it names.
 
