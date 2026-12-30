@@ -122,7 +122,7 @@ First what is missing, then what v5 does another way. The last column is what to
 | Health checks: `addHealthCheck()`, `IHealthCheck`, `registry.checkHealth()` | No | A [`public: true`](./guards.mdx#deny-by-default) route that asks your providers, and answers 503 when one fails |
 | Gateway and service calls: `createProxy()`, `ServiceProxy`, `ServiceClient`, `ServiceDiscovery`, `CircuitBreaker` | No | A proxy, and `fetch()` with a timeout. `@expressots/adapter-express` has them only [beside v4](../prologue/beside-v4.mdx): with v5's core alone it does not load |
 | `awsLambdaAdapter`, `vercelAdapter`, `RabbitMQConsumer` | No | [`app.handler`](./application.mdx#createapp) takes a `Request` and returns a `Response`. For a queue, its own library in a provider |
-| `InMemoryDBProvider`, `BaseRepository`, `@Entity` | No | A provider with a `Map`, or v4's: imported from `@expressots/compat`, it works in v5 too |
+| `InMemoryDBProvider`, `BaseRepository`, `@Entity` | No | A provider with a `Map`, or v4's from `@expressots/compat`, which works in v5 too. `@Entity` classes need `experimentalDecorators` |
 | `Logger`: levels, files, redaction | No | `console`, or [the library you like](./middleware.mdx#logs-in-production). v4's works in v5 too, from `@expressots/compat` |
 | Event options: `retry`, `timeout`, `errorHandler`; `@When`, `@OnEvents`, `EventRecorder` | No | [Do it in `handle()`](../prologue/migrate-to-v5.mdx#event-options), with one handler for each event. `@onEvent` has only `priority` |
 | Test helpers: `createMock`, `snapshotRequest`, `loadTest`, `createTestDatabase`, matchers | No | Those of your test runner, and a load testing tool. [`createTestApp(app)`](./testing.mdx) stays |
