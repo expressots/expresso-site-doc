@@ -119,12 +119,23 @@ First what is missing, then what v5 does another way. The last column is what to
 | Custom scopes, `@provideInScope` | No | `@provideSingleton()`, with the id of the tenant or user in each call |
 | Built-in interceptors, such as `TimeoutInterceptor` | No | [`requestLog()`](./middleware.mdx#request-log), or [your own interceptor](./interceptors-events.mdx#interceptors) |
 | `@injectHttpContext`, `getHttpContext()` | No | Pass what a service needs from the handler |
+| Health checks: `addHealthCheck()`, `IHealthCheck`, `registry.checkHealth()` | No | A [`public: true`](./guards.mdx#deny-by-default) route that asks your providers, and answers 503 when one fails |
+| Gateway and service calls: `createProxy()`, `ServiceProxy`, `ServiceClient`, `ServiceDiscovery`, `CircuitBreaker` | No | A proxy, and `fetch()` with a timeout. `@expressots/adapter-express` has them only [beside v4](../prologue/beside-v4.mdx): with v5's core alone it does not load |
+| `awsLambdaAdapter`, `vercelAdapter`, `RabbitMQConsumer` | No | [`app.handler`](./application.mdx#createapp) takes a `Request` and returns a `Response`. For a queue, its own library in a provider |
+| `InMemoryDBProvider`, `BaseRepository`, `@Entity` | No | A provider with a `Map`, or v4's: imported from `@expressots/compat`, it works in v5 too |
+| `Logger`: levels, files, redaction | No | `console`, or [the library you like](./middleware.mdx#logs-in-production). v4's works in v5 too, from `@expressots/compat` |
+| Event options: `retry`, `timeout`, `errorHandler`; `@When`, `@OnEvents`, `EventRecorder` | No | [Do it in `handle()`](../prologue/migrate-to-v5.mdx#event-options), with one handler for each event. `@onEvent` has only `priority` |
+| Test helpers: `createMock`, `snapshotRequest`, `loadTest`, `createTestDatabase`, matchers | No | Those of your test runner, and a load testing tool. [`createTestApp(app)`](./testing.mdx) stays |
 | `@RequireOwnership` | Another way | [Compare the owner](./guards.mdx#ownership) in the use case |
 | `@Version` | Another way | The version in the path: `@controller("/v1/users")` |
 | `@FileUpload` | Another way | A file is a [field of the body](./routes.mdx#body-size-and-uploads), checked with `z.file()` |
 | `@StreamResponse` | Another way | Return a `ReadableStream`, or a `Response` with one |
 | `@Catch`, `@UseFilters`: exception filters | Another way | `throw new AppError(message, status)`, or catch in an [interceptor](./interceptors-events.mdx#interceptors) |
 | `@multiInject`, `@named`, `@tagged` | Another way | A class for each, or one class that holds the list |
+| Roles that include others: `permissionHierarchy`, `isInRole()` | Another way | [`authenticate()`](./guards.mdx#who-is-calling) returns every role: `["admin", "user"]` |
+| class-validator classes, `@Validate`, validator adapters | Another way | A [schema](./routes.mdx#route-options) from zod, valibot or another Standard Schema library |
+| Patterns in a path: `Patterns`, `pattern()` | Another way | `/:id`, checked by the route's `params` schema. A wrong one answers 400, not 404 |
+| Middleware presets, conditions and paths: `applyPreset()`, `when()` | Another way | List [`middleware`](./middleware.mdx) in `createApp()` or on a route. A condition goes inside your own |
 
 A v4 application keeps these with [`@expressots/compat`](../compat/index.mdx), v4's API on 5.0. The exception is custom scopes, which [stop the start](../prologue/upgrade_to_v5.mdx#custom-scopes-stop-the-start) there too. You can also [run v4 beside v5](../prologue/beside-v4.mdx) and move route by route.
 
