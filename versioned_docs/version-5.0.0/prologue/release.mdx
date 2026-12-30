@@ -25,7 +25,31 @@ The first release of v5. Read [Upgrade from 4.x to 5.0](./upgrade_to_v5.mdx) bef
 - **Node.js 22 or later** is required.
 - **`@expressots/auth`** is not on npm yet: see [Sign-in](../framework/sign-in.mdx).
 
-4.x is still maintained. Its newest release is 4.6.4.
+4.x is still maintained. Its newest release is 4.6.5.
+
+## 4.6.5 (2026-12-30) {#465}
+
+Corrections to 4.6.4. Read [Upgrading from 4.6.4 to 4.6.5](../compat/upgrade_guide.mdx#upgrading-from-464-to-465) first: it lists what can change in a running application. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.5).
+
+- **[Security advisories](../compat/upgrade_guide.mdx#security-advisories-for-465):** one new, and two older ones that name 4.6.5 as the corrected version now. Read them: for one, updating is not enough.
+
+What can change in a running application:
+
+- **[Sessions](/docs/4.x/features/middleware#session):** an application with `session()` of the type `cookie` or `store` does not start with a blank secret, an empty list or a blank first entry. The type `cookie` does not start without a secret either. The type `store` without `secret` starts as before, with a warning. The error is [`EXP4023`](/docs/4.x/errors/codes/exp4023). A list in `secret` works for the type `cookie`, too: the first secret signs, all are accepted.
+- **[Static files](/docs/4.x/features/middleware#static-headers):** `headers` and `cacheControl` of `static()` had no effect and have one now.
+- **[View debugger](/docs/4.x/features/render#view-debugger):** when neither `debug` nor `NODE_ENV` is set, `/__views` answers only requests from the same machine. Set `NODE_ENV=production` on every server: that turns it off.
+- **[Views in several folders](../compat/features/render.mdx#views-folders):** every folder of a list in `viewsDir` is searched, for every engine.
+- **[XML, CSV and YAML](../compat/features/content-negotiation.mdx#built-in-formatters):** the options of `@XmlOptions`, `@CsvOptions`, `@YamlOptions` and `formatDefaults` had no effect and have one now. YAML answers are complete, also with lists inside lists and objects. When your own formatter or a `transform` throws, the answer is a 500.
+- **[Errors of async middleware](/docs/4.x/features/middleware#async-middleware-errors)** are answered however the middleware is given: as a function, a class or an instance, and inside `use()`, `when()`, `unless()`, `combine()`, `sequence()` and `timeout()`.
+- **[Conditions](/docs/4.x/features/middleware#async-conditions)** of `when()` and `addConditional()` that return a promise now decide. Before, the middleware always ran.
+- **[Connections on Node.js](/docs/4.x/guides/micro-runtime#limits-of-a-connection):** at most 64 requests of one connection start in one turn. A connection that has more than 16 MiB of finished answers waiting is closed, and a warning says so once.
+- **[`ServiceProxy`](/docs/4.x/guides/micro-api#gateway)** no longer copies the headers with which a service describes its own connection.
+
+On the command line:
+
+- **`check`, `build` and the other commands that read `expressots.config.ts`** work with a global installation and with TypeScript 7.
+- **Commands and servers** always end on Node.js 24 and 26.
+- **[`expressots upgrade`](../cli/upgrade.mdx):** the upload handler that it prints refuses what is not one file.
 
 ## 4.6.4 (2026-12-27) {#464}
 
