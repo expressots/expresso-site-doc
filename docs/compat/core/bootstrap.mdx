@@ -317,7 +317,9 @@ skipFileLoading: true;
 
 ### Type-Safe Configuration
 
-In a v4 project, generate type-safe configuration with full TypeScript inference. A v5 project uses [`defineEnv()`](../../framework/environment.mdx) instead:
+A v5 project uses [`defineEnv()`](../../framework/environment.mdx). It reads no file: `expressots dev` and Bun read `.env`, and `node` needs [`--env-file-if-exists=.env`](../../framework/environment.mdx#where-the-variables-come-from).
+
+In a v4 project, generate type-safe configuration with full TypeScript inference:
 
 ```bash
 expressots generate config <name>

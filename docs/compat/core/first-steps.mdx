@@ -111,6 +111,8 @@ curl localhost:3000/api/users -H "authorization: Bearer $MEMBER_TOKEN"
 
 Every route needs a caller, unless it says `{ public: true }`.
 
+Node reads no `.env` by itself. The scripts `dev` and `prod` of the project start it with `--env-file-if-exists=.env`. `expressots dev` and Bun read the file too. If you start `node` yourself, [add that option](../../framework/environment.mdx#where-the-variables-come-from).
+
 ## Add a route
 
 ```bash

@@ -70,7 +70,7 @@ const test = await createTestApp(app, {
 
 ## Set variables
 
-[`defineEnv()`](./environment.mdx) reads the variables when the test imports the application, before `createTestApp()` runs. Give those with no default a value at the top of `jest.config.ts`, as the template does:
+[`defineEnv()`](./environment.mdx) reads the variables when the test imports the application, before `createTestApp()` runs. Jest runs on Node, which reads no `.env` by itself. Give those with no default a value at the top of `jest.config.ts`, as the template does:
 
 ```ts title="jest.config.ts"
 import { randomBytes } from "node:crypto";
