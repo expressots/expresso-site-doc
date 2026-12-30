@@ -9,11 +9,23 @@ import TabItem from "@theme/TabItem";
 
 # Release Notes
 
-See the [upgrade guide](../compat/upgrade_guide.mdx) for migration instructions.
+To move a project, see [Upgrade from 4.x to 5.0](./upgrade_to_v5.mdx) or the [upgrade guide from v3 to v4](../compat/upgrade_guide.mdx).
 
-:::tip v4.0.0 is now available
-**v4.0.0 is officially released.** Install with `npm install @expressots/core` or scaffold a new project with `npx @expressots/cli new my-app`.
+:::tip v5.0.0 is now available
+**v5.0.0 is officially released.** Install with `npm install @expressots/core` or scaffold a new project with `npx @expressots/cli new my-app`.
 :::
+
+## 5.0.0 (2026-12-30) {#500}
+
+The first release of v5. Read [Upgrade from 4.x to 5.0](./upgrade_to_v5.mdx) before you update a project on 4.x. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v5.0.0).
+
+- **`@expressots/core` is the [v5 API](../framework/overview.mdx).** The API of 4.x goes on as [`@expressots/compat`](../compat/index.mdx).
+- **[`expressots new`](../cli/new.mdx) writes a v5 project.** With `--compat` it writes one with the API of 4.x.
+- **[`expressots upgrade`](./migrate-to-v5.mdx)** moves a project to the v5 API module by module.
+- **Node.js 22 or later** is required.
+- **`@expressots/auth`** is not on npm yet: see [Sign-in](../framework/sign-in.mdx).
+
+4.x is still maintained. Its newest release is 4.6.4.
 
 ## 4.6.4 (2026-12-27) {#464}
 
@@ -70,7 +82,7 @@ New:
 - **`createTestApp()` closes what the application opened**, with [`shutdown: true`](../compat/features/testing.mdx#closing-what-the-application-opened).
 - **More errors say who asked, why and how to fix it**: [`EXP1002`](../errors/codes/exp1002.mdx), [`EXP1013`](../errors/codes/exp1013.mdx), [`EXP4015`](../errors/codes/exp4015.mdx) and, in the v5 preview, [`EXP4016`](../errors/codes/exp4016.mdx).
 - **[`EXP4017`](../errors/codes/exp4017.mdx) names interceptor options that have no effect**, at the start and in `expressots check`.
-- **[`authenticate`](../framework/guards.mdx#who-is-calling) takes a function** in the v5 preview, not only a class. 5.0 will take only a class, so [write a class](../framework/guards.mdx#who-is-calling).
+- **[`authenticate`](../framework/guards.mdx#who-is-calling) takes a function** in the v5 preview, not only a class. 5.0 takes only a class, so [write a class](../framework/guards.mdx#who-is-calling).
 - **[Images](../cli/containerize.mdx#what-is-in-the-image) and pipelines use Node 24**, unless `engines.node` rules it out, and production images have no npm.
 - **[Pipelines](../cli/cicd.mdx#image-scan) scan the pushed image** on every platform.
 - **[Cloudflare projects](../compat/guides/micro-api.mdx#cloudflare-workers) have a `test:coverage`** that works inside workerd.

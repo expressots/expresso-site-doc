@@ -97,7 +97,7 @@ A limit in the decorator wins over the global one of the same name:
 @FileUpload({ fieldName: "video" }, { limits: { fileSize: 500 * 1024 * 1024 } })
 ```
 
-Only `limits` count. `destination` has no effect on `@FileUpload()` in v4, so give the decorator its own `dest` or `storage`. 5.0 will use it.
+Only `limits` count. `destination` has no effect on `@FileUpload()` in v4, so give the decorator its own `dest` or `storage`.
 
 ## Errors
 
