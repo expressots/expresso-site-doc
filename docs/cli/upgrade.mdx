@@ -211,7 +211,7 @@ Return a role for each kind in `authenticate()`, and put `requireRoles()` on the
 
 ```bash
 expressots upgrade --write
-npm install     # or the command that it prints
+# now run the install command that it prints
 npm test
 ```
 
@@ -244,13 +244,15 @@ The first line keeps v4's API under the name `@expressots/core`. The report says
 
 v4's form of `AppError` needs it too: `new AppError(message, status, service)`, and statics such as `AppError.notFound()`. While one is left, `@expressots/compat` stays installed, and a note names its line. Write v5's form, `new AppError(message, status, { errorCode, details })`.
 
-The run that moves the last v4 code writes the second line, changes the imports, and takes out v4's packages that nothing uses. Then install with the command it prints:
+The run that moves the last v4 code writes the second line, changes the imports, and takes out v4's packages that nothing uses. Then run the install command it prints. With npm that is:
 
 ```bash
 npm install "@expressots/core@^5.0.0"
 ```
 
-:::caution Not a plain `npm install`
+With pnpm, Yarn or Bun it is their plain `install`.
+
+:::caution With npm, not a plain `npm install`
 After that last run, a plain `npm install` keeps the compat package in the place of core, because both have a version 5. Your files do not compile until the right one is installed. [`expressots check`](./check.mdx#wiring-mistakes) then fails with [EXP4022](../errors/codes/exp4022.mdx), which has the command too.
 :::
 
@@ -456,7 +458,7 @@ Shortened, one finding and one change of several:
 | `changes[].edits` | Whole lines: `line` is the v4 line, `old` what goes (empty where lines are only added before it), `new` what comes |
 | `changes[].created` | `true` for a file that is not there yet |
 | `written` | With `--write`: the files written. Empty when none changed |
-| `next` | The commands to run next: `upgrade --write` when a module is ready, else `upgrade` again once the blocked findings are fixed. After a write, `npm install` if `package.json` changed, then `upgrade --write` again if something is still blocked. Empty when there is nothing to do |
+| `next` | The commands to run next: `upgrade --write` when a module is ready, else `upgrade` again once the blocked findings are fixed. After a write, the install command if `package.json` changed, then `upgrade --write` again if something is still blocked. Empty when there is nothing to do |
 
 When the command cannot run, the object is `{"ok":false,"error":{"name":"UpgradeError","message":"…","fix":"…"}}` and the exit status is 2.
 

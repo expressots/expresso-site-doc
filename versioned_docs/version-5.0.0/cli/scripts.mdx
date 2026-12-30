@@ -39,7 +39,7 @@ Pass one or more script names to run them in sequence:
 expressots scripts check test build
 ```
 
-Unknown names are reported and skipped, and the rest still run. A script that fails does not stop the next one, and `expressots scripts` still exits with 0. In a pipeline, call your package manager instead.
+Unknown names are reported and skipped, and a script that fails does not stop the next one. The exit code is that of the first script that failed, and 1 for a name that `package.json` does not have, so the command also works in a pipeline.
 
 ## Package manager detection
 
@@ -51,10 +51,7 @@ The CLI runs `<pm> run <script>` for each entry, where `<pm>` is detected from t
 | `yarn.lock`          | `yarn run`   |
 | `pnpm-lock.yaml`     | `pnpm run`   |
 | `bun.lock`, `bun.lockb` | `bun run` |
-
-:::caution Lockfile required
-`expressots scripts` requires a lockfile to choose a runner. If none is present, install dependencies first (`npm install`, `yarn`, `pnpm install` or `bun install`), which creates the lockfile.
-:::
+| none | `npm run` |
 
 ## Why use it
 

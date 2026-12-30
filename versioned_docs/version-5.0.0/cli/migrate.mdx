@@ -80,7 +80,7 @@ migration/
 └── railway.json               # Railway service config
 ```
 
-To Fly.io, it is `fly.toml` in place of `railway.json`, and no `env-mapping.md`. To Render, it is `render.yaml`, `env-mapping.md` and the checklist, with no script. Every move has a `MIGRATION_CHECKLIST.md`.
+To Fly.io, it is `fly.toml` in place of `railway.json`, and no `env-mapping.md`. To Render, it is `render.yaml`, `env-mapping.md` and the checklist, with no script. Every move has a `MIGRATION_CHECKLIST.md`. For Railway, the command that installs its CLI names the version that the [pipelines](./cicd.mdx) install.
 
 `init` and `generate` write the files that are missing and keep those that exist. `--force` writes them again, and your changes in them are lost.
 

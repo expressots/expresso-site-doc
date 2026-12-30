@@ -24,7 +24,7 @@ expressots studio [options]
 | ---------------- | ----- | -------------------- | ------------------------------------------------- |
 | `--port`         | `-p`  | `3333`               | UI port.                                          |
 | `--agent-port`   | `-a`  | `3334`               | Agent WebSocket port. Must match `EXPRESSOTS_STUDIO_PORT` if set. |
-| `--src`          |       | `./src`              | No effect: Studio takes the routes from the running application. |
+| `--src`          |       | (none)               | No effect: Studio takes the routes from the running application. Still accepted, with a warning; remove it. |
 | `--no-browser`   |       | `false`              | Don't open the browser automatically.             |
 
 ## Examples
@@ -51,7 +51,7 @@ Start its Studio with both ports, and set the agent URL in Studio's Settings to 
 npx expressots-studio start --agent-port 3335 --port 3343
 ```
 
-Without a port of its own, the second application runs on without Studio, and says so in its log.
+If the port is taken, the application runs on without Studio and does not wait for it. One line in its log says so.
 
 ## Prerequisites
 

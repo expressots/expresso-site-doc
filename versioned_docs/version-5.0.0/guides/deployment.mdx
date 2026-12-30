@@ -61,9 +61,7 @@ This emits, in your project root:
   the build, and the env files, `.dev.vars`, `*.pem` and `*.key` of every
   folder. Of the registry settings, such as `.npmrc`, it lets in
   [only what the install reads](../cli/containerize.mdx#registry-tokens).
-  The development image has rules of its own for env files: see
-  [Variables and env files](#variables-and-env-files). A certificate that
-  the application reads
+  A certificate that the application reads
   [needs a line of its own](../cli/containerize.mdx#what-is-in-the-image),
   `!certs/ca.pem`.
 
@@ -236,8 +234,8 @@ Common customizations:
 ## Variables and env files
 
 Give the container its variables when it starts: from Compose,
-Kubernetes Secrets or the dashboard of your platform. The images of
-production and staging have no env file.
+Kubernetes Secrets or the dashboard of your platform. No image has a
+`.env` or `.env.*` file with your values.
 
 If your `main.ts` passes `envFileConfig` to `bootstrap()`, set
 [`skipFileLoading`](../compat/core/bootstrap.mdx) for the environments that run
@@ -256,47 +254,30 @@ bootstrap(App, {
 
 ### Which env files an image has
 
-| Image | Without `envFileConfig` | With `envFileConfig` |
-| --- | --- | --- |
-| Production and staging | None | None |
-| Development | `.env.example` | Also `.env`, `.env.local`, and the file of development with its `.local` |
-
-- **Production and staging** get only the build output, `node_modules`
-  and `package.json` from the build stage.
-- **Subfolders:** the patterns for `.env` and `.env.*` in the ignore files
-  apply to every folder. `config/.env.local` is in no image, unless
-  `bootstrap()` names it for development.
-- **Other names:** a file such as `config/dev.env` stays out of the
-  development image only when `bootstrap()` names it for another
-  environment. Otherwise, add a line for it.
+- **Production and staging:** none. They get only the build output,
+  `node_modules` and `package.json` from the build stage.
+- **Development:** `.env.example` alone. The Compose file of development
+  [gives the application its env files](../cli/containerize.mdx#the-development-image)
+  when it starts, if `main.ts` passes `envFileConfig`.
 - **`skipFileLoading: true`**, written exactly so in `main.ts`, counts as
   without `envFileConfig`. The command does not evaluate an expression
   such as the one above.
+- **Subfolders:** the patterns for `.env` and `.env.*` in `.dockerignore`
+  apply to every folder, so `config/.env.local` is in no image.
+- **Other names:** a file such as `config/dev.env` stays out of the
+  development image when `bootstrap()` names it. Otherwise, add a line for
+  it to `.dockerignore`.
 
-### An image without any env file
+A development image from an earlier version can hold env files. Write its
+files again with `expressots containerize docker development --force`, which
+loses your changes in them, and build the image again.
 
-For the development image:
+To keep `.env.example` out of the development image too, add this as the
+last line of `.dockerignore`:
 
-1. With `envFileConfig`, write `skipFileLoading: true` in `main.ts`. It
-   applies outside the container too, so set the variables in your shell
-   there.
-2. If the Docker files exist already, write them again:
-   `expressots containerize docker development --force`. This also removes
-   `Dockerfile.development.dockerignore`, which Docker would read in place
-   of `.dockerignore`. Your changes in the files are lost.
-3. To keep `.env.example` out too, add this as the last line of
-   `.dockerignore`:
-
-   ```text title=".dockerignore"
-   **/.env*
-   ```
-
-   It covers every folder. An env file with another name, such as
-   `config/dev.env`, needs a line of its own.
-
-The line alone is not enough with `envFileConfig`: the development
-Dockerfile copies the env files by name, and its build stops when one is
-left out.
+```text title=".dockerignore"
+**/.env*
+```
 
 ## Troubleshooting
 
