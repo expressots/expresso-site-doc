@@ -372,10 +372,13 @@ To move an upload, write the route for v5 by hand, in a `createModule([...])` th
 ```ts
 @POST("/avatar", { maxBodySize: 5 * 1024 * 1024 })
 upload({ body }: { body: unknown }) {
-  const { avatar } = body as { avatar: File };
+  const { avatar } = (body ?? {}) as { avatar?: unknown };
+  if (!(avatar instanceof File)) throw new AppError("Send one file as avatar", 400);
   return { size: avatar.size };
 }
 ```
+
+The check is there because the field can also be text, a list when it was sent more than once, or missing.
 
 The limit is for the whole form. Without it, the limit is the `maxBodySize` of `createApp()`, or 1 MiB. A larger form is a 413. See [Body size and uploads](./routes.mdx#body-size-and-uploads).
 

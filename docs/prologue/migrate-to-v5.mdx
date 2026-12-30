@@ -330,6 +330,8 @@ Blocked. A handler takes `@response()`, `@next()` or Express's `@request()`. Ret
 
 To keep headers, a file name, a cookie or a redirect, return `new Response(body, { status, headers })`. The finding writes it out for your handler. Do this last, right before `upgrade --write`: v4 does not send a `Response` as it is.
 
+v5 has no session of its own. Keep controllers that read `req.session` on v4, in a module of their own, or keep the state in a service, by the caller's id.
+
 ### guard-status
 
 Changed. An anonymous caller whom a guard refused with 403 gets 401. So does one who reached a handler that takes the caller, on a route whose guards do not ask for one. The finding says which callers got 403 with 4.x, and which with `@expressots/compat` 5.
@@ -395,6 +397,8 @@ upload({ body }: Input<typeof Upload>): { size: number } {
 ```
 
 The limit is for the whole form, so set it a little above v4's `limits.fileSize`, which is for each file. Without it, the limit is the `maxBodySize` of `createApp()`, or 1 MiB. A larger form is a 413. See [Body size and uploads](../framework/routes.mdx#body-size-and-uploads).
+
+For a limit for one file, check `body.avatar.size` in the handler. v4 refuses files in other fields, v5 does not.
 
 ### param-type
 
@@ -499,7 +503,7 @@ If a test makes a value itself, such as a random secret, make it there too, and 
 
 Where the config is JSON, or Vitest's, the finding names a file for `setupFiles` instead.
 
-**A test of both halves** starts both as `main.ts` does, and uses `fetch`. The last run asks you to take `fallback` out of it:
+**A test of both halves** starts both as `main.ts` does, and uses `fetch`:
 
 ```ts title="test/both.spec.ts"
 import type { AddressInfo } from "node:net";
@@ -518,3 +522,5 @@ it("answers from both", async () => {
   expect((await fetch(`${at}/api/orders`)).status).toBe(200); // still on v4
 });
 ```
+
+Before the last run, take `fallback` and v4's `App` out of tests that start both halves. `upgrade` blocks until they are gone.

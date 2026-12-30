@@ -181,6 +181,8 @@ try {
 
 `upgrade` reports such a `catch` as `changed`, because its code now runs for the handler's errors too. It blocks one that returns, throws another error or calls `next.handle()` again. It also blocks a second `next.handle()`, a `throw` after it, a `finally` block left with `return` or `throw`, and a change to the value. Give an error of your own code a `try` of its own, without `next.handle()` in it.
 
+If an interceptor reads the context, take that out first, run `expressots upgrade --write`, then put it back with `context.request` and `context.route`. Set headers of the answer in a middleware.
+
 `upgrade` cannot see a call after `next.handle()` that fails by itself, such as an awaited save, or a helper that changes the value. v4 drops that error, and has sent the answer before the change. v5 sends both.
 
 v4 runs interceptors before the guards, v5 after them: a caller the guard refuses no longer reaches the interceptor. `express-interceptor` names each such route as `changed`. See [The order of guards and interceptors](../prologue/migrate-to-v5.mdx#the-order-of-guards-and-interceptors).
