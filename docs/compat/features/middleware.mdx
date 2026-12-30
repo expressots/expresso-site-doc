@@ -193,7 +193,7 @@ this.Middleware.static({
 
 A header that cannot be sent stops the start with [EXP4006](../../errors/codes/exp4006.mdx), which names it. `directoryListing` has no effect; add `serve-index` with `this.Middleware.add()`.
 
-`spa: true` sends the index file for what neither a file nor a controller's route answers. It is only for GET and HEAD requests that accept HTML, and only below `prefix` when there is one. Anything else gets the 404: another method, a path outside `prefix`, and a client that prefers JSON, as axios does by default. Each prefix can have an index file of its own. Give them as a list, in one call:
+`spa: true` sends the index file for what neither a file nor a controller's route answers. It is only for GET and HEAD requests that accept HTML, and only below `prefix` when there is one. Anything else gets the 404: another method, a path outside `prefix`, and a client that prefers JSON, as axios does by default. Each prefix can have an index file of its own:
 
 ```typescript
 this.Middleware.static([
@@ -590,16 +590,18 @@ this.Middleware.add(new RateMiddleware("day"));    // RateMiddleware (2)
 
 The second one is called `name (2)` in the [pipeline](#view-middleware-pipeline), in Studio and for `this.Middleware.remove("RateMiddleware (2)")`.
 
-Three things run only once. The log has a warning for each:
+Four things run only once. The log has a warning for each:
 
 - **The very same function or instance**, added again for the same path, or again without a path. The other middleware of its entry run.
-- **A second `parse()`, `security()`, `compress()`, `session()`, `logger()` or `static()`.** It adds nothing, and its options have no effect. Give all options in one call. For what a preset sets up, give them in the overrides:
+- **A second `parse()`, `security()`, `compress()`, `session()` or `logger()`.** It adds nothing, and its options have no effect. Give all options in one call. For what a preset sets up, give them in the overrides:
 
   ```typescript
   this.Middleware.applyPreset("api", {
       security: { cors: { origin: "https://myapp.com" } },
   });
   ```
+
+- **A second `static()` without a `prefix`**, or a second index file of `spa` for the same `prefix`. Calls with different prefixes all stay.
 
 - **A second upload handler of multer**, without a path or for the same path. The body of a request can be read only once. Handlers for different paths all stay:
 

@@ -64,7 +64,7 @@ The second argument, `ctx`, holds what the request does not:
 | `ctx.query` | The query string as an object. A key given more than once is an array of its values; brackets have no meaning |
 | `ctx.url` | The request's URL, parsed |
 | `ctx.env` | The runtime's bindings: a Worker's `env`. Type it with `micro<Env>()` |
-| `ctx.waitUntil(promise)` | Keeps work running after the response, where the runtime allows it |
+| `ctx.waitUntil(promise)` | Keeps work running after the response, where the runtime allows it. If the work needs the body, [begin to read it before the handler answers](../framework/middleware.mdx#read-the-body-after-the-answer) |
 | `ctx.body()` | Reads the body once and parses it by its `Content-Type`: JSON, a form (an object; a repeated field becomes an array; a file a `File`), text, or bytes (`Uint8Array`). `undefined` when there is no body. You can keep its promise and await something else first: a body that cannot be read is answered when you await it |
 | `ctx.state` | Values a middleware leaves for the handlers after it |
 | `ctx.clientAddress` | The caller's IP address where [`serve()`](#running-it) runs the application: on Node, Bun and Deno. `undefined` in an exported handler and on Workers. Behind a proxy, set [`trustProxy`](#behind-a-proxy) |

@@ -152,7 +152,7 @@ export class LogAnalyticsHandler implements IEventHandler<UserCreatedEvent> {
 ### Priority Rules
 
 -   Lower numbers execute first
--   Handlers without priority default to `0`
+-   Handlers without a priority have `100`
 -   Handlers with the same priority execute in registration order
 
 ## Conditional Handlers
