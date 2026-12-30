@@ -454,7 +454,7 @@ app.listen(3000);
 | What happens | Answer |
 | --- | --- |
 | The path cannot be passed on | 400 |
-| The service cannot be reached | 502 |
+| The service cannot be reached, or the connection is cut | 502 |
 | Nothing arrives for `timeout` ms, before the answer or in the middle of it | 504 |
 | The circuit breaker is open | 503 |
 
@@ -513,7 +513,9 @@ export const handler = awsLambdaAdapter(app);
 service: my-micro-service
 provider:
     name: aws
-    runtime: nodejs20.x
+    runtime: nodejs22.x
+    httpApi:
+        payload: "1.0"
 
 functions:
     api:
@@ -522,9 +524,19 @@ functions:
             - httpApi: "*"
 ```
 
+The adapter reads payload format 1.0, which API Gateway's REST APIs send too. An `httpApi` sends 2.0 unless you set `payload`.
+
+#### The caller's address
+
+`req.ip` is the address the platform reports: `requestContext.identity.sourceIp` on Lambda, `cf-connecting-ip` on [Cloudflare Workers](#cloudflare-workers). Behind an Application Load Balancer, whose event names no address, it is `undefined`. `X-Forwarded-For` counts only when Express's `trust proxy` is set. `req.protocol` is `https` behind API Gateway, the listener's protocol behind a load balancer, and that of the request's URL on Workers.
+
+#### Header names
+
+`req.headers` has every name in lower case, as on a server, also where API Gateway hands names on as the caller wrote them. On Lambda the caller's spelling, such as `req.headers.Authorization`, still reads and writes the same value, but `Object.keys()` and copies have the lower-case name only. To remove a header, delete the lower-case name.
+
 #### Body, base64, and binary content types
 
-The Lambda adapter handles request and response bodies according to API Gateway / ALB / Function URL conventions:
+The Lambda adapter handles request and response bodies according to API Gateway / ALB conventions:
 
 | Direction | Behaviour                                                                                                                                                                                                                                                |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -546,7 +558,7 @@ export const handler = awsLambdaAdapter(app, {
 });
 ```
 
-Make sure your API Gateway or Function URL configuration **also** lists these types as binary media types, otherwise the gateway will mangle the response.
+Make sure your API Gateway configuration **also** lists these types as binary media types, otherwise the gateway will mangle the response.
 
 #### Content type of an answer
 
@@ -748,9 +760,9 @@ export default cloudflareAdapter(app, {
 
 :::warning Express body-parsing middleware does not work on this target
 
-The adapter hands Express a mock request object rather than a `Readable` stream, so anything that reads the body as a stream fails: `express.json()`, `express.urlencoded()`, `express.text()`, `express.raw()`, `multer()`, `compression()`.
+The adapter parses the body itself and hands Express a mock request object rather than a `Readable` stream. Inside a router, `express.json()`, `express.urlencoded()`, `express.text()` and `express.raw()` do nothing: `req.body` stays as the adapter parsed it. On the application itself they are refused at startup. `multer()` does not work in either place, nor does `compression()`.
 
-`micro()`'s built-in parsers stand down automatically when a serverless adapter is attached, so the default `micro()` config works unchanged. Registering one of these explicitly throws at `wrangler dev` startup rather than returning 500 on every request:
+`micro()`'s built-in parsers stand down automatically when a serverless adapter is attached, so the default `micro()` config works unchanged. Registering one of these on the application throws at `wrangler dev` startup rather than returning 500 on every request:
 
 ```
 cloudflareAdapter: express.json() cannot be used on this runtime.

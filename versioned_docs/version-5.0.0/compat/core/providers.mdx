@@ -423,7 +423,7 @@ ExpressoTS ships these providers out of the box (source `"builtin"`):
 this.Provider.register(InMemoryDBProvider, Scope.Singleton);
 ```
 
-Without `Scope.Singleton`, every class that injects it gets a database of its own.
+Without `Scope.Singleton`, each class that injects it gets a database of its own, because `register()` binds as transient by default.
 
 ## Plugin pattern
 
