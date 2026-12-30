@@ -331,6 +331,8 @@ pnpm test
 
 ## Upgrading from 4.6.4 to 4.6.5
 
+4.6.5 comes with [security advisories](#security-advisories-for-465). Read them: for one, updating is not enough.
+
 4.6.5 is the newest version of 4.x. In `package.json`, set every one of these packages that your project has to `4.6.5`, all together, and install again: `@expressots/core`, `@expressots/adapter-express`, `@expressots/shared`, `@expressots/micro`, `@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent`.
 
 - Projects pin exact versions, so `npm update` changes nothing.
@@ -357,6 +359,15 @@ After the update:
 3. If you use sessions, sign in, restart the application, and check that the session is still there. Sessions of the type `store` need a store that outlives the restart.
 4. If a client reads your XML, CSV or YAML, check a few real answers.
 5. If a program sends many requests ahead on one connection and reads the answers late, test it.
+
+### Security advisories for 4.6.5
+
+- v4 applications with `@expressots/core` or `@expressots/adapter-express` 4.0.0 to 4.6.4 that use `render()`, sessions of the type `cookie`, or `createProxy()` or `ServiceProxy`: update all `@expressots` packages to 4.6.5 together, or [to 5.0.0](/docs/prologue/upgrade_to_v5). **Updating is not enough:** set `NODE_ENV=production` on every server after the update. If your session secret was empty, set one. All sessions end then. [GHSA-6ggf-5rrh-whhx](https://github.com/expressots/expressots/security/advisories/GHSA-6ggf-5rrh-whhx)
+
+Two older advisories now name 4.6.5 as the corrected version:
+
+- Applications with async middleware and `@expressots/core` or `@expressots/adapter-express` 4.0.0 to 4.6.4: update both to 4.6.5. [GHSA-hcgm-2433-x23c](https://github.com/expressots/expressots/security/advisories/GHSA-hcgm-2433-x23c)
+- Applications with `@expressots/micro` 4.5.0 to 4.6.4: update it to 4.6.5. For the v5 preview in `@expressots/core`, 4.6.2 stays the corrected version. [GHSA-hj89-5pmf-7fjh](https://github.com/expressots/expressots/security/advisories/GHSA-hj89-5pmf-7fjh)
 
 ## Upgrading from 4.6.3 to 4.6.4
 
@@ -419,7 +430,7 @@ Most applications need no change. Look here if your v4 application is an ES modu
 
 ### Security advisories for 4.6.2
 
-- v5 preview and `@expressots/micro` (from 4.5.0): a guard could be skipped, and further faults in how requests are handled. Update `@expressots/core` and `@expressots/micro`. An application that uses only v4's API needs no action. [GHSA-hj89-5pmf-7fjh](https://github.com/expressots/expressots/security/advisories/GHSA-hj89-5pmf-7fjh)
+- v5 preview and `@expressots/micro` (from 4.5.0): a guard could be skipped, and further faults in how requests are handled. Update `@expressots/core` to 4.6.2 or later, and `@expressots/micro` to [4.6.5](#security-advisories-for-465). An application that uses only v4's API needs no action. [GHSA-hj89-5pmf-7fjh](https://github.com/expressots/expressots/security/advisories/GHSA-hj89-5pmf-7fjh)
 - The Studio agent did not check by which host name it was called. This concerns the developer's computer, not production. Update `@expressots/studio` together with `@expressots/studio-agent`. If somebody may have used this, change the secrets in your `.env`. [GHSA-8hqj-3g5v-mq5c](https://github.com/expressots/expressots/security/advisories/GHSA-8hqj-3g5v-mq5c)
 - Answers of v4 could be sent as HTML instead of their own content type. Update `@expressots/core` and `@expressots/adapter-express`. [GHSA-5r9w-g3r3-8rhw](https://github.com/expressots/expressots/security/advisories/GHSA-5r9w-g3r3-8rhw)
 - Images from `containerize` can contain the registry token of the project, if it is written as plain text in `.npmrc`, `.yarnrc.yml` or `bunfig.toml`. **Updating does not fix this one:** no version has the fix yet, and the alert stays open. Replace the token at your registry, and follow the steps in the advisory. [GHSA-j6rq-5rpc-jv6c](https://github.com/expressots/expressots/security/advisories/GHSA-j6rq-5rpc-jv6c)
@@ -499,7 +510,7 @@ New installs of Express 5 use `router` 2.3.0. Most applications need no change. 
 
 ### Security advisories for 4.6.1
 
-- `when()` and `unless()` could skip a middleware or end the process. [GHSA-hcgm-2433-x23c](https://github.com/expressots/expressots/security/advisories/GHSA-hcgm-2433-x23c)
+- `when()` and `unless()` could skip a middleware or end the process. The corrected version is [4.6.5](#security-advisories-for-465) now: update `@expressots/core` and `@expressots/adapter-express`. [GHSA-hcgm-2433-x23c](https://github.com/expressots/expressots/security/advisories/GHSA-hcgm-2433-x23c)
 - A class with a custom scope (`@provideInScope()`) is shared by all requests. **Updating does not fix this one:** 4.6.1 only names the classes at the start ([`EXP4013`](../errors/codes/exp4013.mdx)). Change their code. The alert stays open after the update. [GHSA-mxcr-q638-gpfh](https://github.com/expressots/expressots/security/advisories/GHSA-mxcr-q638-gpfh)
 - A middleware with a path might never run. [GHSA-3f7g-x93c-7wjp](https://github.com/expressots/expressots/security/advisories/GHSA-3f7g-x93c-7wjp)
 - v5 preview and `@expressots/micro`: a request without a caller could pass `requireAuth()`, and one request could end the process. [GHSA-3pp8-4ghm-mph6](https://github.com/expressots/expressots/security/advisories/GHSA-3pp8-4ghm-mph6)

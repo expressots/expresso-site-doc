@@ -329,8 +329,14 @@ async home(@response() res: Response): Promise<void> {
 Bind the service in `app.ts`, as [for React](#render-in-controllers), and inject it:
 
 ```typescript
-import { inject, RenderService } from "@expressots/core";
+import { AppError, inject, RenderService } from "@expressots/core";
 import { controller, Get, param } from "@expressots/adapter-express";
+
+// What a request can ask for, and the view for it
+const previews = new Map([
+    ["welcome", "mails/welcome"],
+    ["invoice", "mails/invoice"],
+]);
 
 @controller("/api")
 export class PreviewController {
@@ -338,10 +344,15 @@ export class PreviewController {
 
     @Get("/preview/:template")
     async preview(@param("template") template: string): Promise<string> {
-        return this.views.render(template, { preview: true });
+        const view = previews.get(template);
+        if (!view) throw new AppError("There is no such preview", 404);
+
+        return this.views.render(view, { preview: true });
     }
 }
 ```
+
+Choose the view in your code, and do not take its name from a request.
 
 ## Advanced features
 

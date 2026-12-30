@@ -11,7 +11,7 @@ Raised as an error by `createApp()`, in every environment, before anything start
 
 - None was given, and a route has guards, which need to know who is calling.
 - An object was given, such as an instance of the class, or a class without the method `authenticate()`.
-- A function was given, which 4.6.1 to 4.6.4 took. This stops the start also when no route has guards.
+- A function was given, which 4.6.1 to 4.6.5 took. This stops the start also when no route has guards.
 
 ```text
 GET /api/users/me (UserController.me) has guards, but createApp() has no authenticate.

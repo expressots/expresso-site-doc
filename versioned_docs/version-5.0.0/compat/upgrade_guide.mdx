@@ -12,10 +12,10 @@ import TabItem from "@theme/TabItem";
 
 On 4.x already, and moving to 5.0? Go to [Upgrade from 4.x to 5.0](../prologue/upgrade_to_v5.mdx).
 
-Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462). On 4.6.2? Go to [Upgrading from 4.6.2 to 4.6.3](#upgrading-from-462-to-463). On 4.6.3? Go to [Upgrading from 4.6.3 to 4.6.4](#upgrading-from-463-to-464).
+Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462). On 4.6.2? Go to [Upgrading from 4.6.2 to 4.6.3](#upgrading-from-462-to-463). On 4.6.3? Go to [Upgrading from 4.6.3 to 4.6.4](#upgrading-from-463-to-464). On 4.6.4? Go to [Upgrading from 4.6.4 to 4.6.5](#upgrading-from-464-to-465).
 
 :::info
-Install the latest 4.x packages: `npm install @expressots/core@^4.6.4 @expressots/adapter-express@^4.6.4`. Without a version, npm installs 5.0.
+Install the latest 4.x packages: `npm install @expressots/core@^4.6.5 @expressots/adapter-express@^4.6.5`. Without a version, npm installs 5.0.
 :::
 
 ## Prerequisites
@@ -119,7 +119,7 @@ Nothing in this section requires code changes. These are additive features you c
 `@expressots/studio` and `@expressots/studio-agent` ship alongside `@expressots/core` in the v4.0.0 release. Install both as **dev dependencies**:
 
 ```bash
-npm install -D @expressots/studio@^4.6.4 @expressots/studio-agent@^4.6.4
+npm install -D @expressots/studio@^4.6.5 @expressots/studio-agent@^4.6.5
 ```
 
 The agent auto-activates when `NODE_ENV=development` and the package is installed; no `app.ts` changes are needed. Production deployments pay zero runtime cost. See the [Studio section](../studio/overview.mdx) for the full tour, including supply-chain and runtime posture security analysis.
@@ -135,12 +135,12 @@ Update your `package.json` dependencies to the latest 4.x versions:
 ```json
 {
     "dependencies": {
-        "@expressots/core": "^4.3.0",
-        "@expressots/adapter-express": "^4.3.0",
-        "@expressots/shared": "^4.3.0"
+        "@expressots/core": "^4.6.5",
+        "@expressots/adapter-express": "^4.6.5",
+        "@expressots/shared": "^4.6.5"
     },
     "devDependencies": {
-        "@expressots/cli": "^4.3.0"
+        "@expressots/cli": "^4.6.5"
     }
 }
 ```
@@ -335,6 +335,46 @@ pnpm test
 </TabItem>
 </Tabs>
 
+## Upgrading from 4.6.4 to 4.6.5
+
+4.6.5 comes with [security advisories](#security-advisories-for-465). Read them: for one, updating is not enough.
+
+4.6.5 is the newest version of 4.x. In `package.json`, set every one of these packages that your project has to `4.6.5`, all together, and install again: `@expressots/core`, `@expressots/adapter-express`, `@expressots/shared`, `@expressots/micro`, `@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent`.
+
+- Projects pin exact versions, so `npm update` changes nothing.
+- An install without a version, such as `npm install @expressots/core`, brings 5.0. Write `@expressots/core@4.6.5`. The tag `latest-4` is the newest 4.x.
+
+Then look at what your application uses:
+
+- **Sessions, type `cookie`:** `session()` needs a [secret](/docs/4.x/features/middleware#session). If it is missing, blank, an empty list, or the first entry of the list is blank, the application does not start ([`EXP4023`](/docs/4.x/errors/codes/exp4023)). `keys` can take the place of `secret`.
+- **Sessions, type `store`:** a blank secret, an empty list and a blank first entry are refused, too. If `secret` is left out, the application starts as before, with a warning at every start. Set `secret` in `session()`. To keep existing sessions, give it the secret that cookie-parser has.
+- **Static files:** [`headers` and `cacheControl`](/docs/4.x/features/middleware#static-headers) of `static()` are sent now. Remove those you do not want.
+- **Views:** set `NODE_ENV=production` on every server. That turns the [view debugger](/docs/4.x/features/render#view-debugger) off. When neither `debug` nor `NODE_ENV` is set, it answers only requests from the same machine.
+- **Views in several folders:** every folder of a list in `viewsDir` [is searched](./features/render.mdx#views-folders). The first one that has the view wins.
+- **XML, CSV and YAML:** the options of `@XmlOptions`, `@CsvOptions`, `@YamlOptions` and `formatDefaults` [have an effect now](./features/content-negotiation.mdx#built-in-formatters). Look for them in your code. YAML answers are complete, also with lists inside lists and objects.
+- **Formatters:** when your own formatter or a `transform` throws, the answer is a 500, and the cause is in the log.
+- **Async middleware:** [its error is answered](/docs/4.x/features/middleware#async-middleware-errors), also for a class, an instance and inside the helpers such as `when()` and `combine()`. There, a rejected promise is an error whatever its value. To leave a route, call `next("route")`.
+- **Conditions:** a condition of `when()` or `addConditional()` that returns a promise [now decides](/docs/4.x/features/middleware#async-conditions). Before, the middleware always ran.
+- **Servers on Node.js:** one connection [starts at most 64 requests in one turn](/docs/4.x/guides/micro-runtime#limits-of-a-connection), and is closed when more than 16 MiB of finished answers wait on it.
+- **`ServiceProxy`:** it does not copy [the headers with which a service describes its own connection](/docs/4.x/guides/micro-api#gateway).
+
+After the update:
+
+1. Read the start log for new warnings, above all `EXP4023` and `EXP4006`.
+2. Search your code for `headers` and `cacheControl` in `static()`, and for the format options above.
+3. If you use sessions, sign in, restart the application, and check that the session is still there. Sessions of the type `store` need a store that outlives the restart.
+4. If a client reads your XML, CSV or YAML, check a few real answers.
+5. If a program sends many requests ahead on one connection and reads the answers late, test it.
+
+### Security advisories for 4.6.5
+
+- v4 applications with `@expressots/core` or `@expressots/adapter-express` 4.0.0 to 4.6.4 that use `render()`, sessions of the type `cookie`, or `createProxy()` or `ServiceProxy`: update all `@expressots` packages to 4.6.5 together, or [to 5.0.0](../prologue/upgrade_to_v5.mdx). **Updating is not enough:** set `NODE_ENV=production` on every server after the update. If your session secret was empty, set one. All sessions end then. [GHSA-6ggf-5rrh-whhx](https://github.com/expressots/expressots/security/advisories/GHSA-6ggf-5rrh-whhx)
+
+Two older advisories now name 4.6.5 as the corrected version:
+
+- Applications with async middleware and `@expressots/core` or `@expressots/adapter-express` 4.0.0 to 4.6.4: update both to 4.6.5. [GHSA-hcgm-2433-x23c](https://github.com/expressots/expressots/security/advisories/GHSA-hcgm-2433-x23c)
+- Applications with `@expressots/micro` 4.5.0 to 4.6.4: update it to 4.6.5. For the v5 preview in `@expressots/core`, 4.6.2 stays the corrected version. [GHSA-hj89-5pmf-7fjh](https://github.com/expressots/expressots/security/advisories/GHSA-hj89-5pmf-7fjh)
+
 ## Upgrading from 4.6.3 to 4.6.4
 
 4.6.4 comes with [one security advisory](#security-advisories-for-464). Read it: for one point, updating is not enough.
@@ -396,7 +436,7 @@ Most applications need no change. Look here if your v4 application is an ES modu
 
 ### Security advisories for 4.6.2
 
-- v5 preview and `@expressots/micro` (from 4.5.0): a guard could be skipped, and further faults in how requests are handled. Update `@expressots/core` and `@expressots/micro`. An application that uses only v4's API needs no action. [GHSA-hj89-5pmf-7fjh](https://github.com/expressots/expressots/security/advisories/GHSA-hj89-5pmf-7fjh)
+- v5 preview and `@expressots/micro` (from 4.5.0): a guard could be skipped, and further faults in how requests are handled. Update `@expressots/core` to 4.6.2 or later, and `@expressots/micro` to [4.6.5](#security-advisories-for-465). An application that uses only v4's API needs no action. [GHSA-hj89-5pmf-7fjh](https://github.com/expressots/expressots/security/advisories/GHSA-hj89-5pmf-7fjh)
 - The Studio agent did not check by which host name it was called. This concerns the developer's computer, not production. Update `@expressots/studio` together with `@expressots/studio-agent`. If somebody may have used this, change the secrets in your `.env`. [GHSA-8hqj-3g5v-mq5c](https://github.com/expressots/expressots/security/advisories/GHSA-8hqj-3g5v-mq5c)
 - Answers of v4 could be sent as HTML instead of their own content type. Update `@expressots/core` and `@expressots/adapter-express`. [GHSA-5r9w-g3r3-8rhw](https://github.com/expressots/expressots/security/advisories/GHSA-5r9w-g3r3-8rhw)
 - Images from `containerize` can contain the registry token of the project, if it is written as plain text in `.npmrc`, `.yarnrc.yml` or `bunfig.toml`. **Updating to a 4.6 version does not fix this one.** With the CLI 5.0.0, [write the files again](../cli/containerize.mdx#registry-tokens) with `expressots containerize --force` and rebuild. Replace the token at your registry, and follow the steps in the advisory. [GHSA-j6rq-5rpc-jv6c](https://github.com/expressots/expressots/security/advisories/GHSA-j6rq-5rpc-jv6c)
@@ -476,7 +516,7 @@ New installs of Express 5 use `router` 2.3.0. Most applications need no change. 
 
 ### Security advisories for 4.6.1
 
-- `when()` and `unless()` could skip a middleware or end the process. [GHSA-hcgm-2433-x23c](https://github.com/expressots/expressots/security/advisories/GHSA-hcgm-2433-x23c)
+- `when()` and `unless()` could skip a middleware or end the process. The corrected version is [4.6.5](#security-advisories-for-465) now: update `@expressots/core` and `@expressots/adapter-express`. [GHSA-hcgm-2433-x23c](https://github.com/expressots/expressots/security/advisories/GHSA-hcgm-2433-x23c)
 - A class with a custom scope (`@provideInScope()`) is shared by all requests. **Updating does not fix this one:** 4.6.1 only names the classes at the start ([`EXP4013`](../errors/codes/exp4013.mdx)). Change their code. The alert stays open after the update. [GHSA-mxcr-q638-gpfh](https://github.com/expressots/expressots/security/advisories/GHSA-mxcr-q638-gpfh)
 - A middleware with a path might never run. [GHSA-3f7g-x93c-7wjp](https://github.com/expressots/expressots/security/advisories/GHSA-3f7g-x93c-7wjp)
 - v5 preview and `@expressots/micro`: a request without a caller could pass `requireAuth()`, and one request could end the process. [GHSA-3pp8-4ghm-mph6](https://github.com/expressots/expressots/security/advisories/GHSA-3pp8-4ghm-mph6)

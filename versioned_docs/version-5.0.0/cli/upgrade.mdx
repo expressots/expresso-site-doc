@@ -270,7 +270,7 @@ It writes `@expressots/core` `^5.0.0` and imports from `@expressots/core` instea
 
 Then look for what 5.0 does differently from 4.6's v5 API. These stop the start, with the code and the fix:
 
-- **`authenticate` takes only a class** ([EXP1007](../errors/codes/exp1007.mdx)). 4.6.1 to 4.6.4 took a plain function too. To turn a function into one, move its body into the method:
+- **`authenticate` takes only a class** ([EXP1007](../errors/codes/exp1007.mdx)). 4.6.1 to 4.6.5 took a plain function too. To turn a function into one, move its body into the method:
 
   ```ts
   // Before: a function, not in 5.0
@@ -308,7 +308,7 @@ These change an answer, a log or the stop:
 - **A malformed multipart body** is a 400, and TRACE is answered with 400.
 - **`serve()` stops within one time limit**, 8 seconds by default, no longer 10 for the requests and 10 more for `stop()`. If you set `shutdown.timeout`, give it the time of [the whole stop](../framework/application.mdx#stopping).
 
-If the project is on a version before 4.6.4, read what [4.6.1, 4.6.2, 4.6.3 and 4.6.4](../compat/upgrade_guide.mdx) changed too.
+If the project is on a version before 4.6.5, read what [4.6.1, 4.6.2, 4.6.3, 4.6.4 and 4.6.5](../compat/upgrade_guide.mdx) changed too.
 
 ### Custom scopes
 
