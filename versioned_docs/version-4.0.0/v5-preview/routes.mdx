@@ -99,10 +99,13 @@ A route reads a body of up to 1 MiB, or `createApp()`'s `maxBodySize`. Give a ro
 ```ts
 @POST("/avatar", { maxBodySize: 5 * 1024 * 1024, guards: [requireAuth()] })
 upload({ body }: { body: unknown }) {
-  const { file } = body as { file: File }; // a multipart form field
+  const { file } = (body ?? {}) as { file?: unknown }; // a multipart form field
+  if (!(file instanceof File)) throw new AppError("Send one file as file", 400);
   return { size: file.size };
 }
 ```
+
+The check is there because the field can also be text, a list when it was sent more than once, or missing.
 
 A body over the limit is answered with 413. Guards run first, so a refused caller is answered with no byte of the body read. The body is held in memory whole: for large files, let the client upload to your storage with a signed URL.
 
