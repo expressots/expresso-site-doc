@@ -1,0 +1,631 @@
+---
+sidebar_position: 14
+title: Render engine
+description: How to render views in ExpressoTS.
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+# Render engine
+
+v4's API renders views with EJS, Pug, Handlebars and React. One call, `this.Middleware.render()`, sets up the engine.
+
+## Quick start
+
+The simplest way to enable rendering is with auto-detection:
+
+```typescript
+export class App extends AppExpress {
+    async configureServices(): Promise<void> {
+        // Auto-detects installed engine
+        await this.Middleware.render();
+    }
+}
+```
+
+ExpressoTS will automatically detect which template engine you have installed and configure it with sensible defaults.
+
+## Supported engines
+
+| Engine | Package | Extensions | Render with |
+|--------|---------|------------|-------------|
+| EJS | `ejs` | `.ejs` | `@Render()`, `res.render()`, the render service |
+| Pug | `pug` | `.pug`, `.jade` | `@Render()`, `res.render()`, the render service |
+| Handlebars | `hbs` | `.hbs`, `.handlebars` | `@Render()`, `res.render()`, the render service |
+| React | `react`, `react-dom` | `.tsx`, `.jsx` | [The render service](#react-ssr) only |
+
+There is no engine for Vue or Svelte: `engine: 'vue'` and `engine: 'svelte'` stop the start with `Render engine 'vue' not found or not registered`. To use one, register an adapter of your own first, with `registerEngine()` of the render service.
+
+## Configuration
+
+### Using presets
+
+Presets provide pre-configured settings for common scenarios:
+
+```typescript
+// Development: Hot reload, no caching, debug mode
+await this.Middleware.render('development');
+
+// Production: Caching enabled, no debug
+await this.Middleware.render('production');
+
+// SSR: Optimized for server-side rendering with hydration
+await this.Middleware.render('ssr');
+```
+
+### Full configuration
+
+```typescript
+await this.Middleware.render({
+    // Engine selection ('auto' for auto-detection)
+    engine: 'react',
+    
+    // Directories
+    viewsDir: 'src/views',
+    partialsDir: 'src/views/partials', // Handlebars
+    
+    // Performance
+    cache: 'auto',      // true in production, false in development
+    
+    // Development
+    watch: 'auto',      // Hot reload in development
+    debug: true,        // The view debugger at /__views: see below
+    
+    // SSR configuration (for React)
+    ssr: {
+        hydrate: true,      // Enable client-side hydration
+    },
+    
+    // Client bundle directory (for React), served at /assets
+    clientBundleDir: 'public/assets',
+});
+```
+
+### Views in more than one folder {#views-folders}
+
+A view given to `render()` of the render service is always a file inside `viewsDir`. For views in more than one folder, give a list:
+
+```typescript
+await this.Middleware.render({ viewsDir: ["views", "../shared"] });
+```
+
+Every engine looks in the folders in that order. A symbolic link may lead only to a folder in the list. `res.render()` and `@Render` use the view lookup of Express instead.
+
+## Traditional engines
+
+### EJS
+
+Embedded JavaScript templates with clean syntax:
+
+```typescript
+await this.Middleware.render({
+    engine: 'ejs',
+    viewsDir: 'views',
+    ejsOptions: {
+        serverOptions: {
+            cache: true,
+            compileDebug: false,
+        }
+    }
+});
+```
+
+**Template example:**
+
+```html
+<!-- views/index.ejs -->
+<!DOCTYPE html>
+<html>
+<head><title><%= title %></title></head>
+<body>
+    <h1>Welcome, <%= user.name %>!</h1>
+    <ul>
+    <% for (const item of items) { %>
+        <li><%= item %></li>
+    <% } %>
+    </ul>
+</body>
+</html>
+```
+
+### Pug
+
+Clean, whitespace-sensitive template syntax:
+
+```typescript
+await this.Middleware.render({
+    engine: 'pug',
+    viewsDir: 'views',
+});
+```
+
+**Template example:**
+
+```pug
+//- views/index.pug
+doctype html
+html
+  head
+    title= title
+  body
+    h1 Welcome, #{user.name}!
+    ul
+      each item in items
+        li= item
+```
+
+### Handlebars
+
+Logic-less templates with partials support:
+
+```typescript
+await this.Middleware.render({
+    engine: 'hbs',
+    viewsDir: 'views',
+    partialsDir: 'views/partials',
+    hbsOptions: {
+        helpers: {
+            formatDate: (date) => new Date(date).toLocaleDateString(),
+        }
+    }
+});
+```
+
+**Template example:**
+
+```handlebars
+{{!-- views/index.hbs --}}
+<!DOCTYPE html>
+<html>
+<head><title>{{title}}</title></head>
+<body>
+    <h1>Welcome, {{user.name}}!</h1>
+    {{> header}}
+    <ul>
+    {{#each items}}
+        <li>{{this}}</li>
+    {{/each}}
+    </ul>
+</body>
+</html>
+```
+
+## React SSR
+
+React components are rendered by the [render service](#using-renderservice-directly). `@Render()` and `res.render()` do not find them.
+
+### Setup
+
+```typescript title="app.ts"
+import { RenderService } from "@expressots/core";
+
+await this.Middleware.render({
+    engine: 'react',
+    viewsDir: 'src/views',
+    clientBundleDir: 'public/assets',
+    ssr: { hydrate: true },
+});
+
+// For the controllers: they inject the render service
+this.container.Container.bind(RenderService).toConstantValue(this.Middleware.getRenderService()!);
+```
+
+### Create React components
+
+```tsx
+// src/views/pages/Home.tsx
+import React from 'react';
+
+interface HomeProps {
+    title: string;
+    items: string[];
+}
+
+function Home({ title, items }: HomeProps) {
+    return (
+        <main>
+            <h1>{title}</h1>
+            <ul>
+                {items.map((item) => (
+                    <li key={item}>{item}</li>
+                ))}
+            </ul>
+        </main>
+    );
+}
+
+export = Home; // in an ES module project: export default Home
+```
+
+- **In a CommonJS project, write `export =`.** A component behind `export default` is not found there: `Element type is invalid`.
+- **With `hydrate: true`, return no `<html>`.** The engine writes the document around the component, with its data in `window.__INITIAL_DATA__`, its name in `window.__COMPONENT__` and a script `/assets/client.js`, which is your bundle.
+- **With `hydrate: false`**, the answer is the component's HTML alone.
+- **A view in `pages/`** is found without the folder, too: `render("Home")`.
+
+### Render in controllers
+
+```typescript
+import { inject, RenderService } from "@expressots/core";
+import { controller, Get, response } from "@expressots/adapter-express";
+import type { Response } from "express";
+
+@controller("/")
+export class HomeController {
+    constructor(@inject(RenderService) private readonly views: RenderService) {}
+
+    @Get("/")
+    async home(@response() res: Response): Promise<void> {
+        res.send(await this.views.render("pages/Home", { title: "Welcome", items: ["Item 1"] }));
+    }
+}
+```
+
+## Rendering views
+
+### Using @Render() decorator
+
+A cleaner approach with decorators:
+
+```typescript
+@Get("/")
+@Render("index")
+async home(): Promise<object> {
+    return { 
+        title: 'Home',
+        user: { name: 'John' }
+    };
+}
+
+// With default data
+@Get("/about")
+@Render("about", { title: "About Us" })
+async about(): Promise<void> {}
+```
+
+### Using res.render()
+
+The way of Express. In a GET handler, wait until the view is sent:
+
+```typescript
+@Get("/")
+async home(@response() res: Response): Promise<void> {
+    const html = await new Promise<string>((resolve, reject) => {
+        res.render("index", { title: "Home" }, (error, page) => (error ? reject(error) : resolve(page)));
+    });
+    res.send(html);
+}
+```
+
+:::caution A GET handler that returns nothing before the answer is sent gets a 404
+`res.render()` without a callback returns before the view is ready, and a view that comes after the 404 ends the process. `@Render()` has no such case.
+:::
+
+### Using RenderService directly
+
+`this.Middleware.getRenderService()` gives the render service, in `app.ts`. Bind it there, and a controller can inject it:
+
+```typescript title="app.ts"
+await this.Middleware.render({ engine: "ejs", viewsDir: "views" });
+this.container.Container.bind(RenderService).toConstantValue(this.Middleware.getRenderService()!);
+```
+
+```typescript
+import { inject, RenderService } from "@expressots/core";
+import { controller, Get, param } from "@expressots/adapter-express";
+
+@controller("/api")
+export class PreviewController {
+    constructor(@inject(RenderService) private readonly views: RenderService) {}
+
+    @Get("/preview/:template")
+    async preview(@param("template") template: string): Promise<string> {
+        return this.views.render(template, { preview: true });
+    }
+}
+```
+
+A name that leads out of [`viewsDir`](#views-folders) is refused: `render()` rejects.
+
+## Advanced features
+
+### Auto-detection
+
+ExpressoTS auto-detects the best engine based on:
+
+1. **Installed packages** in `package.json`
+2. **View files** in common directories (`views/`, `src/views/`)
+
+With several installed, the first of this order is taken: React, EJS, Pug, Handlebars. Where `vue` or `svelte` is installed, name the engine you want: detection finds them before EJS, and there is no engine for them.
+
+### Hot reload
+
+Hot reload is on outside production, when `chokidar` is installed:
+
+```bash
+npm install -D chokidar
+```
+
+```typescript
+await this.Middleware.render({
+    watch: true,  // or 'auto' for environment-based
+});
+```
+
+Changes to view files show without a restart. Without `chokidar`, the log says that hot reload is off.
+
+### View debugger
+
+`/__views` is on when `NODE_ENV` is `development`, which `expressots dev` sets, or with `render({ debug: true })`. It answers only requests made on the same machine to a local name, and not those a page of another website makes. Do not turn it on behind a proxy that others can reach.
+
+Access `/__views` to see:
+- Registered engines
+- Available views
+- Configuration
+- Render metrics
+
+When one of these routes fails, it answers a fixed sentence. The application's log has the error and the route.
+
+### Type generation
+
+Generate TypeScript types for your views:
+
+```typescript
+// In postServerInitialization
+const renderService = this.Middleware.getRenderService();
+if (renderService) {
+    await renderService.enableTypeGeneration();
+}
+```
+
+This creates `views.generated.d.ts` with types for all your views.
+
+## Migration from v3
+
+`setEngine()` is gone in 5.0. Here's how to migrate:
+
+```typescript
+// Before
+this.setEngine(RenderEngine.Engine.EJS, { 
+    viewsDir: 'views' 
+});
+
+// After (recommended)
+await this.Middleware.render({ 
+    engine: 'ejs', 
+    viewsDir: 'views' 
+});
+
+// Or with auto-detection
+await this.Middleware.render();
+```
+
+## Best practices
+
+1. **Use presets** for quick configuration:
+   ```typescript
+   await this.Middleware.render('production');
+   ```
+
+2. **Enable caching** in production:
+   ```typescript
+   await this.Middleware.render({ cache: true });
+   ```
+
+3. **Keep views organized**:
+   ```
+   views/
+   ├── layouts/
+   ├── partials/
+   ├── pages/
+   └── components/
+   ```
+
+4. **Use the @Render() decorator** for cleaner controller code
+
+## Testing Render Engine
+
+Test a page made with `@Render()` over HTTP. This application renders the `views/index.ejs` shown under [EJS](#ejs):
+
+```typescript title="src/app.ts"
+import { AppExpress, controller, Get, Render } from "@expressots/adapter-express";
+import { CreateModule } from "@expressots/core";
+
+@controller("/")
+class HomeController {
+    @Get("/")
+    @Render("index")
+    home(): object {
+        return { title: "Home", user: { name: "John" }, items: ["Item 1", "Item 2"] };
+    }
+}
+
+export class App extends AppExpress {
+    private readonly container = this.configContainer([CreateModule([HomeController])]);
+
+    async configureServices(): Promise<void> {
+        await this.Middleware.render({ engine: "ejs", viewsDir: "views" });
+    }
+}
+```
+
+[`createTestApp()`](./testing.mdx) starts it on a free port:
+
+```typescript title="test/home.spec.ts"
+import { createTestApp, TestAppResult } from "@expressots/core/testing";
+import { App } from "../src/app";
+
+describe("the home page", () => {
+    let testApp: TestAppResult;
+
+    beforeAll(async () => {
+        testApp = await createTestApp(App, { autoCleanup: false });
+    });
+
+    afterAll(async () => {
+        await testApp.cleanup();
+    });
+
+    it("is the view with the handler's data", async () => {
+        const response = await testApp.request.get("/").expectStatus(200).execute();
+
+        expect(response.headers["content-type"]).toContain("text/html");
+        expect(response.body).toContain("<h1>Welcome, John!</h1>");
+        expect(response.body).toContain("<li>Item 2</li>");
+    });
+});
+```
+
+`Middleware.render()` loads the engine with a dynamic `import()`, which Jest allows only with this Node.js option:
+
+```bash
+NODE_OPTIONS=--experimental-vm-modules npx jest
+```
+
+A controller that injects the render service needs no application. Give it a mock, here for the `PreviewController` [above](#using-renderservice-directly):
+
+```typescript title="test/preview.controller.spec.ts"
+import type { RenderService } from "@expressots/core";
+import { PreviewController } from "../src/preview.controller";
+
+it("renders the view that the path names", async () => {
+    const render = jest.fn().mockResolvedValue("<p>Hello</p>");
+    const controller = new PreviewController({ render } as unknown as RenderService);
+
+    await expect(controller.preview("welcome")).resolves.toBe("<p>Hello</p>");
+    expect(render).toHaveBeenCalledWith("welcome", { preview: true });
+});
+```
+
+## Troubleshooting
+
+### Template Not Found
+
+**Problem:** `Error: Failed to lookup view "index" in views directory`
+
+**Solution:**
+1. Check `viewsDir` path is correct
+2. Verify template file exists with correct extension
+3. Check file permissions
+
+```typescript
+await this.Middleware.render({
+    engine: "ejs",
+    viewsDir: path.join(__dirname, "views"), // Use absolute path
+});
+```
+
+### Engine Not Detected
+
+**Problem:** `Error: Template engine package 'ejs' is not installed. Run: npm install ejs`
+
+When auto-detection finds neither an engine nor a view file, it takes EJS.
+
+**Solution:**
+1. Install the template engine: `npm install ejs`
+2. Verify it's in `dependencies` or `devDependencies`
+3. Manually specify the engine:
+
+```typescript
+await this.Middleware.render({
+    engine: "ejs", // Explicitly specify
+    viewsDir: "views"
+});
+```
+
+### Variables Not Interpolating
+
+**Problem:** Template shows `<%= user.name %>` literally
+
+**Solution:**
+1. Check file extension matches engine (`.ejs` for EJS)
+2. Verify engine is configured correctly
+3. Check variable is passed to `res.render()`:
+
+```typescript
+res.render("index", { user: { name: "John" } }); // ✅ Correct
+res.render("index"); // ❌ Missing data
+```
+
+### Partials Not Loading
+
+**Problem:** `Error: Partial "header" not found`
+
+**Solution:**
+1. Configure `partialsDir`:
+
+```typescript
+await this.Middleware.render({
+    engine: "hbs",
+    viewsDir: "views",
+    partialsDir: "views/partials", // Specify partials directory
+});
+```
+
+2. Verify partial file exists
+3. Check partial syntax is correct:
+
+```handlebars
+{{> header}}  <!-- ✅ Correct -->
+{{> header.hbs}}  <!-- ❌ Don't include extension -->
+```
+
+### SSR Hydration Issues
+
+**Problem:** Client-side hydration fails
+
+**Solution:**
+1. Ensure client bundle is built and served
+2. Verify hydration script is included:
+
+```html
+<script src="/assets/client.js" defer></script>
+```
+
+3. Match server and client render output
+4. Check browser console for hydration errors
+
+### Performance Issues
+
+**Problem:** Slow template rendering
+
+**Solutions:**
+
+1. **Enable caching in production:**
+```typescript
+await this.Middleware.render({
+    cache: process.env.NODE_ENV === "production"
+});
+```
+
+2. **Minimize template complexity:**
+- Avoid deep nesting
+- Reduce logic in templates
+- Move complex operations to controllers
+
+### Hot Reload Not Working
+
+**Problem:** Changes to templates not reflected
+
+**Solution:**
+1. Install `chokidar`, and enable watch mode:
+
+```typescript
+await this.Middleware.render({
+    watch: true  // or 'auto' for development only
+});
+```
+
+2. Disable caching in development:
+
+```typescript
+await this.Middleware.render("development");
+```
+
+3. Restart server if hot reload fails
+
+---
+
+## Support the Project
+
+ExpressoTS is MIT-licensed open source. See the **[support guide](../../support-us.mdx)** to contribute.

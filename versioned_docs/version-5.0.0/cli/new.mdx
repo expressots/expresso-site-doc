@@ -1,0 +1,224 @@
+---
+sidebar_position: 1
+title: New
+description: expressots new creates a v5 application, or with --compat a v4 one.
+---
+
+# New
+
+Create a new project:
+
+```bash
+expressots new my-api
+```
+
+It asks for the package manager and the template. With `-p` it asks nothing, for example in a script:
+
+```bash
+expressots new my-api -p npm             # v5
+expressots new my-api -p npm --compat    # v4's API
+```
+
+Then start it:
+
+```bash
+cd my-api
+npm run dev      # http://localhost:3000/api
+```
+
+## What you get
+
+There is one starter for v5: a small application with users, sign-in by token, guards, an event and its handler, an interceptor, tests and [Studio](../studio/overview.mdx).
+
+```text
+my-api/
+├── src/
+│   ├── main.ts                 # serve(): starts the server
+│   ├── app.ts                  # createApp(): the modules, guards and interceptors
+│   ├── app.module.ts           # The module of the health route
+│   ├── env.ts                  # defineEnv(): the variables the application needs
+│   ├── health.controller.ts
+│   ├── users/                  # Controller, use case, DTOs, repository and event
+│   ├── audit/                  # The handler of the event, and routes for admins
+│   ├── auth/                   # The authenticator and the roles
+│   ├── common/                 # An interceptor that times every route
+│   └── providers/
+├── test/
+│   ├── app.spec.ts             # Requests to the routes, without a port
+│   └── built/                  # Builds the application, starts it and stops it
+├── docs/agents.md              # The guide for AI coding tools, with AGENTS.md
+├── .env                        # Your own; not in git
+├── .env.example
+├── expressots.config.ts        # The settings of the CLI
+└── package.json
+```
+
+- **A new project needs Node.js 22.15 or later,** because of Studio's OpenTelemetry packages. One without Studio, for Cloudflare Workers, needs 22.
+- **`new` writes `.env`** with the tokens of two demo users: `ADMIN_TOKEN` for Ada, an admin, and `MEMBER_TOKEN` for Bo, a member. Both are random, so `npm run dev` starts at once. The application does not start while one is missing or shorter than 32 bytes, or when both are the same. In production, set both in the environment.
+- **`npm run studio`,** in a second terminal, opens [Studio](../studio/overview.mdx) at `http://localhost:3333` while `npm run dev` runs.
+- **`npm run prod` reads `.env`.** On Node.js, [`expressots prod`](./running.mdx) does not: set the variables in the environment.
+- **`.env` is in `.gitignore`,** and on Linux and macOS only you can read it.
+- **[`expressots generate`](./generate.mdx) writes v5 code** in this project.
+- **`npm test` runs [`expressots check`](./check.mdx) first,** then the tests. It also builds and starts the application, so it needs what the application needs to start, such as a database.
+
+Try it in a second terminal:
+
+```bash
+. ./.env
+curl localhost:3000/api/health                                              # 200: open to anyone
+curl -i localhost:3000/api/users                                            # 401: every other route needs a caller
+curl localhost:3000/api/users -H "authorization: Bearer $MEMBER_TOKEN"      # 200
+```
+
+## The project name
+
+The name may be a path. The package is named after its last part:
+
+| Command | Folder | `name` in `package.json` |
+| --- | --- | --- |
+| `expressots new apps/api` | `apps/api` | `api` |
+| `expressots new .` | the current one | the name of that folder |
+| `expressots new @acme/api` | `@acme/api` | `@acme/api` |
+| `expressots new "My App"` | `My App` | `my-app` |
+
+npm refuses capitals, spaces and some other characters in a new name. They are replaced in `package.json`, and the folder keeps its name: `MyApp` is the package `myapp`. If no name can be made, nothing is created.
+
+## Options
+
+| Flag | Alias | Values | What it does |
+| --- | --- | --- | --- |
+| `--package-manager` | `-p` | `npm`, `yarn`, `pnpm`, `bun` | Installs the packages. With it, `new` asks nothing. |
+| `--directory` | `-d` | a path | The parent folder of the project. |
+| `--compat` | | | Writes a v4 project. |
+
+These four are for v4, and are refused without `--compat`:
+
+| Flag | Alias | Values | What it does |
+| --- | --- | --- | --- |
+| `--template` | `-t` | `application` (default), `micro` | The template. |
+| `--preset` | `-s` | `api` (default), `web`, `graphql`, `microservice`, `minimal` | The middleware of the `application` template. |
+| `--events` | `-e` | | Adds the event example to the `application` template. |
+| `--target` | | `cloudflare` | Where the `micro` template runs. |
+
+They answer questions, so they need `-p` too. A refusal says what to change, and nothing is written.
+
+`bun` is not available on Windows.
+
+## v4 projects
+
+`--compat` writes a project on v4's API. Its `package.json` names v4's core, which is now the package `@expressots/compat`:
+
+```json title="package.json"
+"@expressots/core": "npm:@expressots/compat@^5.0.0"
+```
+
+Your code still imports from `@expressots/core`. To move such a project later, see [`expressots upgrade`](./upgrade.mdx).
+
+```bash
+expressots new my-api -p npm --compat                                  # application, preset api
+expressots new my-api -p npm --compat -s graphql                       # another preset
+expressots new my-api -p npm --compat -e                               # with the event example
+expressots new my-svc -p npm --compat -t micro                         # one file, no DI container
+expressots new my-edge -p npm --compat -t micro --target cloudflare    # on Cloudflare Workers
+```
+
+### Presets
+
+A preset is the middleware that `src/app.ts` starts with. `new` installs its packages.
+
+| Preset | In `src/app.ts` | Packages |
+| --- | --- | --- |
+| `api` | `applyPreset("api")`: body parsing, security headers, CORS, compression, rate limit | `compression`, `cors`, `express-rate-limit`, `helmet` |
+| `web` | `applyPreset("web")`: for pages, with cookies | `compression`, `cookie-parser`, `cors`, `helmet` |
+| `graphql` | `applyPreset("graphql")` and an Apollo Server at `/graphql` | `@apollo/server`, `@as-integrations/express5`, `compression`, `cors`, `graphql`, `helmet` |
+| `microservice` | `applyPreset("microservice")`: for calls between services | `compression` |
+| `minimal` | `parse()` alone | none |
+
+`api`, `web` and `graphql` are written with `security: { cors: { origin: [] } }`: no other website can read the answers. To allow one, write its origin there:
+
+```ts title="src/app.ts"
+this.Middleware.applyPreset("api", {
+    security: { cors: { origin: ["https://app.example.com"] } },
+});
+```
+
+[Middleware](../compat/features/middleware.mdx) describes each preset. Sessions need `express-session`, which you install yourself.
+
+### Events
+
+`-e` adds an event and its handler in `src/events/`, and `src/app.ts` calls `setupEventSystemForExpress()`. See [Event System](../compat/features/events.mdx).
+
+### Deployment targets
+
+`--target cloudflare` writes the `micro` template for Cloudflare Workers, on [`@expressots/micro`](../guides/micro-runtime.mdx):
+
+- `src/api.ts` exports `{ fetch: app.handler }`. The Worker needs no `nodejs_compat`.
+- `wrangler.toml` has a fixed `compatibility_date`, and `.dev.vars` sets `NODE_ENV=development` for local runs.
+- The scripts `dev`, `build`, `deploy` and `types` call Wrangler. The tests run in Vitest, inside the Workers runtime.
+- There is no `expressots.config.ts` and no `@expressots/cli` in the project.
+
+A v5 application runs on Workers too: see [Workers](../framework/overview.mdx#workers).
+
+:::caution npm 10.9 on Node.js 22
+With `-p npm`, the install of the Cloudflare project fails there with `Cannot read properties of null (reading 'edgesOut')`. This is a fault of npm. npm 11 does not have it: `npm install -g npm@11`.
+
+The project's files are there already, so with npm 10.9 this finishes it:
+
+```bash
+cd my-edge
+npm install --legacy-peer-deps
+```
+:::
+
+## Without `-p`
+
+`new` asks. For v5 there are three questions:
+
+```text
+? Project name my-api
+? Package manager npm
+? Select a template Application :: Guards, events, tests and Studio. (Recommended)
+```
+
+The list has v4's two templates as well, `Application (v4)` and `Micro (v4)`. The first asks for the preset and the event example, the second for the target. With `--compat` only these two are listed.
+
+## Yarn
+
+`-p yarn` works with Yarn 1 and with Yarn 2 or later. With Yarn 2 or later, `new` writes `nodeLinker: node-modules` to `.yarnrc.yml`. If the project already has that file, it is left as it is.
+
+**Yarn says a version is quarantined.** Yarn refuses a version that is younger than its `npmMinimalAgeGate`. Wait until it is old enough, or list the package that Yarn names in `.yarnrc.yml`, then run `yarn install`. If Yarn names another one, add it too. For the packages of ExpressoTS:
+
+```yaml title=".yarnrc.yml"
+npmPreapprovedPackages:
+  - "@expressots/*"
+```
+
+## Where the files come from
+
+`new` downloads the starter from [`expressots/templates`](https://github.com/expressots/templates), at the tag of the CLI's own version. It takes no other version, because a starter names the packages it was made for. Then it writes the package's name, and installs.
+
+These variables are for work on the CLI and the templates:
+
+| Variable | Effect |
+| --- | --- |
+| `EXPRESSOTS_TEMPLATE_REF` | Another tag or branch of `expressots/templates`. |
+| `EXPRESSOTS_DEV=1` | Turns on the two below. |
+| `EXPRESSOTS_USE_LOCAL_TEMPLATES=1` | Copies the folder `templates/` of the checkout that the CLI runs from. |
+| `EXPRESSOTS_SKIP_INSTALL=1` | Writes the files and installs nothing. |
+
+## Troubleshooting
+
+| Message | What to do |
+| --- | --- |
+| `expressots/templates has no tag "v…"` | GitHub cannot be reached, or the release is some minutes old and its tag is not there yet. Check the network, or try again later. |
+| `Target folder "…" already exists or is not empty` | Choose another name, or empty the folder. |
+| `-t … is a v4 template, and v5 has one starter.` | Leave out `-t`, or add `--compat`. |
+| `--template answers a question, so --package-manager has to be answered too.` | Add `-p`. |
+| `… install exited with code …` | The files are there, and the output above names the cause. Go to the folder and install again. |
+
+## See also
+
+- [`generate`](./generate.mdx): add routes and modules to the new project.
+- [`running`](./running.mdx): `dev`, `build` and `prod`.
+- [Templates](./templates.mdx): what each template is for.
+- [`create`](./providers.mdx#create): a provider package of your own.

@@ -1,0 +1,71 @@
+---
+title: "EXP4002: Controller is in no module"
+description: "ExpressoTS framework code EXP4002: controller is in no module. What it means and how to fix it."
+---
+
+# EXP4002: Controller is in no module
+
+A class decorated with `@controller` is in none of the application's modules.
+
+**v4:** the start is refused, in every environment. Add the class to a module, `CreateModule([XController])`, and give that module to `configContainer()`. This needs the class to be loaded: when no file imports it, the application starts without a word, and the controller's routes answer 404.
+
+**v5:** the application starts, and the controller's routes answer 404. `expressots check` warns, names the class and its file, and still passes, because the project may hold another application. Add the class to a `createModule([...])`, and that module to `createApp([...])`. With `--json` the warning is in `warnings`, with `code: "EXP4002"`.
+
+## In v4
+
+```text
+ReportController is decorated with @controller, and no module given to configContainer() lists it.
+  Why: an application serves the controllers its modules list. Until 4.3 every controller that was loaded was served, so this one's routes would now answer 404.
+  Fix: add it to a module, as in CreateModule([ReportController]), and give that module to configContainer(). If it is loaded but not meant to be served here, say so with configContainer(modules, { controllers: "listed" }). To serve every loaded controller as before, use { controllers: "discovered" }.
+  Code: EXP4002
+```
+
+Since 4.4.0 a v4 application serves the controllers its modules list, and only those. Earlier releases served every controller whose file was loaded, listed or not. The start is refused, and the controller is not just left out, because leaving it out would turn its routes into 404s with nothing to say why.
+
+### Fix
+
+Pick the one that matches what you meant.
+
+**The controller belongs to this application.** List it in a module, and give the module to `configContainer()`:
+
+```typescript
+class App extends AppExpress {
+    private readonly container = this.configContainer([
+        CreateModule([UserController, ReportController]),
+    ]);
+}
+```
+
+A module that is created and never given to `configContainer()` lists nothing as far as the application is concerned.
+
+**The controller is loaded but is not this application's.** This happens when one process loads the controllers of more than one application: a test file that builds two applications, or a package that exports several controllers from one file. Say that the list is the whole story:
+
+```typescript
+this.configContainer(modules, { controllers: "listed" });
+```
+
+The application serves the listed controllers and leaves any other out, without complaint.
+
+**You want what 4.3 did.** Serve every loaded controller, listed or not:
+
+```typescript
+this.configContainer(modules, { controllers: "discovered" });
+```
+
+`expressots check` fails with this error and its code, so it can be caught in CI before a deploy. See [check](../../cli/check.mdx).
+
+## In v5 {#in-the-v5-preview}
+
+`expressots check` prints the warning after its result, and exits with status 0:
+
+```text
+Warning: ReportController is in no module of this application, so its routes answer 404.
+  ReportController  src/report/report.controller.ts:3
+  Why: A warning, not a failure: the project may hold another application that lists what this one does not.
+  Fix: Add ReportController to a createModule([...]), and that module to createApp([...]).
+  Code: EXP4002
+```
+
+The warning also covers a controller whose file nothing imports, and a class with `@onEvent()` that no module lists: `ReportHandler is in no module of this application, so it never hears OrderCreated.` See [check](../../cli/check.mdx#v5-preview-applications) for the rest.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

@@ -1,0 +1,119 @@
+---
+sidebar_position: 13
+title: Pricing Data
+description: Which prices the costs command uses, how to show your own, and how to correct one.
+---
+
+# Pricing Data
+
+[`expressots costs`](./costs.mdx) has a price list for eight providers built in, so it works offline.
+
+| Command | Prices it uses |
+| --- | --- |
+| `costs estimate`, `costs compare` | The built-in ones, always |
+| `costs pricing` | The first [source](#sources) that answers, or else the built-in ones |
+| `costs info` | Shows that source, its version and its age. Without a source it says `Unable to fetch pricing data` |
+| `costs update` | Reads the source again. Without a source it says `Failed to update pricing data`, and the built-in prices stay in use |
+
+## Built-in providers
+
+| `--provider` | Service | Price model |
+| --- | --- | --- |
+| `aws` | ECS Fargate | per hour |
+| `gcp` | Cloud Run | per hour |
+| `azure` | Container Apps | per hour |
+| `railway` | Web Service | by usage |
+| `render` | Web Service | per month |
+| `fly` | Machines | per hour |
+| `digitalocean` | App Platform | per month |
+| `heroku` | Eco Dyno | per month |
+
+```bash
+expressots costs pricing
+expressots costs pricing --provider aws
+```
+
+This prints the prices for CPU, memory, storage and bandwidth, and the free bandwidth.
+
+## Sources
+
+`costs pricing` asks in this order, and keeps the answer for 6 hours in `~/.expressots/cache/pricing.json`:
+
+1. **`api`:** a pricing service of ExpressoTS. It is planned.
+2. **`remote`:** a price list on GitHub. None is published yet.
+3. **`local`:** your own file, `~/.expressots/pricing.json`.
+
+### Your own price list {#custom-pricing-file}
+
+```json title="~/.expressots/pricing.json"
+{
+  "version": "1.0.0",
+  "updated": "2026-01-15T00:00:00Z",
+  "providers": {
+    "aws": {
+      "serviceName": "ECS Fargate",
+      "model": "per-hour",
+      "basePrice": 0,
+      "cpuPerHour": 0.04048,
+      "memoryPerGbHour": 0.004445,
+      "storagePerGb": 0.10,
+      "bandwidthPerGb": 0.09,
+      "freeBandwidth": 100,
+      "notes": "Custom pricing for us-west-2"
+    }
+  }
+}
+```
+
+```bash
+expressots costs update
+expressots costs pricing --provider aws
+```
+
+#### Fields {#pricing-data-fields}
+
+| Field | Meaning |
+| --- | --- |
+| `serviceName` | Name of the service |
+| `model` | `per-hour`, `per-month` or `usage` |
+| `basePrice` | Base price per month |
+| `cpuPerHour`, `memoryPerGbHour` | Price of a vCPU and of a GB of memory per hour |
+| `storagePerGb` | Price of a GB of storage per month |
+| `bandwidthPerGb`, `freeBandwidth` | Price of a GB of traffic, and the GB that are free |
+| `freeCredits`, `notes`, `source`, `lastVerified` | Optional |
+
+When the file is not used, `costs info` does not name `local` as the source. Check that it is valid JSON with `version` and `providers`, and that each provider has `serviceName`, `model`, `cpuPerHour` and `memoryPerGbHour`.
+
+### Settings
+
+The order, the time in the cache and the place of your file are in `~/.expressots/config.json`:
+
+```json title="~/.expressots/config.json"
+{
+  "pricing": {
+    "sources": ["api", "remote", "local"],
+    "cacheTTL": 21600,
+    "customFile": null
+  }
+}
+```
+
+`cacheTTL` is in seconds.
+
+## Save a comparison
+
+```bash
+expressots costs compare --format json --output costs.json
+expressots costs compare --format markdown --output costs.md
+```
+
+`--output` needs one of these two formats. The list in the file is sorted, cheapest first.
+
+## Correct a built-in price
+
+The prices are in `packages/cli/src/costs/providers/` of the framework's repository. See [Contributing](./contributing.mdx#prices). Take a price from the provider's own page, and link that page in the pull request.
+
+## See also
+
+- [`costs`](./costs.mdx): every action and option.
+- [`migrate`](./migrate.mdx): files for a move to another platform.

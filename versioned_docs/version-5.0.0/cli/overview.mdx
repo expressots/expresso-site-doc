@@ -1,0 +1,185 @@
+---
+sidebar_position: 0
+title: Overview
+description: The ExpressoTS CLI is a single binary that scaffolds projects, generates code, runs your app, and produces production-ready container / CI/CD artifacts.
+---
+
+# CLI Overview
+
+The ExpressoTS CLI (`@expressots/cli`) is a single binary that covers the full lifecycle of an ExpressoTS application: scaffolding, code generation, development, build, production, containerization, CI/CD pipelines, cost estimation, and Studio integration.
+
+| Binary names      | Description                                            |
+| ----------------- | ------------------------------------------------------ |
+| `expressots`      | Primary command                                         |
+| `ex`              | Short alias, interchangeable with `expressots`         |
+
+## Requirements
+
+| Requirement | Version       |
+| ----------- | ------------- |
+| Node.js     | 22 or later. A project it creates with Studio needs 22.15 or later |
+| Package mgr | npm, yarn, pnpm, or bun (bun is unavailable on Windows for `expressots new`) |
+
+## Installation
+
+```bash
+npm install -g @expressots/cli
+```
+
+You can also call it without installing globally via `npx @expressots/cli ...`. A new project has `@expressots/cli` among its `devDependencies`, so its scripts and `npx expressots` use the version it was made with.
+
+### TypeScript
+
+The CLI brings its own TypeScript 5.9 to read `expressots.config.ts`, and your source files where the project has TypeScript 7. Do not override `typescript` for every package, with `overrides` or `resolutions` in `package.json`: the CLI would get that version too. When it cannot read with it, it says so and names the entry to remove.
+
+## Command catalogue
+
+The CLI is grouped by what stage of the app's life it serves.
+
+### Scaffolding
+
+| Command | Alias | Purpose                                              | Page |
+| ------- | ----- | ---------------------------------------------------- | ---- |
+| `new`   | (none) | Create a v5 application, or with `--compat` a v4 one | [new](./new.mdx) |
+| `generate` | `g` | Write a route with its DTO and module, or a single file: use case, interceptor, event, handler, guard and others | [generate](./generate.mdx) |
+| `create` | (none) | Scaffold a standalone provider package skeleton      | [providers](./providers.mdx#create) |
+
+### Running
+
+| Command | Alias  | Purpose                                                  | Page |
+| ------- | ------ | -------------------------------------------------------- | ---- |
+| `dev`   | (none)  | Start the application and restart it on a change. In a v5 project it reads `.env`. `--container` runs it in Docker | [running](./running.mdx#dev) |
+| `build` | (none)  | Compile to JavaScript with `tsc`. Rewrites alias imports in opinionated projects. | [running](./running.mdx#build) |
+| `prod`  | (none)  | Run the compiled output with `NODE_ENV=production`. The platform sets the variables, not `.env` | [running](./running.mdx#prod) |
+| `container-dev` | `cdev`, `docker-dev` | Compose-based dev workflow (start, stop, attach, shell, status, logs). | [running](./running.mdx#container-dev) |
+
+### Dependencies
+
+| Command   | Purpose                                                            | Page |
+| --------- | ------------------------------------------------------------------ | ---- |
+| `add`     | Install an external provider (detects npm / yarn / pnpm via lockfile) | [providers](./providers.mdx#add) |
+| `remove`  | Uninstall an external provider                                     | [providers](./providers.mdx#remove) |
+| `scripts` | Interactively run any script from `package.json`                   | [scripts](./scripts.mdx) |
+| `studio`  | Launch [ExpressoTS Studio](../studio/overview.mdx); auto-installs `@expressots/studio` if missing | [studio](./studio.mdx) |
+
+### Container & deployment
+
+| Command        | Alias                | Purpose                                                                       | Page |
+| -------------- | -------------------- | ----------------------------------------------------------------------------- | ---- |
+| `containerize` | `ctr`                | Write Dockerfiles, Compose files and Kubernetes manifests. `containerize docker development` writes an image to develop in | [containerize](./containerize.mdx) |
+| `profile`      | `prof`, `analyze`    | Lint a Dockerfile or built image and emit optimization recommendations        | [containerize](./containerize.mdx#profile) |
+| `cicd`         | `ci`, `pipeline`     | Generate CI/CD pipelines for GitHub Actions, GitLab CI, CircleCI, Jenkins, Bitbucket, Azure | [cicd](./cicd.mdx) |
+| `migrate`      | `mig`, `migration`   | Generate migration configurations between platforms (Heroku → Railway, Compose → K8s, etc.) | [migrate](./migrate.mdx) |
+| `costs`        | `cost`, `pricing`    | Estimate and compare cloud deployment costs                                   | [costs](./costs.mdx) |
+
+### Diagnostics
+
+| Command     | Alias | Purpose                                                            | Page |
+| ----------- | ----- | ------------------------------------------------------------------ | ---- |
+| `check`     | (none) | Check that modules, routes and dependencies resolve, without starting the application. A failure names the mistake and its fix, also for habits from NestJS, Express and v4 | [check](./check.mdx) |
+| `inspect`   | (none) | Print routes, controllers, providers, middleware, modules and dependencies. In a v4 project they are read from source with `@expressots/studio`, which must be installed | [inspect](./inspect.mdx) |
+| `openapi`   | (none) | Write an OpenAPI 3.1 document, or with `--fail-on-drift` compare one with the application in CI. In a v4 project it installs `@expressots/studio` if missing | [openapi](../features/openapi.mdx) |
+| `upgrade`   | (none) | Move a v4 project to the v5 API: show what each module becomes and what blocks the rest, and with `--write` change the files. Without `--write` it only reports | [upgrade](./upgrade.mdx) |
+| `llms`      | (none) | Print the installed framework's guidance for AI coding tools. In a v5 project it prints the v5 API alone. `--package` names another package | (none) |
+| `completion` | (none) | Print a script that completes commands in your shell | (none) |
+| `info`      | `i`   | Print OS, Node, CLI bundle version, and project info from `package.json` | [info](./info.mdx#info) |
+| `resources` | `r`   | Print the table of all commands and `generate` schematics (cheat sheet) | [info](./info.mdx#resources) |
+| `--help`    | (none) | yargs-generated help; works on every command (`expressots <cmd> --help`) | (none) |
+
+## Conventions
+
+These apply across the CLI:
+
+| Convention                                  | Detail                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **`--version`, `-V`**                       | Prints the version of the CLI. [`expressots info`](./info.mdx#info) adds the project and the environment. |
+| **`expressots.config.ts` is required**      | For `dev`, `build`, `prod`, `generate`, `check` and `upgrade`. The CLI walks up from `cwd` until it finds the file. |
+| **`tsconfig.build.json` with `outDir`**     | Required for `build` and `prod`. The CLI creates `outDir` if it doesn't exist.            |
+| **Strict yargs mode**                       | Unknown flags or commands fail fast, no silent typos.                                    |
+| **A subcommand is always required**         | Running `expressots` with no arguments prints the help and exits.                         |
+| **The `run` command was removed**           | Use `dev`, `build`, or `prod` directly.                                                   |
+| **Path positional, not `--module=`**        | `expressots g controller auth/user post`, *not* `expressots g controller --module=auth user`. |
+
+## `expressots.config.ts`
+
+Every project keeps the settings of the CLI in this file. `expressots new` writes:
+
+```ts
+const config = {
+    entryPoint: "main",
+    sourceRoot: "src",
+    scaffoldPattern: "kebab-case",
+    opinionated: true,
+} as const;
+
+export default config;
+```
+
+| Field | Purpose |
+| --- | --- |
+| `entryPoint` | The file in `sourceRoot`, without `.ts`, that `dev` and `prod` start |
+| `sourceRoot` | The folder of your source. It must not be empty |
+| `scaffoldPattern` | How `generate` names files: `kebab-case` (default), `camelCase`, `PascalCase` or `lowercase` |
+| `opinionated` | `true`: `generate` chooses the folders. In a v4 project, `build` then also rewrites alias imports such as `@alias/*` |
+| `preview` | `"v5"`, only in a project that has both APIs: see below |
+| `scaffoldSchematics` | Another folder for a kind of file, such as `{ provider: "services" }` |
+
+**v4 or v5?** `package.json` decides whether a project is v4 or v5: `npm:@expressots/compat@…` under `@expressots/core` means v4, and so does `@expressots/adapter-express`. Without either it is v5. A new project needs no more. While you [move a project](./upgrade.mdx#while-a-module-stays-on-v4), it has the adapter and v5 code: `preview: "v5"`, which `expressots upgrade` adds, says so. Then `generate` writes v5 code, and `check` and `inspect` cover both halves.
+
+A v4 project uses the type `ExpressoConfig` and has a folder for each kind of file. See [Configuration File](../features/expressots-config.mdx).
+
+## Project layout
+
+```text
+my-api/
+├── expressots.config.ts        # the settings above
+├── tsconfig.json               # for the editor and dev
+├── tsconfig.build.json         # has outDir; for build and prod
+├── package.json
+└── src/
+    ├── main.ts                 # serve(app)
+    ├── app.ts                  # export const app = createApp([...])
+    └── users/                  # a folder for each feature
+```
+
+`check`, `inspect` and `openapi` read the application that `src/app.ts` exports. In a v4 project `main.ts` calls `bootstrap(App)`, and `app.ts` extends `AppExpress`.
+
+## Worked example
+
+```bash
+# 1. Create a v5 application.
+expressots new my-api -p pnpm
+cd my-api
+
+# 2. Add routes: each with a controller and a DTO, the first with the module.
+expressots g s order-create post
+expressots g s order-list get
+
+# 3. A route that does more than one thing gets a use case.
+expressots g usecase order-create
+
+# 4. Add an event and its handler.
+expressots g event OrderCreated
+expressots g handler SendReceipt --event OrderCreated
+
+# 5. Find mistakes without a start.
+expressots check
+
+# 6. Develop.
+pnpm dev
+
+# 7. Build, and run it as in production.
+pnpm build && pnpm prod
+```
+
+---
+
+## Next
+
+- [`new`](./new.mdx): create a project.
+- [`generate`](./generate.mdx): add routes and other files.
+- [`running`](./running.mdx): `dev`, `build`, `prod`, and the Docker container workflow.
+- [`check`](./check.mdx) and [`inspect`](./inspect.mdx): find wiring mistakes, and see the project's structure.
+- [`providers`](./providers.mdx): `add`, `remove`, `create`.
+- [`studio`](./studio.mdx): launch the Studio UI from the CLI.
+- [`containerize`](./containerize.mdx), [`cicd`](./cicd.mdx), [`migrate`](./migrate.mdx), [`costs`](./costs.mdx): production-ready DevOps artifacts.

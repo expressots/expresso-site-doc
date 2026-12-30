@@ -1,0 +1,63 @@
+---
+title: "EXP1014: The application has no container"
+description: "ExpressoTS framework code EXP1014: the application has no container. What it means and how to fix it."
+---
+
+# EXP1014: The application has no container
+
+Raised as an error by [`createTestApp()`](../../compat/features/testing.mdx). New in 5.0.
+
+`createTestApp()` registers your mocks in the application's container. This application has none where `createTestApp()` looks for it, so the mocks could not be used.
+
+```text
+Could not find the DI container of the application.
+  Requested by: Api
+  Why: createTestApp() registers the mocks in it, and looked for it in container, _container, appContainer, Container.
+  Fix: let the class extend AppExpress from @expressots/adapter-express, and leave its container in place.
+  Code: EXP1014
+```
+
+## Example
+
+`Api` starts a server of its own and has no container:
+
+```typescript title="api.spec.ts"
+import express from "express";
+import { createTestApp } from "@expressots/core";
+
+class Api {
+    private readonly app = express();
+
+    async listen(port: number) {
+        return this.app.listen(port);
+    }
+}
+
+await createTestApp(Api as any, {
+    mockProviders: [{ provide: "Mail", useValue: { send: () => true } }],
+}); // EXP1014
+```
+
+## Fix
+
+Pass the class of your application, which extends `AppExpress`. Keep what `configContainer()` returns in the field `container`:
+
+```typescript title="src/app.ts"
+import { AppExpress } from "@expressots/adapter-express";
+import { CreateModule } from "@expressots/core";
+import { HomeController } from "./home.controller";
+
+export class App extends AppExpress {
+    private readonly container = this.configContainer([CreateModule([HomeController])]);
+}
+```
+
+```typescript title="app.spec.ts"
+const { app } = await createTestApp(App, {
+    mockProviders: [{ provide: "Mail", useValue: { send: () => true } }],
+});
+```
+
+To test a server that is not an ExpressoTS application, start it in the test yourself and call it with `fetch()`.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

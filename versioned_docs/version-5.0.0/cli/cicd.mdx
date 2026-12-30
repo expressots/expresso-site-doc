@@ -1,0 +1,171 @@
+---
+sidebar_position: 9
+title: CI/CD
+description: Generate CI/CD pipelines for GitHub Actions, GitLab CI, CircleCI, Jenkins, Bitbucket, and Azure Pipelines.
+---
+
+# CI/CD
+
+Generate, list, and validate CI/CD pipelines for six platforms.
+
+```bash
+expressots cicd <action> [platform] [options]
+# aliases
+expressots ci ...
+expressots pipeline ...
+```
+
+## Actions
+
+| Action      | Purpose                                                                    |
+| ----------- | -------------------------------------------------------------------------- |
+| `init`      | Interactive setup. Asks for platform, strategy, deploy target, etc.        |
+| `generate`  | Non-interactive generation for a specific platform.                        |
+| `list`      | Show every supported platform and strategy.                                |
+| `validate`  | Check the pipeline files that `cicd` and `containerize` write, in `--output-dir` when given. |
+
+`init` and `generate` write the files that are missing and keep those that exist. `--force` writes them again, and your changes in them are lost.
+
+## Platforms
+
+| Platform     | Generated file(s)                                              |
+| ------------ | -------------------------------------------------------------- |
+| `github`     | `.github/workflows/ci.yml` (+ optional release / deploy jobs)  |
+| `gitlab`     | `.gitlab-ci.yml`                                               |
+| `circleci`   | `.circleci/config.yml`                                         |
+| `jenkins`    | `Jenkinsfile`                                                  |
+| `bitbucket`  | `bitbucket-pipelines.yml`                                      |
+| `azure`      | `azure-pipelines.yml`                                          |
+| `all`        | Generate every platform in one pass.                           |
+
+## Strategies
+
+| Strategy          | What it includes                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `basic`           | Lint, test and build, without a security job.                                                       |
+| `comprehensive`   | (default) Adds a security job with Trivy.                                                           |
+| `security-focused`| As `comprehensive`, and scans the dependencies too: on GitHub with Snyk and the OWASP Dependency Check. |
+
+## Options
+
+| Option                  | Alias | Default          | Description                                                                |
+| ----------------------- | ----- | ---------------- | -------------------------------------------------------------------------- |
+| `--strategy`            | `-s`  | `comprehensive`  | One of the strategies above.                                                |
+| `--include-security`    |       | `true`           | Add security scans. `--include-security=false` leaves them out.             |
+| `--include-e2e`         |       | `false`          | Add an [end-to-end job](#end-to-end-tests-in-ci).                           |
+| `--include-coverage`    |       | `true`           | Add the [coverage step](#what-a-pipeline-runs).                             |
+| `--docker-registry`     | `-r`  | (none)           | The registry as `docker login` takes it, without `https://` and a `/` at the end: `ghcr.io`, `registry.example.com:5000`. |
+| `--deploy-target`       |       | `none`           | `kubernetes` / `ecs` / `cloudrun` / `railway` / `render` / `fly` / `none`.  |
+| `--branch`              | `-b`  | `main`           | Branch that triggers the pipeline.                                          |
+| `--node-version`        |       | `24`             | Node version used in CI, in numbers: `22` or `22.11.0`. Without it, the pipeline uses 24, or the version that [`engines.node` keeps to](./containerize.mdx#what-is-in-the-image). |
+| `--output-dir`          | `-o`  | platform default | Override the directory the pipeline file lands in.                          |
+| `--force`               |       | `false`          | Write files that exist again, and lose the changes in them.   |
+
+When `--node-version`, `--branch` or `--docker-registry` has a value that cannot be one, the command writes nothing and says what to give.
+
+## Examples
+
+```bash
+# Interactive
+expressots cicd init
+
+# Generate a GitHub Actions pipeline with security + e2e jobs
+expressots cicd generate github --include-e2e --strategy security-focused
+
+# Multi-platform output in one pass
+expressots cicd generate all --docker-registry ghcr.io
+
+# Generate with a deployment target
+expressots cicd generate github --deploy-target kubernetes
+
+# What strategies are supported?
+expressots cicd list
+
+# Validate an existing pipeline
+expressots cicd validate
+```
+
+## Generated job catalogue
+
+The exact job list depends on the strategy, but a `comprehensive` GitHub Actions pipeline includes:
+
+| Job                  | Steps                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `lint`               | (with a `lint` script) `npm run lint`.                                                  |
+| `test`               | `npm run test`, on the version of `--node-version`.                                     |
+| `security`           | (when `--include-security`) Trivy scan of the source.                                   |
+| `e2e`                | (when `--include-e2e`, with a `test:e2e` script) Start the application and run `test:e2e`. |
+| `build`              | `npm run build`.                                                                        |
+| `docker`             | Build the image, push it and [scan it](#image-scan).                                    |
+| `deploy`             | (when `--deploy-target`) Apply manifests / call platform API. See [Deployment](#deployment). |
+
+When the project has a [coverage step](#what-a-pipeline-runs), the `test` job also uploads the coverage to Codecov. Each job checks out the code and installs the dependencies itself.
+
+In the GitHub pipelines, every action that is not GitHub's own (`actions/*`) is named by the commit of a released version. In the GitLab, CircleCI and Bitbucket pipelines, Trivy and kubectl are images at a version and its digest. Official images, such as `node`, stay at a major version. The npm tools of Railway and Codecov are at an exact version.
+
+The token of a GitHub workflow can read the repository (`permissions: contents: read`). A job that needs more, such as the one that pushes the image, names it.
+
+### What a pipeline runs
+
+`cicd` and [`containerize --include-ci`](./containerize.mdx) read `package.json` when they write a pipeline. After a change of its scripts, run the command again with `--force`.
+
+| Step | Written when the project has | Runs |
+| --- | --- | --- |
+| Lint | a `lint` script | that script |
+| Format (`containerize`, GitHub) | a script such as `format:check`, or Prettier | that script, or `prettier --check` |
+| Coverage | a `coverage`, `test:coverage` or `test:cov` script, or a `test` script that ends in Jest, or in Vitest with a `@vitest/coverage-*` package | that script, or `test` with `--coverage` |
+
+- The command says which of the lint job and the coverage step it left out, and how to get it.
+- Commit the lockfile: the pipeline installs from it. The command says so when there is none, or when `.gitignore` lists it.
+- Audits and scans of the dependencies, and uploads of reports, do not stop the pipeline. A comment in the file says so. With Yarn 1 the audit is `yarn audit`, and with Yarn 2 or later `yarn npm audit` for every workspace and the dependencies of dependencies.
+- Each job installs pnpm or bun before its first use. pnpm has the version that `packageManager` names, or one that reads the lockfile.
+- **Yarn 2 and later**: each job enables Corepack before it calls Yarn, and installs with `yarn install --immutable`. With `yarnPath` in `.yarnrc.yml`, it runs that Yarn without Corepack. The version in `packageManager` decides which Yarn it is. Without one, a `.yarnrc.yml` means Yarn 2 or later.
+
+### Image scan
+
+The pipeline of every platform scans the image that the run pushed. It lists high and critical weaknesses. It stops before the deployment for a critical one that a newer version fixes. `--include-security=false` leaves the scan out.
+
+When the scan stops for a file in `usr/local/lib/node_modules`, your Dockerfile is from an earlier version: run `expressots containerize --force`, which loses your changes in the files it writes.
+
+### Deployment
+
+Kubernetes and Cloud Run get the image that the run pushed. On Azure, the manifest has to name the image `$(dockerRegistry)/$(imageName)`.
+
+**CircleCI needs `KUBE_CONFIG` to deploy to Kubernetes**: an environment variable of the project with the kubeconfig in base64. Without it, the job stops and names it.
+
+These targets build or choose their own image:
+
+| Target | To run the pushed image |
+| --- | --- |
+| Railway | Make the image the source of the service, with access to the registry |
+| Fly.io | Use `flyctl deploy --image`, with a registry that Fly.io can read |
+| Render | Make a service from an image, and add `imgURL` to the address of the hook |
+| Amazon ECS | Register a task definition with the image (`ecs:RegisterTaskDefinition`, `iam:PassRole`) |
+
+### Tests in CI
+
+When the `test` script runs `expressots check`, as in a new v5 project, the tests need the variables that the application requires. The pipelines of `cicd` and of [`containerize --include-ci`](./containerize.mdx) take them from the secrets of the platform, for the step that runs the tests only. Both commands list the names to add.
+
+- **Make values for tests, not those of production:** a test job runs the code of every branch.
+- The job stops before the tests and names a variable that has no value. Jenkins names the credential it does not find.
+- **Pull requests from forks get no secrets** on GitHub, GitLab, CircleCI and Azure, so their test job fails and says why. The same goes for Dependabot on GitHub: add the same names to the Dependabot secrets of the repository.
+
+### Registry tokens in CI
+
+When your registry settings [need a token](./containerize.mdx#registry-tokens), the steps that install, audit or build the image take it from a secret of the platform: one with the name of the variable, or `NPMRC` with the text of the file.
+
+GitHub, Jenkins and Azure give the secret to these steps alone. GitLab, CircleCI and Bitbucket give it to every job.
+
+### End-to-end tests in CI
+
+`--include-e2e` adds a job that starts the application, waits up to a minute for its health route, and runs `test:e2e`. Without that script in `package.json`, no job is written, and the command says so.
+
+- The application starts with the `start` script, or with `node` and the compiled entry point.
+- Required variables come from the secrets of the platform.
+- On GitLab, a project that uses PostgreSQL gets its own database in `DATABASE_URL`. On the other platforms, add a database yourself.
+- With `containerize`, only the GitHub pipeline has this job, and it tests the image it pushed. It does not run for a pull request: one from a fork gets no secrets, and none pushes an image.
+
+## See also
+
+- [`containerize`](./containerize.mdx): produce the Docker artifacts the pipeline builds.
+- [`migrate`](./migrate.mdx): generate platform-migration scaffolds.

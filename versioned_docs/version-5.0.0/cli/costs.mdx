@@ -1,0 +1,94 @@
+---
+sidebar_position: 11
+title: Costs
+description: Estimate and compare cloud deployment costs across AWS, GCP, Azure, Railway, Render, Fly.io, Heroku, and DigitalOcean.
+---
+
+# Costs
+
+Estimate, compare, and optimize cloud deployment costs across major providers.
+
+```bash
+expressots costs <action> [options]
+# aliases
+expressots cost ...
+expressots pricing ...
+```
+
+`estimate` and `compare` calculate with the prices built into the CLI. `pricing` can also show prices of your own: see [Pricing Data](./pricing.mdx).
+
+## Actions
+
+| Action       | Purpose                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `estimate`   | Estimate monthly cost for a single provider. Run it in the project's folder, as `optimize`. |
+| `compare`    | Compare every supported provider for the same workload.                                   |
+| `optimize`   | Recommend cost-saving changes (right-sizing, region selection, reserved instances).       |
+| `pricing`    | Print the underlying per-resource prices for a provider.                                  |
+| `update`     | Read the prices that `pricing` shows again.                            |
+| `info`       | Show the active pricing data version and where it came from (API / remote JSON / local file).  |
+
+## Supported providers
+
+`aws`, `gcp`, `azure`, `railway`, `render`, `fly`, `digitalocean`, `heroku`.
+
+## Options
+
+| Option            | Alias | Default        | Description                                       |
+| ----------------- | ----- | -------------- | ------------------------------------------------- |
+| `--provider`      | `-p`  | (none)         | One of the providers above.                       |
+| `--service`       | `-s`  | (auto)         | Accepted, without an effect: each provider has one service in the price list. |
+| `--instances`     | `-i`  | `1`            | Number of instances.                              |
+| `--cpu`           | `-c`  | `1`            | CPU cores per instance.                           |
+| `--memory`        | `-m`  | `1`            | Memory in GB per instance.                        |
+| `--storage`      |       | `10`           | Storage in GB.                                    |
+| `--bandwidth`    |       | `100`          | Outbound bandwidth in GB / month.                 |
+| `--region`        | `-r`  | `us-east-1`    | Accepted, without an effect on the prices. |
+| `--hours`        |       | `720`          | Hours per month (use 730 for full month).          |
+| `--format`       |       | `text`         | Of `compare`: `text` / `json` / `markdown`.                     |
+| `--output`        | `-o`  | stdout         | Of `compare`, with `--format json` or `markdown`: write the report to a file. |
+
+## Examples
+
+```bash
+# Estimate AWS Fargate for a small app
+expressots costs estimate --provider aws --cpu 1 --memory 2
+
+# Compare every provider for the same workload
+expressots costs compare --cpu 2 --memory 4 --bandwidth 250
+
+# Optimize my current setup
+expressots costs optimize --provider aws
+
+# Print AWS pricing detail
+expressots costs pricing --provider aws
+
+# Refresh pricing data
+expressots costs update
+```
+
+## Output
+
+`compare` lists the providers, cheapest first. For `--cpu 2 --memory 4 --bandwidth 250`:
+
+```text
+Provider            Service        Monthly Cost   Rank
+------------------------------------------------------------
+Fly                 Machines       $4.54          Best
+Heroku              Eco Dyno       $5.00          +$0.46
+Digitalocean        App Platform   $6.00          +$1.46
+Railway             Web Service    $8.17          +$3.63
+Render              Web Service    $24.50         +$19.96
+Gcp                 Cloud Run      $48.76         +$44.22
+Azure               Container Apps $57.25         +$52.71
+Aws                 ECS Fargate    $85.59         +$81.05
+```
+
+:::caution Pricing accuracy
+Cloud pricing changes constantly, and the built-in prices change only with a new version of the CLI. Treat the output as an estimate, and verify in the provider's calculator before committing to a deployment.
+:::
+
+## See also
+
+- [Pricing Data Management](./pricing.mdx): sources, cascading fallback, and contributing pricing corrections.
+- [`migrate`](./migrate.mdx): once you've chosen a target, generate the migration scaffold.

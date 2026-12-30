@@ -1,0 +1,31 @@
+---
+title: "EXP4017: Interceptor does not run as written"
+description: "ExpressoTS framework code EXP4017: interceptor does not run as written. What it means and how to fix it."
+---
+
+# EXP4017: Interceptor does not run as written
+
+Raised as an error or logged as a warning, in every environment. `EXPRESSOTS_DEV_WARNINGS=off` does not turn the warning off. New in 4.6.1.
+
+- **As an error, since 5.0:** a route names an [interceptor](../../compat/features/interceptors.mdx) that cannot run, such as `undefined` from a circular import, or the container cannot create what runs the interceptors. The application does not start.
+- **As a warning:** an interceptor gets `undefined` for a class its constructor asks for. The application starts.
+
+```text
+TenantInterceptor gets undefined for TenantService on GET /orders (OrderController.list).
+  Why: the container does not have TenantInterceptor, so it is created without what it asks for.
+  Fix: add @provide(TenantInterceptor) to the class. Where undefined is meant, add @optional() instead.
+  Code: EXP4017
+```
+
+## Fix
+
+| The message says | Do this |
+| ---------------- | ------- |
+| The interceptor cannot run | Pass a class or an object with `intercept()`. When it is `undefined`, two files import each other, or the import has a wrong name |
+| The interceptor gets `undefined` for a dependency | The container does not have the class. With `@injectable()` on it, pass it in `customInterceptors: [X]` of `setupInterceptorsForExpress()`, in `configureServices()`. Without `@injectable()`, add `@provide(X)` to it. If `undefined` is meant, add `@optional()` to the parameter |
+
+In 4.6.1 to 4.x, this code also named a `priority` in `@Interceptor()` that was not read, and the option `defaultTimeout`. In 5.0 the priority always counts, and the option is gone.
+
+[`expressots check`](../../cli/check.mdx) fails with the error, and lists the warning without failing.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

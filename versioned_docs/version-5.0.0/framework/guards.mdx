@@ -1,0 +1,219 @@
+---
+sidebar_position: 3
+title: Guards and the principal
+description: Authentication, guards in route options, the typed principal, deny by default and refusals.
+---
+
+# Guards and the principal
+
+`authenticate` says who is calling; guards decide whether that caller may go on. Both run before a route's schemas, so a caller who is refused learns nothing about what the route expects.
+
+## Who is calling
+
+`authenticate` takes a class: a `@provideSingleton()` that implements `Authenticator`. Its method `authenticate(request, env)` gives the caller, or `undefined` for none, at once or as a promise. A complete application:
+
+```ts title="src/app.ts"
+import {
+  controller, createApp, createModule, GET, inject, provideSingleton, requireAuth,
+  type Authenticator, type Identity, type Input,
+} from "@expressots/core";
+
+interface Account {
+  id: number;
+  roles: string[];
+}
+
+@provideSingleton()
+export class KeyStore {
+  private readonly accounts = new Map<string, Account>([["demo-key", { id: 1, roles: ["admin"] }]]);
+
+  find(key: string): Account | undefined {
+    return this.accounts.get(key);
+  }
+}
+
+@provideSingleton()
+export class KeyAuth implements Authenticator<Account> {
+  readonly scheme = "ApiKey"; // what a 401 names; without this line, Bearer
+  private readonly keys = inject(KeyStore);
+
+  authenticate(request: Request): Identity<Account> | undefined {
+    const account = this.keys.find(request.headers.get("x-api-key") ?? "");
+    return account && { details: account, roles: account.roles };
+  }
+}
+
+const Me = { guards: [requireAuth<Account>()] };
+
+@controller("/users")
+export class UserController {
+  @GET("/me", Me)
+  me({ principal }: Input<typeof Me>): Account {
+    return principal.details;
+  }
+}
+
+export const UserModule = createModule([UserController]);
+
+export const app = createApp([UserModule], { authenticate: KeyAuth });
+```
+
+A request with no key, or a wrong one, gets 401 and `WWW-Authenticate: ApiKey`. One with `x-api-key: demo-key` gets 200 and the account.
+
+- The container creates the class, so it can `inject()` any provider.
+- `scheme` is what a 401 names. Leave it out for `Bearer`.
+- `env` is the one given to `app.handler(request, env)`, such as a Worker's bindings. Leave the parameter out if you do not need it.
+- `authenticate()` runs at most once per request, and only on a route with guards. A public route never pays for it.
+- Any result with a `then` is awaited, so you can return a query builder or another library's promise as it is.
+- The caller is an object, `{ details, roles }`. Anything else, such as `true`, is no caller, and the route answers 401. An object without `details` is a mistake in the code: the route answers 500, and the log shows [EXP4016](../errors/codes/exp4016.mdx).
+- `roles` is an array. Anything else counts as no roles, and development names the class that gave it.
+- Return `undefined` for an invalid request too. Throw an `AppError` to answer with it, such as `new AppError("The token has expired", StatusCode.Unauthorized)`. Any other error is a 500, so an outage is never mistaken for a logged-out user. Throw the error: one that is returned is a 500 with EXP4016.
+- A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx). So does an `authenticate` that is no class with the method `authenticate()`, such as a function or an instance, also when no route has guards.
+- A class lives once per application: `@provide()`, which is per request, stops the start with [EXP1003](../errors/codes/exp1003.mdx).
+
+To sign users in with Google, GitHub or an OpenID Connect provider, use the authenticator of [`@expressots/auth`](./sign-in.mdx) instead of writing one, once that package is on npm.
+
+:::note Coming from v4
+v4's `AuthProvider.getUser()` returns an anonymous principal for a caller who is not signed in. v5 would take any returned value for a caller, so the v5 interface has another name, `Authenticator`, and an anonymous caller is `undefined`.
+:::
+
+## Guards
+
+```ts
+const Me = { guards: [requireAuth<Account>()] };
+const Remove = { params: UserParamsSchema, guards: [requireRoles("admin")] };
+
+@GET("/me", Me)
+me({ principal }: Input<typeof Me>): Account {
+  return principal.details;
+}
+
+@DELETE("/:id", Remove)
+remove({ params }: Input<typeof Remove>): void {}
+```
+
+`Input<typeof Me>` is [the handler's type](./routes.mdx#the-handlers-type), made from the route's options.
+
+| Guard | Lets through |
+| ----- | ------------ |
+| `requireAuth<T>()` | Any authenticated caller |
+| `requireRoles<T>(...roles)` | A caller holding one of the roles, as v4's `RequireRoles` |
+| `combineGuards(...guards)` | A request every guard lets through, as in v4 |
+| `anyGuards(...guards)` | A request some guard lets through: `guards: [anyGuards(requireRoles("a"), requireRoles("b"))]` lets either of two through |
+
+## The principal is typed by the guard
+
+On a route with guards in its options, the handler's `principal` is `Principal<T>` and always present. With two guards in a `const`, each names the type: `[requireAuth<Account>(), requireRoles<Account>("admin")]`. Without guards, it is `Principal | undefined`. A handler that asks for `Principal<Account>` on a route with no guard does not compile, so a forgotten guard is caught by the compiler, not in production.
+
+The principal is plain data:
+
+```ts
+principal.details;          // what the authenticator returned
+principal.roles;            // string[]
+principal.isInRole("admin"); // boolean, not a promise
+```
+
+:::note Coming from v4
+v4's `isAuthenticated()` returns a promise, so `if (principal.isAuthenticated())` without `await` is always true. The v5 principal has nothing to await: a guarded route's caller is authenticated, and `isInRole()` answers at once.
+:::
+
+## Roles that must be spelled right
+
+```ts
+export const Roles = defineRoles(["admin", "editor"] as const);
+
+@DELETE("/:id", { guards: [Roles.require("admin")] }) // Roles.require("admni") does not compile
+```
+
+## Deny by default
+
+```ts
+export const app = createApp([AppModule], { authenticate: KeyAuth, guards: [requireAuth()] });
+
+@GET("/health", { public: true })
+health() { return { ok: true }; }
+```
+
+Guards in `createApp` apply to every route except one marked `public: true`. `describe()` lists which routes are public. In development, the start reports any POST, PUT, PATCH or DELETE route that no guard protects and that is not public; `EXPRESSOTS_DEV_WARNINGS=off` silences it.
+
+## Where guards go, and their order
+
+1. `createApp(..., { guards })`, unless the route is public.
+2. `@controller("/admin", { guards })`. Its handlers see `Principal | undefined` unless their own route names a guard.
+3. The route's own.
+
+The first refusal answers. Every guard a route lists runs. Only the same object or class, listed again, runs once: `requireAuth()` always gives the same guard, so a route that repeats the application's to type its principal does not check the caller twice. Two guards that are only equal, such as `requireRoles("admin")` written in the controller and in the route, both run.
+
+## Refusals
+
+| Status | When | Code |
+| ------ | ---- | ---- |
+| 401 | No caller, or an anonymous one | [EXP2005](../errors/codes/exp2005.mdx) |
+| 403 | The caller is refused | [EXP2006](../errors/codes/exp2006.mdx) |
+
+A 401 carries `WWW-Authenticate` with the scheme. Both carry `Cache-Control: no-store`, and neither says which role was missing.
+
+A 401 or 403 that your own code throws is sent with `Cache-Control: no-store` too. A `Response` of your own keeps its headers: set it there yourself.
+
+## Writing a guard
+
+```ts
+@provideSingleton()
+export class OfficeHoursGuard implements Guard {
+  readonly name = "OfficeHours";
+  private readonly clock = inject(Clock);
+
+  check(context: GuardContext): boolean {
+    return context.principal !== undefined && this.clock.isOpen();
+  }
+}
+
+@POST("/", { guards: [OfficeHoursGuard] })
+```
+
+A guard class is created by the container: list it in a route's options and it can `inject()`. To answer with a status of its own, `check` throws an `AppError`.
+
+**Only `true` lets a request through,** or a promise of `true`. Anything else is refused, with 401 if there is no caller and 403 if there is one. That includes `1`, a string and an object. It is the same inside `combineGuards()` and `anyGuards()`.
+
+A guard that returns nothing refuses, too, unlike [middleware](./middleware.mdx#write-your-own).
+
+So return a boolean. Where a value is not one, or may be missing, compare it:
+
+```ts
+@provideSingleton()
+export class StaffGuard implements Guard<Account> {
+  readonly name = "Staff";
+
+  check({ principal }: GuardContext<Account>): boolean {
+    return principal?.details.isStaff === true;
+  }
+}
+```
+
+The compiler finds a `check` that returns something else, unless its type is `any`.
+
+:::note Coming from v4
+v4's `canActivate()` may return a `GuardResult`. In v5 that is an object like any other, so `GuardResult.allow()` is refused too: return `true`. [`expressots upgrade`](../cli/upgrade.mdx) writes `true` and `false` in the guards it moves.
+:::
+
+## Ownership
+
+Whether a caller owns a resource is checked in the use case, after the route's schemas have checked the identifier:
+
+```ts
+const Remove = { params: OrderParamsSchema, guards: [requireAuth<Account>()] };
+
+@DELETE("/:id", Remove)
+remove({ params, principal }: Input<typeof Remove>): Promise<void> {
+  return this.deleteOrder.execute(params.id, principal.details.id);
+}
+
+// delete-order.usecase.ts
+async execute(id: number, ownerId: number): Promise<void> {
+  const order = await this.orders.find(id);
+  if (order?.ownerId !== ownerId) throw new AppError("No such order", StatusCode.NotFound);
+  await this.orders.remove(order.id);
+}
+```
+
+Answering 404 rather than 403 does not tell a caller that someone else's order exists.

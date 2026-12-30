@@ -1,0 +1,39 @@
+---
+title: "Unauthorized"
+description: "The unauthorized problem type in an ExpressoTS error response: when it is sent and what to do about it."
+---
+
+# Unauthorized
+
+| | |
+| --- | --- |
+| Type URI | `https://doc.expresso-ts.com/docs/errors/unauthorized` |
+| HTTP status | 401 |
+
+The request carries no credentials, or credentials that are not valid.
+
+## When it is sent
+
+- A handler, guard or middleware throws `new AppError(message, 401)`. On the 4.x API there is also `AppError.unauthorized(message?)`, with the default message `Unauthorized`.
+- A [guard](../compat/features/guards.mdx#what-a-refusal-says) refuses a caller who is not signed in. The message is `Authentication required`. Since 5.0, the guards for a role, a permission, a policy or an owner do so too.
+- Any error that carries the status 401 and is meant for the client.
+
+```json
+{
+    "type": "https://doc.expresso-ts.com/docs/errors/unauthorized",
+    "title": "Unauthorized",
+    "status": 401,
+    "detail": "Unauthorized",
+    "instance": "/api/orders"
+}
+```
+
+Since 4.6.1 it is sent with the headers `WWW-Authenticate: Bearer` and `Cache-Control: no-store`. To name another scheme, see [Authorization](../compat/features/authorization.mdx#headers-of-a-401-and-a-403).
+
+In [v5](../framework/guards.mdx#refusals) and [`micro()`](../guides/micro-runtime.mdx#errors), a 401 that your own code throws is sent with `Cache-Control: no-store` too. A `Response` of your own keeps its headers.
+
+## What to do
+
+Send valid credentials. For a caller that is identified but not allowed, the type is [`forbidden`](./forbidden.mdx).
+
+See [Error responses](./index.mdx) for the shape of the document and how to turn it on.

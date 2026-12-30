@@ -1,0 +1,38 @@
+---
+title: "EXP1009: Route that can never answer"
+description: "ExpressoTS framework code EXP1009: a route that can never answer. What it means and how to fix it."
+---
+
+# EXP1009: Route that can never answer
+
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 API](../../framework/overview.mdx).
+
+A route listed earlier takes every request that this one could answer, so its handler and its guards would never run. `createApp()` stops instead. There are two cases.
+
+**Two routes have the same method and path.** Parameter names do not count: `GET /orders/:id` and `GET /orders/:orderId` answer the same requests. The same path with another method is another route.
+
+```text
+GET /api/orders/:orderId (AdminOrdersController.open) can never answer a request.
+  Requested by: GET /api/orders/:orderId (AdminOrdersController.open)
+  Why: GET /api/orders/:id (OrdersController.find) is first and takes all of them.
+  Fix: Delete one, or change its path.
+  Code: EXP1009
+```
+
+**A route with a parameter stands before one with a fixed name.** `/users/:id` takes `/users/me` too:
+
+```text
+GET /api/users/me (UserController.me) can never answer a request.
+  Requested by: GET /api/users/me (UserController.me)
+  Why: GET /api/users/:id (UserController.get) is first and takes all of them.
+  Fix: List /api/users/me first, or change its path.
+  Code: EXP1009
+```
+
+## Fix
+
+- **The same path twice:** give one of the routes another path, for example under its own controller prefix. If both handlers are meant for the same request, merge them into one, with the guards that request needs.
+- **A fixed name after a parameter:** write the method with `/me` above the one with `/:id`. If they are in two controllers, list the controller with the fixed name first in its module, or its module first in `createApp()`.
+- [`expressots check`](../../cli/check.mdx#v5-preview-applications) finds it without starting the application, and [`expressots inspect`](../../cli/inspect.mdx#v5-preview-applications) lists every route with its guards.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

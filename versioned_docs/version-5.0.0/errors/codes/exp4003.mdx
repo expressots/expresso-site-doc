@@ -1,0 +1,49 @@
+---
+title: "EXP4003: Application did not start"
+description: "ExpressoTS framework code EXP4003: application did not start. What it means and how to fix it."
+---
+
+# EXP4003: Application did not start
+
+Raised as an error by `serve()`, or answered with status 503 by an exported handler, in every environment. Raised only by the [v5 API](../../framework/overview.mdx).
+
+A provider's `bootstrap()` failed, so the application cannot answer requests.
+
+## With `serve()`
+
+The start waits for every `bootstrap()`. When one fails, `serve()` rejects with this code and opens no port. The error has the original one as its `cause`, and names the provider:
+
+```text
+Database.bootstrap() failed: connect ECONNREFUSED 127.0.0.1:5432.
+  Requested by: Database.bootstrap()
+  Why: the server listens only once every provider's bootstrap() has finished.
+  Fix: Correct what the error says. If the application can run without it, catch it in Database.bootstrap().
+  Code: EXP4003
+```
+
+## With an exported handler
+
+Only an exported handler, as on Workers, answers 503. Its first request starts the application. When that fails, every request is answered with 503, until the application is restarted:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Service Unavailable",
+  "status": 503,
+  "detail": "The application did not start. The error is in its log.",
+  "instance": "/api/users/7",
+  "errorCode": "EXP4003"
+}
+```
+
+The message of the error can quote a connection string, so `detail` has it only when `environment` or `NODE_ENV` says `"development"`: `The application did not start: connection refused at db.internal:5432`. An unset `NODE_ENV` is not enough. The error itself is logged once, with its stack, in every environment.
+
+The answer goes through the application's middleware, so `cors()` and `secureHeaders()` set their headers on it.
+
+## Fix
+
+- Read the original error: the `cause` with `serve()`, and the logged one elsewhere. It is what the provider's `bootstrap()` threw.
+- Fix the cause (a database that is down, a missing secret), then start the application again. It does not retry on its own, so a broken start is not hidden behind a slow one.
+- If the application can do without it, such as a cache, catch the error in `bootstrap()`.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

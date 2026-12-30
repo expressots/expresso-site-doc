@@ -1,0 +1,262 @@
+---
+sidebar_position: 2
+title: Installation
+description: Install and run ExpressoTS Studio against a v4 application.
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+# Installation
+
+Studio requires an existing ExpressoTS v4 application. If you don't have one yet, scaffold it with the CLI:
+
+```bash
+expressots new my-app
+```
+
+## Step 1: Install the packages
+
+Studio ships as two packages. Install both as **dev dependencies**:
+
+<Tabs>
+<TabItem value="npm" label="npm">
+
+```bash
+npm install -D @expressots/studio @expressots/studio-agent
+```
+
+</TabItem>
+<TabItem value="yarn" label="yarn">
+
+```bash
+yarn add -D @expressots/studio @expressots/studio-agent
+```
+
+</TabItem>
+<TabItem value="pnpm" label="pnpm">
+
+```bash
+pnpm add -D @expressots/studio @expressots/studio-agent
+```
+
+</TabItem>
+</Tabs>
+
+| Package                       | Why                                                              |
+| ----------------------------- | ---------------------------------------------------------------- |
+| `@expressots/studio`          | The CLI, orchestrator, and bundled web UI you run on your laptop |
+| `@expressots/studio-agent`    | Loaded into your app process. It instruments routes, records, and scans |
+
+The agent is a peer dependency of `@expressots/adapter-express`. The adapter auto-detects it at startup; no `app.ts` changes are required.
+
+## Step 2: Run your app
+
+Start your app the way you normally do:
+
+```bash
+npm run dev
+```
+
+When the app boots in development mode, the adapter dynamically imports `@expressots/studio-agent` and you should see:
+
+```text
+[ExpressoTS] Studio Agent listening on ws://127.0.0.1:3334
+```
+
+If you don't see that line, jump to [Troubleshooting](#troubleshooting).
+
+## Step 3: Launch the Studio UI
+
+In a second terminal:
+
+```bash
+npx expressots-studio
+```
+
+The UI opens automatically at [http://localhost:3333](http://localhost:3333). It connects to the agent over Socket.IO and immediately starts showing recorded traffic, logs, and the architecture map.
+
+## Activation rules
+
+The studio-agent only loads when **all** of the following are true:
+
+1. `@expressots/studio-agent` is installed in `node_modules`.
+2. `NODE_ENV` is `development`. On v4's API it may also be not set. In a v5 project, not set counts as production since 5.0, and `expressots dev` sets `development`.
+3. `EXPRESSOTS_STUDIO` is not equal to `"false"`.
+
+Production deployments (`NODE_ENV=production`) never import the agent module, so there is zero runtime overhead in production.
+
+:::info Production monitoring
+Starting with v4.0.0, the agent accepts a `mode` and `installId` configuration for future production telemetry and cloud features. See [Production & Telemetry](./production-telemetry.mdx) for details.
+:::
+
+To force-enable Studio in a non-dev `NODE_ENV` (e.g. a staging probe), call `this.setStudio({ enabled: true })` on your `App` class:
+
+```ts
+import { AppExpress } from "@expressots/adapter-express";
+
+export class App extends AppExpress {
+    protected globalConfiguration(): void {
+        this.setStudio({
+            enabled: true,
+            port: 3334,
+            dbPath: ".studio/studio.db",
+        });
+    }
+}
+```
+
+`setStudio()` accepts `enabled`, `port`, `dbPath`, and `serviceName`. Call it in `globalConfiguration()`. The agent starts before `configureServices()`, so settings made there are ignored.
+
+## Environment variables
+
+| Variable                       | Default              | Description                                                                  |
+| ------------------------------ | -------------------- | ---------------------------------------------------------------------------- |
+| `EXPRESSOTS_STUDIO`            | `(unset)`            | Set to `false` to force-disable the agent even in development.               |
+| `EXPRESSOTS_STUDIO_PORT`       | `3334`               | WebSocket port the agent listens on. Must match the UI's agent port. See [Two applications on one machine](../cli/studio.mdx#two-applications-on-one-machine). |
+| `EXPRESSOTS_STUDIO_DB`         | `.studio/studio.db`  | Path to the SQLite recording file. The agent keeps `.studio/` out of git.     |
+| `EXPRESSOTS_STUDIO_DEBUG`      | `(unset)`            | Set to `true` to print verbose `[Studio] ...` startup logs.                  |
+| `EXPRESSOTS_STUDIO_HOST`       | `127.0.0.1`          | Interface the agent binds to. Any other value makes a token mandatory.       |
+| `EXPRESSOTS_STUDIO_TOKEN`      | `(unset)`            | Token a client must present to connect. Optional on `127.0.0.1`.             |
+| `EXPRESSOTS_STUDIO_ALLOWED_ORIGINS` | `(unset)`       | Comma-separated origins allowed besides `localhost`, each with scheme and port, such as `http://studio.test:3333`. See [Network access](#network-access-and-recorded-data). |
+| `EXPRESSOTS_STUDIO_REDACT`     | `true`               | Set to `false` to record credentials as sent.                                |
+| `EXPRESSOTS_STUDIO_UI_HOST`    | `127.0.0.1`          | Interface the Studio UI server binds to.                                     |
+
+## Network access and recorded data
+
+Available from 4.3.1.
+
+Studio is a local tool, so by default nothing outside your machine can reach it.
+
+- **Local only.** The agent and the Studio UI both listen on `127.0.0.1`.
+- **Browser origins.** The agent accepts browser connections from `localhost`, `127.0.0.1` and `[::1]`. List any other origin in `EXPRESSOTS_STUDIO_ALLOWED_ORIGINS`, with its scheme and port, such as `http://studio.test:3333`.
+- **Names.** From 4.6.2, without a token the agent answers only when it is called `localhost`, `127.0.0.1` or `[::1]`, on any port. To call it by another name, such as one from your hosts file or of a forwarded address, add an origin with that name to `EXPRESSOTS_STUDIO_ALLOWED_ORIGINS`, or set a token: then every name is answered. A refused request gets a `403` that says what to add, and the application logs that once for each name.
+- **Token.** Set `EXPRESSOTS_STUDIO_TOKEN` to require a token. In Studio, add it to the agent URL in **Settings**: `ws://localhost:3334?token=<value>`.
+- **Containers and VMs.** To reach an agent across a container or VM boundary, set `EXPRESSOTS_STUDIO_HOST=0.0.0.0`. A token is then required. If you do not set one, the agent generates one and prints it at start-up.
+- **Redaction.** Before a request is recorded, credentials are replaced with `[REDACTED]`: see [What is redacted](#what-is-redacted). Recordings made by earlier versions are cleaned the first time the agent starts.
+- **Replay.** A replayed request is sent without the redacted headers and query parameters, so replaying an authenticated request reaches your app unauthenticated. Set `EXPRESSOTS_STUDIO_REDACT=false` if you need to replay with credentials.
+
+### Personal data in recordings
+
+Only credentials are redacted. Personal data, such as names, addresses and card numbers, is recorded as it is.
+
+- **Where recordings lie.** In `.studio/studio.db` in the project folder, not encrypted.
+- **Delete them** with "Clear all recorded requests" in Studio, or with [`npx expressots-studio clean`](#cli-commands).
+- **Turn recording off** with the pause button in Studio's header, until the application starts again. `EXPRESSOTS_STUDIO=false` starts the application without the agent. An agent you create yourself takes `enableRecording: false`.
+
+### What is redacted
+
+Since 4.6.1, one rule applies to headers, JSON bodies, queries and forms. It looks at the name, in any spelling: `access_token`, `accessToken` and `Access-Token` are one name.
+
+| Name | Value |
+| --- | --- |
+| Ends in `password`, `passphrase`, `passcode`, `secret`, `signature` or `hmac`, also with a number or `confirmation` after it, as `password2`. `signature` and `hmac` also with `sha1`, `sha256` or `sha512` after it, as `X-Shopify-Hmac-Sha256` | Redacted |
+| Ends in `token`, `api_key`, `private_key`, `secret_key` or `secret_access_key` | Redacted |
+| `authorization`, `cookie`, `jwt`, `otp` and similar | Redacted |
+| `tokens` | Redacted, unless it is a number |
+| `code`, `state`, `key`, `ticket` | Redacted when it looks generated: 16 characters or more, with a digit |
+| Tokens for pages and sync, as `nextPageToken` and `syncToken`, and amounts, as `max_tokens` | Recorded |
+| Plain checksums, as `contentSha256` | Recorded |
+
+All cookie values are redacted too. The rule holds for query parameters in the recorded address, in `Referer` and `Location`, in error bodies and in captured log lines.
+
+## WebSocket events
+
+The agent sends these events to connected clients:
+
+| Event | What it carries |
+| --- | --- |
+| `routes` | Discovered routes |
+| `trace` | Completed trace |
+| `request` | New request recorded |
+| `metrics` | Updated metrics |
+| `structure` | Application structure |
+
+`error`: a message that failed, as `{ event, success: false, error }`. Messages with a result of their own, such as `replay_result`, say it there. For a message the agent cannot read, the answer names the field.
+
+## CLI commands
+
+```bash
+npx expressots-studio [command] [options]
+```
+
+| Command        | Description                                                          |
+| -------------- | -------------------------------------------------------------------- |
+| `start`        | Default (alias `s`). Starts the UI and probes the agent.             |
+| `info`         | Prints discovered routes and project structure from your `src/`.     |
+| `clean`        | From 4.6.2, removes only the files Studio wrote, wherever `--db-path` points, and lists what it left and why. `.studio` goes only when it is empty, and your `coverage.json` stays. Up to 4.6.1 it deleted the whole folder. |
+| `emit-openapi` | Generates an OpenAPI 3.1 document from a static scan of your `src/`. |
+
+### Common options (`start`)
+
+| Option                        | Default              | Description                                |
+| ----------------------------- | -------------------- | ------------------------------------------ |
+| `-p, --port <port>`           | `3333`               | UI port.                                   |
+| `-a, --agent-port <port>`     | `3334`               | Agent WebSocket port.                      |
+| `-d, --db-path <path>`        | `.studio/studio.db`  | Path to the SQLite recording.              |
+| `--src <path>`                | `./src`              | Source directory to scan.                  |
+| `--no-browser`                | (browser opens)      | Don't open the browser automatically.      |
+| `--standalone`                | `false`              | Run in standalone mode (starts own agent). |
+
+## .gitignore
+
+The agent writes a SQLite file and a security cache under `.studio/`, and a `.gitignore` in that folder that keeps all of it out of git. To commit a [`.studio/coverage.json`](./features/coverage.mdx#configuration), add it with `git add -f`. If you moved the recording to another folder with `EXPRESSOTS_STUDIO_DB`, add that folder to your own `.gitignore`. An entry for `.studio/` does no harm:
+
+```text
+# ExpressoTS Studio (local-only)
+.studio/
+```
+
+## Troubleshooting
+
+### "Studio Agent listening" line never appears
+
+1. Confirm `@expressots/studio-agent` is in `node_modules`:
+
+    ```bash
+    ls node_modules/@expressots/studio-agent
+    ```
+
+2. Confirm you're running in development mode:
+
+    ```bash
+    echo $NODE_ENV   # "development"; empty only on v4's API or under expressots dev
+    ```
+
+3. Run with debug logs:
+
+    ```bash
+    EXPRESSOTS_STUDIO_DEBUG=true npm run dev
+    ```
+
+    You should see `[Studio] Resolved studio-agent at: ...` followed by `[Studio] Attempting dynamic import...`.
+
+### "EADDRINUSE" on the agent port
+
+The agent retries the port a few times. Then the log says once which port is taken, and the application runs on without Studio: its requests are not recorded or traced. Either stop the other process or change the port:
+
+```bash
+EXPRESSOTS_STUDIO_PORT=3344 npm run dev
+```
+
+…and start the UI with the matching port:
+
+```bash
+npx expressots-studio --agent-port 3344
+```
+
+### Peer dependency warning
+
+If you see `npm WARN ... @expressots/adapter-express` complaining about `@expressots/studio-agent` peer dependency, ensure both `adapter-express` and `studio-agent` are on the same v4 line. Studio v4.0.x pairs with adapter-express v4.0.x.
+
+### Request recording (Replay) requires Node 22.5+
+
+Request recording is backed by Node's built-in SQLite module (`node:sqlite`), which is available from **Node 22.5**. Studio no longer ships a native dependency, so there is nothing to compile and no package-manager build approval to grant (this is what previously caused `Could not locate the bindings file` errors under pnpm v10+ and bun).
+
+On Node versions older than 22.5, the agent starts normally and every Studio feature works except request recording and the Replay tab, which stay disabled. You'll see this one-time line at startup:
+
+```text
+StudioAgent: request recording disabled (node:sqlite unavailable, requires Node >=22.5). All other Studio features remain active.
+```
+
+To enable recording, upgrade to Node 22.5 or newer (Node 24.15+ is fully stable and emits no experimental notices). On Node 22.x the agent suppresses the SQLite experimental warning automatically so your dev console stays clean.

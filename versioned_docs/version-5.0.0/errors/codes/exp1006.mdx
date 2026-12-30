@@ -1,0 +1,25 @@
+---
+title: "EXP1006: Provider listed twice"
+description: "ExpressoTS framework code EXP1006: provider listed twice. What it means and how to fix it."
+---
+
+# EXP1006: Provider listed twice
+
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 API](../../framework/overview.mdx).
+
+Two modules provide the same token, so it is not clear which one the application should use.
+
+```text
+NotifyModule provides Mailer again.
+  Requested by: NotifyModule
+  Why: UsersModule already does.
+  Fix: List it once.
+  Code: EXP1006
+```
+
+## Fix
+
+- Every provider in the tree of modules is visible to every class in it, so one module listing it is enough. Remove the other.
+- To replace a provider in a test, use `createApp(AppModule, { overrides: [{ provide: Mailer, useValue: fake }] })`.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

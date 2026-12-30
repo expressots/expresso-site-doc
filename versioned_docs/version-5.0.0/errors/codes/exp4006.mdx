@@ -1,0 +1,103 @@
+---
+title: "EXP4006: Option is not valid"
+description: "ExpressoTS framework code EXP4006: option is not valid. What it means and how to fix it."
+---
+
+# EXP4006: Option is not valid
+
+A function was given an option, or a cookie's name or value, that it cannot use. The message says which. Raised as an error, in every environment:
+
+- **At start**, by the [middleware of `@expressots/micro`](../../framework/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, by the `trustProxy` option of `serve()` and `toNodeHandler()`, by the [`maxBodySize`](../../framework/routes.mdx#body-size-and-uploads) of `createApp()`, `micro()` or a route, by `createApp()` for [an option that does not exist](#an-option-that-does-not-exist), from 4.6.2, for [something in its list that is not a module](#not-a-module), by `createModule()` for [an entry it cannot take](#not-an-entry-of-a-module) and, from 4.6.1, by [`setTrustProxy()`](../../compat/core/app-provider.mdx#behind-a-proxy) of a v4 application. The application does not start.
+- **While a request is answered**, usually, by [`cookie()`](../../framework/routes.mdx#cookies) of `@expressots/core`, when it is called, and by a `ctx.maxBodySize` that a middleware set, when the body is read. That request is answered with 500.
+
+An option has a value that cannot be used, or a name the function does not have. In middleware, sending no header, or a wrong one, would look like protection that is not there.
+
+```text
+cors({ credentials }) cannot use true.
+  Requested by: cors({ credentials })
+  Why: with any origin allowed, every site could act as the signed-in user.
+  Fix: Use true or false, and with true name the origins: origin: "https://app.example.com".
+  Code: EXP4006
+```
+
+## Fix
+
+Do what the message's `Fix` line says. The usual causes:
+
+| Given | Write |
+| ----- | ----- |
+| `cors()`, or an `origin` from a variable that is not set | `origin: "https://app.example.com"`, or `"*"` for any site |
+| `origin: "https://app.example.com/"` | The origin with no path or final slash |
+| `origin: "https://*.example.com"` | A function: `(origin) => boolean` |
+| `origin: /\.example\.com$/` | A function: `(origin) => /\.example\.com$/.test(origin)` |
+| `origin: "*"` with `credentials: true` | The origins by name |
+| `middleware: [cors]` | A call: `cors({ origin })` |
+| `strictTransportSecurity: "31536000"` | `"max-age=31536000; includeSubDomains"` |
+| `trustProxy: true`, `setTrustProxy(true)`, or `["0.0.0.0/0"]` | The number of proxies in front of the application, such as `1`, or [their own addresses](../../framework/middleware.mdx#behind-a-proxy) |
+| `rateLimit({ windowMs: 60 })` | Milliseconds, 1000 or more: `60_000` is a minute |
+| `maxBodySize: Number(process.env.MAX_BODY)`, with the variable not set | A default: `Number(process.env.MAX_BODY ?? 1_048_576)`. See [Body size and uploads](../../framework/routes.mdx#body-size-and-uploads) |
+| `cookie()` with `sameSite: "none"` and `secure: false` | Leave `secure` out: it is on by default. See [Cookies](../../framework/routes.mdx#cookies) |
+| `scriptSrc: ["self"]` | The keyword in single quotes: `["'self'"]` |
+| `bootstrap(App, { shutdown: { timeout } })` with a value that is no usable number | Milliseconds: `30_000`. See [Shutdown sequence](../../compat/core/lifecycle.mdx#shutdown-sequence) |
+| `attach()` on a request of `createTestApp()` | `fetch()` with a `FormData` body on the test's `baseUrl` |
+| An SQL `UPDATE` in `query()` of [`createTestDatabase()`](../../compat/features/testing.mdx#database-testing-patterns) | It is no real database. Test such code against one |
+
+### An option that does not exist
+
+`… has no option "guard"`: the options of a route, a controller or `createApp()` hold a name ExpressoTS does not know. It stops the start because an ignored `guards` would leave the route open to everyone.
+
+```text
+DELETE /invoice/:id (Invoices.remove) has no option "guard".
+  Requested by: DELETE /invoice/:id (Invoices.remove)
+  Why: it would do nothing.
+  Fix: The options are body, params, query, headers, status, middleware, maxBodySize, guards, interceptors, public.
+  Code: EXP4006
+```
+
+The first line names the route, the controller or `createApp()`. The fix lists all the options there are. Correct the name, or remove it. If you keep data of your own beside the options, take it out before you pass them.
+
+[A misspelled option](../../framework/routes.mdx#a-misspelled-option) says what the compiler finds before the start does.
+
+### Not a module
+
+`createApp()` takes a list of modules. It names anything else in that list.
+
+```text
+createApp() cannot take UserController.
+  Requested by: createApp()
+  Why: it is no module.
+  Fix: List it in a createModule([...]).
+  Code: EXP4006
+```
+
+Put the controller in a [module](../../framework/application.mdx), and give `createApp()` the module.
+
+### Not an entry of a module
+
+`createModule([...])` takes classes, `{ provide }` objects, `defineController()` and `on()`. It names anything else in that list, such as another module:
+
+```text
+ShopModule cannot take OrderModule.
+  Requested by: ShopModule
+  Why: it is no class, { provide }, defineController() or on().
+  Fix: List one. Modules go in createApp([...]).
+  Code: EXP4006
+```
+
+A module does not go into another. List both in `createApp([ShopModule, OrderModule])`, or join them with [`combineModules()`](../../framework/application.mdx#modules).
+
+### Found by `expressots check` {#found-by-check}
+
+The start lets some mistakes in a v5 route pass, and a request then shows them. [`expressots check`](../../cli/check.mdx#wiring-mistakes) reports them with this code, and its `Fix` line has the code to write:
+
+| Given | Without a fix | Write |
+| --- | --- | --- |
+| `status: 700` | 500 | A status from 200 to 599 |
+| `@GET("/{id}")` | 404 | `@GET("/:id")` |
+| A `params` schema with a field that the path does not have | 400 for every request | The same name in both |
+| A `body` schema on a `GET` | 400 for every request | `query` in place of `body` |
+| One parameter twice in a path (a warning) | The first value is lost | Two names |
+
+It also explains what stops the start with a JavaScript error: `createModule({ controllers })` in place of a list, a function in `guards`, and `@onEvent()` above a method in place of a class.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

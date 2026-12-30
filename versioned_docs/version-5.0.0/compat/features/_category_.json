@@ -1,0 +1,10 @@
+{
+    "label": "Features",
+    "key": "compat-features",
+    "position": 2,
+    "link": {
+        "type": "generated-index",
+        "slug": "/category/compat-features",
+        "description": "Middleware, guards, events, validation, testing and more, in v4's API."
+    }
+}

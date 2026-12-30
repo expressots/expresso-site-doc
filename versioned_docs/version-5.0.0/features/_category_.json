@@ -1,0 +1,9 @@
+{
+    "label": "REFERENCE",
+    "position": 2,
+    "link": {
+        "type": "generated-index",
+        "slug": "/category/reference",
+        "description": "What holds for v5 and for v4's API."
+    }
+}

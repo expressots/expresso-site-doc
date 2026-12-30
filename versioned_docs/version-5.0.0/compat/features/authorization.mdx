@@ -1,0 +1,194 @@
+---
+sidebar_position: 4
+title: Authorization Setup
+description: Wire up the v4 authorization subsystem with one call and your AuthProvider.
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+# Authorization Setup
+
+This page documents `setupAuthorizationForExpress` - the **systems-level** entry point for the v4 authorization subsystem. It complements the [Guards & Authorization](./guards.mdx) page (which covers per-route decorators).
+
+## Overview
+
+`setupAuthorizationForExpress` registers, in one call, every component the authorization pipeline needs:
+
+| Component                     | Why it is registered                                            |
+| ----------------------------- | --------------------------------------------------------------- |
+| `setupAuthorization` (core)   | Guard registry, guard cache and permission service.             |
+| `ScopeExtractor`              | Reads the tenant and the session from the Express request.      |
+| `GuardContextFactory`         | Builds the `GuardContext` consumed by every guard.              |
+| `GuardMiddleware`             | Per-route guard executor wired into Express.                    |
+| Your `AuthProvider`           | The thing that knows how to authenticate a request.             |
+
+## Quick start
+
+```typescript
+import { AppExpress, setupAuthorizationForExpress } from "@expressots/adapter-express";
+import { AppModule } from "./app.module";
+import { MyAuthProvider } from "./auth/my-auth-provider";
+
+export class App extends AppExpress {
+  private readonly container = this.configContainer([AppModule]);
+
+  async configureServices(): Promise<void> {
+    setupAuthorizationForExpress(
+      this.container.Container,
+      {},
+      this.Middleware,
+      MyAuthProvider,
+    );
+  }
+}
+```
+
+The second argument is `{}`: every option of `AuthorizationConfig` is [deprecated](#deprecated-options).
+
+## The `AuthProvider` contract
+
+The provider resolves a `Principal` for each request with `getUser()`. The principal answers what the guards ask:
+
+```typescript
+import { provide } from "@expressots/core";
+import type { AuthProvider, Principal } from "@expressots/adapter-express";
+import type { Request } from "express";
+
+interface UserDetails {
+  id?: string;
+  roles: Array<string>;
+  permissions: Array<string>;
+}
+
+export class AppPrincipal implements Principal<UserDetails> {
+  constructor(public details: UserDetails) {}
+
+  async isAuthenticated(): Promise<boolean> {
+    return this.details.id !== undefined;
+  }
+
+  // Asked by RequireRoles()
+  async isInRole(role: string): Promise<boolean> {
+    return this.details.roles.includes(role);
+  }
+
+  // Asked by RequirePermissions(), which refuses the caller without it
+  async hasPermission(permission: string): Promise<boolean> {
+    return this.details.permissions.includes(permission);
+  }
+
+  // Asked by RequireOwnership(). Here, the resource is the user's own account
+  async isResourceOwner(resourceId: unknown): Promise<boolean> {
+    return this.details.id !== undefined && resourceId === this.details.id;
+  }
+}
+
+@provide(MyAuthProvider)
+export class MyAuthProvider implements AuthProvider {
+  async getUser(req: Request): Promise<Principal> {
+    const token = req.headers.authorization?.replace(/^Bearer /, "");
+    // verifyJwt() is yours: undefined for a token that is not valid
+    const user = token ? await verifyJwt(token) : undefined;
+    return new AppPrincipal(user ?? { roles: [], permissions: [] });
+  }
+}
+```
+
+`isResourceOwner()` gets the id from the route, and this one fits routes such as `/api/users/:id`, where that is the id of a user. For a resource that has an owner, such as a post, load it there and compare its owner with the user: see [Resource Ownership](./guards.mdx#resource-ownership).
+
+Pass this class as the **fourth argument** of `setupAuthorizationForExpress`; the helper binds it to `TYPE.AuthProvider` for you.
+
+## Roles that include other roles
+
+`RequireRoles()` asks the principal's `isInRole()`, and `RequirePermissions()` its `hasPermission()`. A role that includes others is the principal's answer to give:
+
+```typescript
+const INCLUDED: Record<string, Array<string>> = {
+  admin: ["moderator", "user"],
+  moderator: ["user"],
+};
+
+// In the principal:
+async isInRole(role: string): Promise<boolean> {
+  return this.details.roles.some(
+    (own) => own === role || INCLUDED[own]?.includes(role),
+  );
+}
+```
+
+List every included role: `admin` names `user` as well as `moderator`. Do the same in `hasPermission()` for the permissions a role brings.
+
+## Your own tenant and session
+
+A guard reads the tenant with `context.getTenantId()` and the session with `context.scope.session`. By default the tenant is the subdomain, else the `x-tenant-id` header, else the `tenantId` route parameter, and the session is `req.session.id`. A subdomain, a header or a route parameter is what the caller sends, so compare the tenant with the one in the authenticated principal before you rely on it. To read the tenant or the session from elsewhere, bind your own `IScopeExtractor` **before** `setupAuthorizationForExpress()`, which then keeps it:
+
+```typescript
+import { ScopeExtractor, type IScopeExtractor } from "@expressots/adapter-express";
+import { injectable, type GuardScope } from "@expressots/core";
+import type { Request } from "express";
+
+@injectable()
+export class DomainScopeExtractor extends ScopeExtractor {
+  async extract(req: Request): Promise<GuardScope> {
+    return { ...(await super.extract(req)), tenant: req.hostname };
+  }
+}
+
+// In configureServices():
+this.container.Container
+  .bind<IScopeExtractor>("IScopeExtractor")
+  .to(DomainScopeExtractor)
+  .inSingletonScope();
+setupAuthorizationForExpress(this.container.Container, {}, this.Middleware, MyAuthProvider);
+```
+
+## Deprecated options
+
+`enablePreloading`, `enableCaching`, `scopeExtractors` and `defaultGuardPriority` never had an effect, and 5.0 removed them, with `defaultAuthorizationConfig` and `ISecurityContext`. Delete them from your code. Instead:
+
+- **Permissions**: load them in your `AuthProvider`'s `getUser()` and answer for them in the principal's `hasPermission()`, as [above](#the-authprovider-contract).
+- **Caching**: a result is cached only for a guard whose `@Guard()` says `cacheable: true`.
+- **Tenant and session**: bind [your own `IScopeExtractor`](#your-own-tenant-and-session).
+- **Priority**: set `priority` in `@Guard()`. Lower runs first, and the default is 100.
+
+`@Guard()` counts for a guard you pass as a class, `@UseGuards(MyGuard)`. For one you make with `new`, set `priority` and `cacheable` as properties of the guard. A [cache of your own](./guards.mdx#guard-caching) implements `IGuardCache`; a class that extends `GuardCache` and overrides a method stops the start ([EXP4019](../../errors/codes/exp4019.mdx)).
+
+`permissionHierarchy` is deprecated too. No guard reads it, so it lets nobody in: give the principal [the included roles](#roles-that-include-other-roles). From 4.6.0, the application says so in the same way. Remove it, unless your own code asks the `IPermissionHierarchy` service, which still works.
+
+## Pairing with route decorators
+
+`setupAuthorizationForExpress` is the systems wiring. Per-route enforcement is described in [Guards & Authorization](./guards.mdx):
+
+```typescript
+@controller("/api/users")
+export class UserController {
+  @Get("/profile") @RequireAuthentication() getProfile() { ... }
+  @Get("/admin")  @RequireRoles("admin") admin() { ... }
+  @Get("/edit")   @RequirePermissions("user.edit") edit() { ... }
+  // ":id" is the id of a user: everyone reads their own account
+  @Get("/:id")    @RequireOwnership("id") account() { ... }
+}
+```
+
+## Headers of a 401 and a 403
+
+Since 4.6.1, a 401 from the framework has `WWW-Authenticate: Bearer`, and a 401 or 403 has `Cache-Control: no-store`. To name another scheme, set the header on the response before the guard runs, for example in `getUser()`: the framework keeps a header that is already set.
+
+Since 5.0, the guards for a role, a permission, a policy or an owner answer 401 to a caller who is not signed in, and 403 only to one who is: see [What a refusal says](./guards.mdx#what-a-refusal-says).
+
+An answer that your own filter or error handler writes gets neither.
+
+## Common pitfalls
+
+| Symptom                                                | Cause                                                                                  | Fix                                                                                |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| The principal is always anonymous, with `details` of `null` | `setupAuthorizationForExpress` not called, or called without your `AuthProvider`. | Call it inside `configureServices()`, with the provider as the fourth argument. |
+| 401 for a caller who sent valid credentials | The principal's `isAuthenticated()` answers `false`. | Return a principal from `getUser()` whose `isAuthenticated()` resolves to `true`. |
+| 403 on routes you expect to pass                       | The principal answers `false`: a typo in the name, no `hasPermission()`, or an included role it does not name. | Compare the name in the guard with the principal's roles and permissions. See [Roles that include other roles](#roles-that-include-other-roles). |
+| `Ambiguous match found for serviceIdentifier: IScopeExtractor` at the start | Your own `IScopeExtractor` is bound after the setup, which had bound its own. | Bind it before `setupAuthorizationForExpress()`. |
+
+## See also
+
+- [Guards & Authorization](./guards.mdx) - per-route decorators (`@RequireRoles`, `@RequirePermissions`, `@RequireOwnership`, `RequirePolicy`).
+- [Interceptors](./interceptors.mdx) - log requests and their answers, refused ones as well. They run before the guards.

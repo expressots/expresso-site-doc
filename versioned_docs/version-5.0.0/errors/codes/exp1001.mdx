@@ -1,0 +1,69 @@
+---
+title: "EXP1001: Dependency is not bound"
+description: "ExpressoTS framework code EXP1001: dependency is not bound. What it means and how to fix it."
+---
+
+# EXP1001: Dependency is not bound
+
+Raised as an error, in every environment.
+
+A class asked the container for a dependency that nothing provides, so the application cannot start.
+
+```text
+No matching bindings found for serviceIdentifier: Mailer
+  Requested by: MailController (constructor argument 0)
+  Fix: add @provide(Mailer) to the Mailer class, or bind it in a module. If it already has @provide, make sure its file is imported before the application starts.
+  Code: EXP1001
+```
+
+`Requested by` names the class and the constructor argument that asked. When the request came through other classes, a `Dependency chain` line shows the path.
+
+## Fix
+
+- Put `@provide(Mailer)` on the class, or bind it in a module.
+- If the class already has `@provide`, its file is never imported, so the decorator never runs. Import it from a file the application loads at start.
+
+`expressots check` finds this without starting the server. See [check](../../cli/check.mdx).
+
+## In v5 {#in-the-v5-preview}
+
+`createApp()` in `@expressots/core` raises the same code when nothing provides a dependency, before anything starts:
+
+```text
+UserController needs CreateUserUseCase.
+  Requested by: UserController
+  Dependency chain: UserController --> CreateUserUseCase
+  Why: nothing provides it.
+  Fix: Mark a class that is not abstract with @provideSingleton(), or list { provide: CreateUserUseCase, useClass or useValue } in a module.
+  Code: EXP1001
+```
+
+As in v4, a class is provided by marking it: `@provideSingleton()` for one per application, `@provide()` for one per request. No module has to list it. A value under a token is listed in a module: `createModule([{ provide: API_KEY, useValue }])`.
+
+### An abstract class
+
+For an abstract class `Clock`, the message ends with:
+
+```text
+  Fix: Mark a class that is not abstract with @provideSingleton(), or list { provide: Clock, useClass or useValue } in a module.
+```
+
+Do not mark the abstract class: it would be created itself, without the methods it leaves open. The application would start, and a route that calls such a method would answer 500. Say in a module which class stands for it:
+
+```ts
+export abstract class Clock {
+  abstract now(): number;
+}
+
+export class SystemClock extends Clock {
+  now(): number {
+    return Date.now();
+  }
+}
+
+export const TimeModule = createModule([TimeController, { provide: Clock, useClass: SystemClock }]);
+```
+
+An object you already have goes under `useValue`, such as a fixed clock in a test. See [The application](../../framework/application.mdx).
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

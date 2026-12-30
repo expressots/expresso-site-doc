@@ -1,0 +1,71 @@
+---
+title: "EXP1002: Dependencies of a class cannot be read"
+description: "ExpressoTS framework code EXP1002: dependencies of a class cannot be read. What it means and how to fix it."
+---
+
+# EXP1002: Dependencies of a class cannot be read
+
+Raised as an error, in every environment.
+
+The container cannot tell what to give to a class. A parameter or property does not say what to inject, a class or its base has no decorator, or a class takes fewer arguments than its base.
+
+```text
+Missing required @inject or @multiInject annotation in: argument 0 in class UserService.
+  Why: the parameter's type is not available at runtime. This build does not emit decorator metadata: tsc does when emitDecoratorMetadata is on, while tsx and esbuild do not, so the same code can work in one and fail in the other.
+  Fix: add @inject(<Type or token>) to argument 0 of the UserService constructor.
+  Code: EXP1002
+```
+
+## Fix
+
+Follow the `Fix` line. It depends on the cause, which the first line and the `Why` line name.
+
+### A parameter or property does not say what to inject
+
+- **The build emits no decorator metadata.** `tsc` records constructor parameter types when `emitDecoratorMetadata` is on. `tsx` and esbuild, which `expressots dev` and most test runners use, do not. The same class then works after `expressots build` and fails in development, or the other way round.
+- **The type has no runtime value.** An interface, a union or `any` is erased by the compiler, so there is nothing to look up.
+- **A property has `@named()` or `@optional()` alone.** It needs `@inject()` as well.
+
+Name what to inject:
+
+```typescript
+@provide(UserService)
+export class UserService {
+    constructor(@inject(UserRepository) private readonly users: UserRepository) {}
+}
+```
+
+With `@inject` on every constructor parameter, the class resolves the same way under every toolchain.
+
+### A class or its base has no decorator
+
+The container reads the constructor of every class a provider extends. Add `@injectable()` to your own base class. Do not extend a class from a library: hold it in a field. See [Extending a class](../../compat/core/di.mdx#extending-a-class).
+
+### A class takes fewer arguments than its base
+
+The container expects to fill the constructor of the base class. Add `@unmanaged()` to each parameter of the base that the derived class gives to `super()` itself.
+
+### Arguments in the wrong places {#as-a-development-warning}
+
+Since 5.0. In 4.x it was a development warning, and the parameter was `undefined` or got the argument of the one after it. There are two cases:
+
+- The base class has `@unmanaged()`, and the derived class has a constructor whose parameters say nothing.
+- A parameter with `@unmanaged()` stands before one that the container fills.
+
+Add `@inject()` to each parameter the container is to fill, and put those before the ones with `@unmanaged()`.
+
+## In v5
+
+The text above is about the v4 API. A v5 class is created with no arguments, so a constructor that asks for something gets `undefined`, and the application starts all the same. [`expressots check`](../../cli/check.mdx#wiring-mistakes) fails for it:
+
+```text
+The constructor of UserController asks for users, and gets undefined.
+  Requested by: src/users/user.controller.ts:7
+  Why: v5 creates a class with no arguments: dependencies come from inject().
+  Fix: Remove the parameter "private readonly users: UserRepository", and write in the class: private readonly users = inject(UserRepository);
+  Code: EXP1002
+```
+
+Remove the parameter and ask for it in a field with [`inject()`](../../framework/application.mdx), as the `Fix` line shows.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

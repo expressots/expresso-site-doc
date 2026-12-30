@@ -1,0 +1,65 @@
+---
+sidebar_position: 6
+title: Studio
+description: Launch ExpressoTS Studio from the CLI. Auto-installs @expressots/studio if it isn't already a project devDependency.
+---
+
+# Studio
+
+Launch [ExpressoTS Studio](../studio/overview.mdx), the local developer experience platform, from your project root.
+
+```bash
+expressots studio [options]
+```
+
+## What it does
+
+1. If `@expressots/studio` is **not** a devDependency, the CLI installs it as one using your project's package manager (detected from the lockfile).
+2. Spawns `node_modules/.bin/expressots-studio start` with the forwarded options.
+3. Studio's UI opens in your browser (unless `--no-browser` is set).
+
+## Options
+
+| Flag             | Alias | Default              | Description                                       |
+| ---------------- | ----- | -------------------- | ------------------------------------------------- |
+| `--port`         | `-p`  | `3333`               | UI port.                                          |
+| `--agent-port`   | `-a`  | `3334`               | Agent WebSocket port. Must match `EXPRESSOTS_STUDIO_PORT` if set. |
+| `--src`          |       | `./src`              | No effect: Studio takes the routes from the running application. |
+| `--no-browser`   |       | `false`              | Don't open the browser automatically.             |
+
+## Examples
+
+```bash
+# Default ports, opens browser
+expressots studio
+
+# Custom ports, no browser (e.g. inside a remote dev container)
+expressots studio --port 4000 --agent-port 4001 --no-browser
+```
+
+## Two applications on one machine
+
+Each needs an agent port of its own. In the second one, set the port in `.env`:
+
+```bash title=".env"
+EXPRESSOTS_STUDIO_PORT=3335
+```
+
+Start its Studio with both ports, and set the agent URL in Studio's Settings to `ws://localhost:3335`:
+
+```bash
+npx expressots-studio start --agent-port 3335 --port 3343
+```
+
+Without a port of its own, the second application runs on without Studio, and says so in its log.
+
+## Prerequisites
+
+- Studio activates **only** in development. Make sure `NODE_ENV` is `development`, or not set in a project on v4's API. In a v5 project it must be `development`: not set counts as production since 5.0. `expressots dev` sets it.
+- `@expressots/studio-agent` must be installed as a devDependency of your app. If it's missing, the agent never starts and you'll see an empty UI. See [Studio Installation](../studio/installation.mdx) for the full activation rules.
+
+## See also
+
+- [Studio Overview](../studio/overview.mdx): what Studio is and how it fits your workflow.
+- [Studio Features](../studio/features/status.mdx): each sidebar view explained, including security analysis and coverage.
+- [Studio Installation](../studio/installation.mdx): env flags, activation, troubleshooting.

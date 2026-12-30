@@ -1,0 +1,56 @@
+---
+title: "EXP4013: Custom scopes are refused"
+description: "ExpressoTS framework code EXP4013: custom scopes are refused. What it means and how to fix it."
+---
+
+# EXP4013: Custom scopes are refused
+
+Raised as an error, in every environment. The application does not start. From 4.6.1 it was a warning, and 5.0 made it an error.
+
+A provider has a custom scope, such as `@provideInScope(TenantCache, "tenant")`. That would have one instance for the whole application, not one for each tenant.
+
+```text
+TenantCache (scope "tenant") has one instance, shared by all requests and all users.
+  Requested by: App
+  Why: a custom scope has one instance for its name, not one for each value such as each tenant.
+  Fix: register it with @provideSingleton(), or bind(X).to(X).inSingletonScope(), and pass the tenant's or user's id in each call. Keep no user's or customer's data in a field.
+  Code: EXP4013
+```
+
+The message names every such class. A lazy module with one is refused when it is loaded.
+
+The scope is refused wherever it is given: by `@provideInScope()`, `@Provider({ scope })`, `ProviderManager`, or `inScope()` on a binding, also in a module. Only `Singleton`, `Request` and `Transient` are accepted, written like this.
+
+- **Once the application has started,** `inScope()` throws this error at that line.
+- **No container gives an instance** of such a class, not even a child container made for one request.
+- **The scope of a module** has no effect on its controllers: [they are made for each request](../../compat/core/di.mdx#controller-scope).
+
+## Fix
+
+Register the class with `@provideSingleton()`, and pass the tenant's or user's id in each call. The class still has one instance, so keep no user's or customer's data in it without its id. This example keeps one map for each tenant:
+
+```typescript
+@provideSingleton(TenantCache)
+export class TenantCache {
+    private readonly tenants = new Map<string, Map<string, string>>();
+
+    get(tenantId: string, key: string): string | undefined {
+        return this.tenants.get(tenantId)?.get(key);
+    }
+
+    set(tenantId: string, key: string, value: string): void {
+        const entries = this.tenants.get(tenantId) ?? new Map<string, string>();
+        this.tenants.set(tenantId, entries.set(key, value));
+    }
+}
+```
+
+In a child container that you make for each request, use `inSingletonScope()`.
+
+`ScopeRegistry` and `globalScopeRegistry` are deprecated, and the container no longer uses them. Remove them from your code.
+
+See [Dependency injection](../../compat/core/di.mdx#custom-scope) for the scopes.
+
+[`expressots check`](../../cli/check.mdx) fails with this error and its code, so it can be caught in CI before a deploy.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

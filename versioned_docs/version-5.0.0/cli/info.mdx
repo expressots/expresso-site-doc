@@ -1,0 +1,66 @@
+---
+sidebar_position: 7
+title: Info & Resources
+description: Two read-only commands that print diagnostic information about your environment and a cheat sheet of every CLI command and generate schematic.
+---
+
+# Info & Resources
+
+Two read-only commands that print useful information.
+
+## info
+
+```bash
+expressots info
+# alias
+expressots i
+```
+
+Prints:
+
+| Field            | Source                                              |
+| ---------------- | --------------------------------------------------- |
+| Project name     | `package.json → name`                               |
+| Project version  | `package.json → version`                            |
+| Project description | `package.json → description`                     |
+| Project author   | `package.json → author`                             |
+| Operating system | `os.platform()`, `os.release()` and the architecture |
+| Node version     | `process.version`                                   |
+| CLI bundle       | `BUNDLE_VERSION` baked at CLI build time            |
+
+:::note `--version` flag
+`expressots --version` (alias `-V`) prints just the CLI bundle version (the same `BUNDLE_VERSION` shown by `expressots info`). Use `expressots info` when you also want project and environment details.
+:::
+
+### Example output
+
+```text
+📦 Project
+  Name:        my-api
+  Description: ExpressoTS application
+  Version:     0.1.0
+  Author:      You
+
+💻 System
+  OS:          Linux 6.8.0 (x64)
+  Node.js:     v24.11.0
+  CLI:         5.0.0
+```
+
+## resources
+
+```bash
+expressots resources
+# alias
+expressots r
+```
+
+Prints every command and every `generate` schematic in groups: Project, Generate, Providers, DevOps, and Studio & Help. It's the **command cheat sheet**, the answer to "what can I scaffold and how?".
+
+`resources` is not the same as yargs `--help`:
+
+| Command                | What you get                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `expressots resources` | Every command and schematic in one list.                                              |
+| `expressots --help`    | yargs-generated short summary plus subcommand pointers.                                |
+| `expressots <cmd> --help` | yargs help for a specific command (flags, options, positionals).                  |

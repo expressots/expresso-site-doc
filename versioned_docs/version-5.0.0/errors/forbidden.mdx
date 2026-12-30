@@ -1,0 +1,37 @@
+---
+title: "Forbidden"
+description: "The forbidden problem type in an ExpressoTS error response: when it is sent and what to do about it."
+---
+
+# Forbidden
+
+| | |
+| --- | --- |
+| Type URI | `https://doc.expresso-ts.com/docs/errors/forbidden` |
+| HTTP status | 403 |
+
+The caller is identified, and is not allowed to do what the request asks.
+
+## When it is sent
+
+- A handler, guard or middleware throws `new AppError(message, 403)`. On the 4.x API there is also `AppError.forbidden(message?)`, with the default message `Forbidden`.
+- A [guard](../compat/features/guards.mdx) for a role, a permission, a policy or an owner refuses a caller who is signed in. Since 4.6.1 the message is always `Access denied`; the log says what was asked for. Since 5.0, a caller who is not signed in gets [401](./unauthorized.mdx) instead.
+- Any error that carries the status 403 and is meant for the client.
+
+```json
+{
+    "type": "https://doc.expresso-ts.com/docs/errors/forbidden",
+    "title": "Forbidden",
+    "status": 403,
+    "detail": "Forbidden",
+    "instance": "/api/admin/users"
+}
+```
+
+Since 4.6.1 it is sent with the header `Cache-Control: no-store`. In [v5](../framework/guards.mdx#refusals) and [`micro()`](../guides/micro-runtime.mdx#errors), so is a 403 that your own code throws. A `Response` of your own keeps its headers.
+
+## What to do
+
+The credentials are valid, so sending them again changes nothing. The caller needs a role or permission it does not have.
+
+See [Error responses](./index.mdx) for the shape of the document and how to turn it on.

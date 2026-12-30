@@ -1,0 +1,296 @@
+---
+sidebar_position: 19
+title: Content Negotiation
+description: RFC 7231-compliant content negotiation in ExpressoTS v4. Accept / Consumes / Produces decorators, built-in JSON / XML / CSV / YAML / plain-text formatters, and how to stream.
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+# Content Negotiation
+
+ExpressoTS v4 ships with a content-negotiation engine that automatically selects the right response format based on the `Accept` header, without any explicit code in your handlers. Five formatters are bundled (JSON, XML, CSV, YAML, plain text) and you can register your own. On the request side, `@Consumes` restricts which `Content-Type`s a route accepts.
+
+## Quick start
+
+```ts title="app.ts"
+import { AppExpress } from "@expressots/adapter-express";
+
+export class App extends AppExpress {
+  async configureServices(): Promise<void> {
+    this.Middleware.addContentNegotiation({
+      defaultFormat: "application/json",
+    });
+  }
+}
+```
+
+All five built-in formatters are registered automatically; you don't list them by hand.
+
+```ts title="controller.ts"
+import { controller, Get, Produces } from "@expressots/adapter-express";
+
+@controller("/users")
+export class UserController {
+  @Get("/")
+  @Produces("application/json", "application/xml", "text/csv")
+  list() {
+    return this.usersService.findAll();
+  }
+}
+```
+
+| Request                                              | Response Content-Type | Body                       |
+| ---------------------------------------------------- | --------------------- | -------------------------- |
+| `GET /users` (no `Accept`)                           | `application/json`    | JSON-serialised array      |
+| `GET /users` `Accept: application/xml`               | `application/xml`     | XML-serialised array       |
+| `GET /users` `Accept: text/csv`                      | `text/csv`            | CSV with header row        |
+| `GET /users` `Accept: text/yaml,application/json;q=0.5` | `application/json` | YAML isn't in `@Produces`; JSON is the best remaining match |
+| `GET /users` `Accept: image/png`                     | `application/json`    | Falls back to `defaultFormat`; returns `406` only with `strictMode: true` |
+
+## Decorators
+
+| Decorator              | Source                            | Purpose                                                                                 |
+| ---------------------- | --------------------------------- | --------------------------------------------------------------------------------------- |
+| `@Produces(...types)`  | `@expressots/adapter-express`     | Declares what the **response** can be. Drives `Accept` negotiation.                      |
+| `@Accept(...types)`    | `@expressots/adapter-express`     | Same as `@Produces` (`@Produces` is an alias of `@Accept`). Declares response types.     |
+| `@Consumes(...types)`  | `@expressots/adapter-express`     | Declares what the **request body** must be. Enforced with `415` (see below).             |
+| `@Version("1")`        | `@expressots/adapter-express`     | Path-based URL versioning, orthogonal to negotiation but often paired.                   |
+
+### `@Produces`
+
+```ts
+@Get("/")
+@Produces("application/json", "application/xml")
+listUsers() {
+  return [{ name: "Ada" }];
+}
+```
+
+If the client's `Accept` header doesn't match any of the declared types, the response **falls back to the `defaultFormat`** (`application/json` by default). Set `strictMode: true` in `addContentNegotiation` to return **406 Not Acceptable** instead: with [`problemJson: true`](../../errors/index.mdx#refusals-that-follow-problemjson) a problem document that lists the types in `availableTypes`, since 4.6.1. If multiple types match, the highest [quality value](https://developer.mozilla.org/en-US/docs/Glossary/Quality_values) wins.
+
+### `@Consumes`
+
+```ts
+@Post("/")
+@Consumes("application/json", "application/xml")
+createUser(@body() body: CreateUserDto) {
+  return this.usersService.create(body);
+}
+```
+
+Requests carrying a `Content-Type` that doesn't match any declared type are rejected with **415 Unsupported Media Type** before guards and validation run. The response body is `application/problem+json`:
+
+```json
+{
+  "type": "https://doc.expresso-ts.com/docs/errors/unsupported-media-type",
+  "title": "Unsupported Media Type",
+  "status": 415,
+  "detail": "Content-Type \"text/plain\" is not supported by this route. Supported: application/json, application/xml",
+  "instance": "/users",
+  "errorCode": "EXP2004"
+}
+```
+
+Requests **without** a `Content-Type` header are not rejected.
+
+## Built-in formatters
+
+| Formatter | Content-Types                                                      | Options interface                          | Notes                                                |
+| --------- | ------------------------------------------------------------------ | ------------------------------------------ | ---------------------------------------------------- |
+| `json`    | `application/json`                                                 | (none)                                     | Compact output by default.                            |
+| `xml`     | `application/xml`, `text/xml`                                      | [`XmlFormatOptions`](#xmlformatoptions)    | Element-based; fields can be sent as attributes.        |
+| `csv`     | `text/csv`, `application/csv`                                      | [`CsvFormatOptions`](#csvformatoptions)    | Header row, custom delimiter, field selection.        |
+| `yaml`    | `application/yaml`, `text/yaml`, `application/x-yaml`, `text/x-yaml` | [`YamlFormatOptions`](#yamlformatoptions)  | Indent and quotes.                                    |
+| `text`    | `text/plain`                                                       | (none)                                     | Strings pass through; objects become `key: value` lines. |
+
+The options interfaces are exported from `@expressots/core`. You can set app-wide defaults via the `formatDefaults` option:
+
+```ts
+this.Middleware.addContentNegotiation({
+  formatDefaults: {
+    xml: { rootElement: "root", prettyPrint: false, xmlDeclaration: true },
+    csv: { includeHeaders: true, delimiter: ",", escape: true },
+    yaml: { indent: 2, quoteStrings: false },
+  },
+});
+```
+
+The options of one route are set with the `@CsvOptions`, `@XmlOptions`, and `@YamlOptions` decorators from `@expressots/adapter-express`. They win over `formatDefaults`, setting by setting.
+
+When a formatter or a `transform` throws, the answer is a [500](../../errors/index.mdx), and the cause is in the log.
+
+### XmlFormatOptions
+
+```ts
+import { Get, Produces, XmlOptions } from "@expressots/adapter-express";
+
+@Get("/")
+@Produces("application/xml")
+@XmlOptions({
+  rootElement: "users",
+  itemElement: "user",
+  prettyPrint: true,
+  xmlDeclaration: true,
+})
+listUsers() {
+  return [{ id: 1, name: "Ada" }];
+}
+```
+
+Fields: `rootElement` (default `"root"`), `itemElement` (default `"item"`), `attributes`, `prettyPrint` (default `false`), `xmlDeclaration` (default `true`).
+
+**Names are made valid for XML.** This holds for the root, the items, the attributes and the keys of your objects:
+
+- Each character that an XML name cannot have becomes `_`: the key `unit price` is sent as `<unit_price>`.
+- A name that begins with a digit, `-` or `.` gets `_` in front: `2nd` is sent as `<_2nd>`.
+- A valid name stays as it is, also with letters outside ASCII, such as `größe`.
+
+### CsvFormatOptions
+
+```ts
+import { Get, Produces, CsvOptions } from "@expressots/adapter-express";
+
+@Get("/")
+@Produces("text/csv")
+@CsvOptions({
+  fields: ["id", "name", "email"],
+  includeHeaders: true,
+  delimiter: ",",
+})
+exportUsers() {
+  return this.usersService.findAll();
+}
+```
+
+Fields: `fields` (the columns, in this order; the fields of the first row if omitted), `includeHeaders` (default `true`), `delimiter` (default `","`), `transform`, `escape` (default `true`).
+
+`fields` limits the columns of the CSV only: the same route sends every field in its other formats, such as JSON. Leave a private field out of what the handler returns.
+
+### YamlFormatOptions
+
+```ts
+import { Get, Produces, YamlOptions } from "@expressots/adapter-express";
+
+@Get("/")
+@Produces("application/yaml")
+@YamlOptions({
+  indent: 4,
+  quoteStrings: true,
+})
+getConfig() {
+  return this.configService.getAll();
+}
+```
+
+Fields: `indent` (default `2`), `quoteStrings` (default `false`).
+
+**The YAML has every value**, also lists under a key, lists of objects, lists of lists, and strings of several lines:
+
+- Strings and keys that YAML would read as something else are in quotes: the string `"1.5"` stays a string.
+- A `Date`, and any other value with `toJSON()`, is written as in JSON.
+- `undefined` is left out.
+
+## Streaming responses
+
+The formatters need the whole value before they send it. For a large payload, write to the response yourself, and wait until it is sent:
+
+```ts
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { Get, response } from "@expressots/adapter-express";
+import { Response } from "express";
+
+@Get("/export")
+async exportUsers(@response() res: Response): Promise<void> {
+  res.type("text/csv");
+  // csvLines() is an async generator that yields strings
+  await pipeline(Readable.from(this.usersService.csvLines()), res);
+}
+```
+
+Such a route takes no part in the negotiation. The decorator `@StreamResponse()` alone does not stream: what the handler returns still goes to a formatter, so do not return an async iterator.
+
+## Quality value handling
+
+The framework parses `Accept` with full RFC 7231 quality value support (enabled by default via the `qualityValueSupport` option):
+
+```http
+Accept: text/csv;q=0.9, application/xml;q=0.5, application/json;q=1.0
+```
+
+| Step              | Result                                     |
+| ----------------- | ------------------------------------------ |
+| 1. Parse          | `[{json, q=1.0}, {csv, q=0.9}, {xml, q=0.5}]` |
+| 2. Sort by `q`    | Already sorted.                             |
+| 3. Match handler  | Handler `@Produces`d JSON, CSV, XML.        |
+| 4. Pick best      | **JSON**, first match with highest `q`.    |
+
+Wildcard (`*/*`) and partial (`application/*`) entries are also negotiated; control this with the `negotiateWildcards` and `negotiatePartial` options (both default `true`).
+
+## Custom formatters
+
+Implement the `IContentFormatter` interface from `@expressots/core` and register the class via the `customFormatters` option:
+
+```ts
+import { IContentFormatter } from "@expressots/core";
+
+export class MsgpackFormatter implements IContentFormatter {
+  canFormat(contentType: string): boolean {
+    return contentType === "application/x-msgpack";
+  }
+
+  format(data: unknown): Buffer {
+    return msgpack.encode(data);
+  }
+
+  getContentType(): string {
+    return "application/x-msgpack";
+  }
+
+  getSupportedTypes(): Array<string> {
+    return ["application/x-msgpack"];
+  }
+}
+```
+
+```ts title="app.ts"
+this.Middleware.addContentNegotiation({
+  customFormatters: [MsgpackFormatter],
+});
+```
+
+A class that extends a built-in formatter gets the options of the route, but not `formatDefaults`: its own constructor sets its defaults.
+
+Once registered, the formatter participates in `Accept` negotiation exactly like the built-ins. For advanced scenarios, the underlying `FormatterRegistry` (exported from `@expressots/core`) exposes `register(formatterClass)`, `registerAll(formatterClasses)`, `getFormatter(contentType)`, `findFormatter(contentType)`, `hasFormatter(contentType)`, and `getAllFormatters()`; you can reach the active registry through the content-negotiation service's `getRegistry()` method.
+
+## Configuration reference
+
+`addContentNegotiation` accepts a `ContentNegotiationOptions` object (exported from `@expressots/core`):
+
+| Option                | Default                                              | Purpose                                                       |
+| --------------------- | ---------------------------------------------------- | ------------------------------------------------------------- |
+| `defaultFormat`       | `"application/json"`                                  | Format used when `Accept` is missing or nothing matches.       |
+| `formatters`          | `[]`                                                  | Extra formatter classes (built-ins are always registered).     |
+| `customFormatters`    | `[]`                                                  | Custom formatter classes.                                      |
+| `strictMode`          | `false`                                               | Return `406` instead of falling back to `defaultFormat`.       |
+| `negotiateWildcards`  | `true`                                                | Negotiate `*/*` Accept entries.                                |
+| `negotiatePartial`    | `true`                                                | Negotiate `application/*`-style entries.                       |
+| `qualityValueSupport` | `true`                                                | Honour `q=` quality values.                                    |
+| `cacheFormatters`     | `true`                                                | Cache formatter instances.                                     |
+| `preload`             | `["application/json"]`                                | Content types whose formatters are instantiated eagerly.       |
+| `formatDefaults`      | see above                                             | App-wide `csv` / `xml` / `yaml` option defaults.               |
+
+## Composing with other systems
+
+| Other system                | Interaction                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| [Interceptors](./interceptors.mdx) | Negotiation is part of sending the answer, inside `next.handle()`. Interceptors see neither the handler's value nor the formatted one. |
+| [Validation](./dto-validator.mdx)  | Validation runs on the **request body**, before the response is formatted.              |
+| [Render engines](./render.mdx)     | HTML responses route to the render engine, not the formatter registry.                 |
+| [Studio](../../studio/overview.mdx)   | The Studio Request Timeline records the negotiated response Content-Type.              |
+
+## See also
+
+- [`@Version` decorator](../comparison.mdx#routing--controllers): combine versioning with negotiation.
+- [Streaming + observability](../../studio/features/requests.mdx): Studio surfaces stream sizes per request.

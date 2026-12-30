@@ -1,0 +1,10 @@
+{
+    "label": "Guides",
+    "key": "compat-guides",
+    "position": 3,
+    "link": {
+        "type": "generated-index",
+        "slug": "/category/compat-guides",
+        "description": "Authentication, databases, uploads and micro services, with v4's API."
+    }
+}
