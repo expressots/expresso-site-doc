@@ -61,9 +61,11 @@ Each decorator supports two validated forms:
 
 If you skip the schema, the decorator just injects the value (same as the legacy `@body` etc.). From 4.6.0, development warns about it at the start when the parameter's type gives no rules either ([EXP3001](../../errors/codes/exp3001.mdx)). The "validated" power kicks in when you pass a schema.
 
+A body that was not sent is validated like an empty object: the 400 names the missing fields, and a DTO whose properties are all optional passes.
+
 ### A type beside a named schema
 
-Each parameter is validated on its own: by the schema its decorator names, otherwise by its type. Here both are validated:
+Each parameter with a decorator is validated on its own: by the schema its decorator names, otherwise by its type. Here both are validated:
 
 ```typescript
 @Post("/")
@@ -72,6 +74,7 @@ create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto) {
 }
 ```
 
+- **A parameter without a decorator is not validated** when another one names a schema: it gets what Express passes there. Write `@body()` on a parameter that is the body.
 - **A type counts when its class has rules** of class-validator. A `string`, or a class without rules, is passed on as it is.
 - **The handler gets what the class made of the value.** Values are converted to the declared types, fields with `@Exclude()` are left out, and `defaultOptions` such as `stripUnknown` apply.
 - **`class-validator` and `class-transformer` must both be installed.** Without `class-transformer`, the application does not start ([EXP3002](../../errors/codes/exp3002.mdx)).

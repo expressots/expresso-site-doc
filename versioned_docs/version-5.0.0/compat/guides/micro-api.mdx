@@ -415,13 +415,15 @@ app.post("/users", async (req) => {
 app.listen(3000);
 ```
 
-**Paths.** Put each value into a path with `encodeURIComponent()`. A path stays on the origin of `baseUrl`; one that leads to another origin is refused with an error. For another service, create a `ServiceClient` with its `baseUrl`.
+**Paths.** Put each value into a path with `encodeURIComponent()`. A path stays on the origin of `baseUrl`; one that leads to another origin is refused with an error. A path with a `..` segment is refused too; `encodeURIComponent()` leaves `..` as it is. For another service, create a `ServiceClient` with its `baseUrl`.
+
+**Timeout.** `timeout` is how long the client waits for the answer, and for each next part of it. An answer that stops in the middle ends with the error `Request timeout`. A long answer that keeps coming is not cut.
 
 **Failures.** After `retries` tries, `call()` throws the last error.
 
 | What happens | Tried again | Counts for the circuit breaker |
 | --- | --- | --- |
-| No connection, no answer within `timeout`, or a 5xx | Yes | Yes |
+| No connection, nothing of the answer for `timeout` ms, or a 5xx | Yes | Yes |
 | 408 or 429 | Yes | No |
 | Any other 4xx, or an answer that is not JSON | No, thrown at once | No |
 | A failure after a redirect to another origin | Yes | No |
@@ -452,14 +454,17 @@ app.listen(3000);
 | What happens | Answer |
 | --- | --- |
 | The path cannot be passed on | 400 |
-| The service cannot be reached | 502 |
-| It takes longer than `timeout` | 504 |
+| The service cannot be reached, or the connection is cut | 502 |
+| Nothing arrives for `timeout` ms, before the answer or in the middle of it | 504 |
 | The circuit breaker is open | 503 |
 
 The body names the failure and not the service. The address and the cause are in the log.
 
 - **The path** that `pathRewrite` returns goes to the service as it is, with `%20` and `%2F`. It has to start with a single `/`, be decodable, and have no `.` or `..` segment, encoded or not. Any other path is answered with 400, and the service is not asked. An empty path is `/`.
-- **Every answer of the service** goes to the caller, a 5xx too. It is not tried again and does not count for the circuit breaker. Only no connection and no answer in time do; set `retries` to try those again, 0 by default.
+- **Every answer of the service** goes to the caller, a 5xx too. It is not tried again and does not count for the circuit breaker. Only no connection, a connection that is cut and no answer in time do; set `retries` to try those again, 0 by default.
+- **The body** arrives byte for byte, with the service's `Content-Type`. Text that is UTF-8 is labelled `charset=utf-8`.
+- **A long answer** that keeps coming is not cut: `timeout` starts again with each part that arrives.
+- **Each `Set-Cookie`** of the service reaches the caller as its own header.
 - **A redirect** inside the service is followed. One to another origin, also from `http` to `https`, goes to the caller with its `Location`.
 
 ## Health Checks (Kubernetes Ready)
@@ -508,7 +513,9 @@ export const handler = awsLambdaAdapter(app);
 service: my-micro-service
 provider:
     name: aws
-    runtime: nodejs20.x
+    runtime: nodejs22.x
+    httpApi:
+        payload: "1.0"
 
 functions:
     api:
@@ -517,9 +524,19 @@ functions:
             - httpApi: "*"
 ```
 
+The adapter reads payload format 1.0, which API Gateway's REST APIs send too. An `httpApi` sends 2.0 unless you set `payload`.
+
+#### The caller's address
+
+`req.ip` is the address the platform reports: `requestContext.identity.sourceIp` on Lambda, `cf-connecting-ip` on [Cloudflare Workers](#cloudflare-workers). Behind an Application Load Balancer, whose event names no address, it is `undefined`. `X-Forwarded-For` counts only when Express's `trust proxy` is set. `req.protocol` is `https` behind API Gateway, the listener's protocol behind a load balancer, and that of the request's URL on Workers.
+
+#### Header names
+
+`req.headers` has every name in lower case, as on a server, also where API Gateway hands names on as the caller wrote them. On Lambda the caller's spelling, such as `req.headers.Authorization`, still reads and writes the same value, but `Object.keys()` and copies have the lower-case name only. To remove a header, delete the lower-case name.
+
 #### Body, base64, and binary content types
 
-The Lambda adapter handles request and response bodies according to API Gateway / ALB / Function URL conventions:
+The Lambda adapter handles request and response bodies according to API Gateway / ALB conventions:
 
 | Direction | Behaviour                                                                                                                                                                                                                                                |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -541,7 +558,7 @@ export const handler = awsLambdaAdapter(app, {
 });
 ```
 
-Make sure your API Gateway or Function URL configuration **also** lists these types as binary media types, otherwise the gateway will mangle the response.
+Make sure your API Gateway configuration **also** lists these types as binary media types, otherwise the gateway will mangle the response.
 
 #### Content type of an answer
 
@@ -743,9 +760,9 @@ export default cloudflareAdapter(app, {
 
 :::warning Express body-parsing middleware does not work on this target
 
-The adapter hands Express a mock request object rather than a `Readable` stream, so anything that reads the body as a stream fails: `express.json()`, `express.urlencoded()`, `express.text()`, `express.raw()`, `multer()`, `compression()`.
+The adapter parses the body itself and hands Express a mock request object rather than a `Readable` stream. Inside a router, `express.json()`, `express.urlencoded()`, `express.text()` and `express.raw()` do nothing: `req.body` stays as the adapter parsed it. On the application itself they are refused at startup. `multer()` does not work in either place, nor does `compression()`.
 
-`micro()`'s built-in parsers stand down automatically when a serverless adapter is attached, so the default `micro()` config works unchanged. Registering one of these explicitly throws at `wrangler dev` startup rather than returning 500 on every request:
+`micro()`'s built-in parsers stand down automatically when a serverless adapter is attached, so the default `micro()` config works unchanged. Registering one of these on the application throws at `wrangler dev` startup rather than returning 500 on every request:
 
 ```
 cloudflareAdapter: express.json() cannot be used on this runtime.

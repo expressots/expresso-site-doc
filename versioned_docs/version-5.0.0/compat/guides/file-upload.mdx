@@ -99,6 +99,10 @@ A limit in the decorator wins over the global one of the same name:
 
 Only `limits` count. `destination` has no effect on `@FileUpload()` in v4, so give the decorator its own `dest` or `storage`.
 
+## One upload handler per route
+
+A route has one upload handler, because the body is read once. Give all fields to one `@FileUpload([...])`. A second one is named in a warning at the start.
+
 ## Errors
 
 | What happens | Answer |

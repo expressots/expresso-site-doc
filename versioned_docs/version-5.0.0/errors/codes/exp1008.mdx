@@ -20,6 +20,7 @@ OrderAuditHandler handles events, but is created per request.
 ## Fix
 
 - Remove `@provide()` (or `@provideTransient()`) from the handler: `@onEvent` alone makes it once per application.
+- Or mark its class `@provideSingleton()`, or list it with `scope: "application"`.
 - If the handler needs something made per request, pass what it needs in the event instead.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).

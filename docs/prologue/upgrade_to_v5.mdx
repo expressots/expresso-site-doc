@@ -212,6 +212,7 @@ Request and transient scope work as before.
 
 - **`security()` finds `helmet`, `cors` and `express-rate-limit` in more projects.** It now also looks from your entry file. If the log named one of them with [EXP4011](../errors/codes/exp4011.mdx) until now, its headers and limits apply from 5.0 on. Test your frontend with them.
 - **`security` in the overrides of `applyPreset()`** is merged with the preset, setting by setting. The rate limit and headers of the preset stay when you set only `cors`. To leave one out, write `rateLimit: false` or `headers: false`. EXP4010 is no longer raised.
+- **`ServiceClient` refuses a path with a `..` segment.** Write such a path out: `/users`, not `/orders/../users`. See [Service Client](../compat/guides/micro-api.mdx#service-client).
 
 ### Authorization
 
@@ -224,6 +225,7 @@ Request and transient scope work as before.
 
 - **Validation by class needs `class-validator` and `class-transformer`.** If one is missing, a route with `ValidateDTO()` or with a class that has rules stops the start with [EXP3002](../errors/codes/exp3002.mdx). Install both.
 - **A typed parameter beside one that names a schema gets the converted value.** In `create(@validatedQuery(PageDto) page: PageDto, @body() dto: CreateUserDto)`, 4.6.4 and 4.6.5 check the rules of `CreateUserDto` and pass `dto` on as it was sent. In 5.0 the handler receives `dto` as its class made it: values are converted to the declared types, fields with `@Exclude()` are left out, and `defaultOptions` such as `stripUnknown` count. See [A type beside a named schema](../compat/features/validation.mdx#a-type-beside-a-named-schema).
+- **Write `@body()` on a parameter that is the body**, beside one that names a schema. Without a decorator it is not validated, and gets what Express passes there.
 - **`class-transformer` is needed for that parameter too.** 4.6.4 and 4.6.5 start without it and log EXP3002. 5.0 does not start.
 
 ### Interceptors
@@ -237,7 +239,7 @@ Request and transient scope work as before.
 
 - **`@CsvOptions`, `@XmlOptions`, `@YamlOptions` and `formatDefaults` take effect.** 4.x before 4.6.5 ignored them. If you come from there and your code has them, the CSV, XML and YAML of those routes change: look at the answers, and remove the options you do not want. See [the formatters](../compat/features/content-negotiation.mdx#built-in-formatters).
 - **YAML has every value.** 4.x before 4.6.5 wrote only the first line of a list under a key, of an object or a list inside a list, and of a string of several lines. Strings that YAML would read as something else are now in quotes, a `Date` is written as in JSON, and `undefined` is left out. Check clients that compare the text. See [`YamlFormatOptions`](../compat/features/content-negotiation.mdx#yamlformatoptions).
-- **A formatter or a `transform` that throws gives a 500**, with the cause in the log. In 4.x before 4.6.5 the answer was the data as JSON, with status 200. Fix the formatter, or catch the error in it.
+- **A formatter of your own or a `transform` that throws gives a 500**, with the cause in the log. So does CSV with `fields` that fails. In 4.x before 4.6.5 the answer was the data as JSON, with status 200. Fix the formatter, or catch the error in it. Data that [the framework's own formatter](../compat/features/content-negotiation.mdx#built-in-formatters) cannot write is still sent as JSON.
 - **The options `attributeMap` (XML) and `lineWidth` (YAML) are gone.** They had no effect. Remove them: TypeScript reports them, and in JavaScript they are ignored.
 
 ### Sessions, static files and views
@@ -247,6 +249,7 @@ These are different from 4.6.5 too.
 - **Sessions of the type `store` need `secret` in `session()`.** Without it, the application does not start ([EXP4023](../errors/codes/exp4023.mdx)). 4.x started. To keep existing sessions, give `session()` the secret that cookie-parser has.
 - **No entry in a list of secrets may be blank**, wherever it stands. 4.6.5 refuses only a blank first entry, and warns of the others.
 - **A header in `headers` or `cacheControl` of `static()` that cannot be sent** stops the start with [EXP4006](../errors/codes/exp4006.mdx). 4.6.5 leaves it out and warns.
+- **The index file of `static({ spa: true })` comes after the routes**, and only for GET and HEAD requests that accept HTML. In 4.x it answers every request that no file matches. See [`static()`](../compat/features/middleware.mdx#static---enhanced-static-files).
 - **The [view debugger](../compat/features/render.mdx#view-debugger) is on only when `NODE_ENV` is `development`, or with `debug: true`.** It answers only requests from the same machine.
 - **`render()` of the render service takes only views inside `viewsDir`.** If yours are in another folder too, add that folder: [`viewsDir` takes a list](../compat/features/render.mdx#views-folders). `res.render()` and `@Render()` find their views as before.
 

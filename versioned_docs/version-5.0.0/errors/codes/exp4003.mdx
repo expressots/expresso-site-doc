@@ -21,6 +21,8 @@ Database.bootstrap() failed: connect ECONNREFUSED 127.0.0.1:5432.
   Code: EXP4003
 ```
 
+When the application had started before `serve()`, such as at a request to `app.handler()`, and that start failed, `serve()` rejects with this code too, but the message does not name the provider.
+
 ## With an exported handler
 
 Only an exported handler, as on Workers, answers 503. Its first request starts the application. When that fails, every request is answered with 503, until the application is restarted:

@@ -383,7 +383,7 @@ In `package.json`, set every one of these packages that your project has to `4.6
 
 Before you update, start the application with the version you have and search its log for `already exists. Skipping...`. Then look at what your application uses:
 
-- **Skipped middleware runs now.** What the log names was left out until now. If you do not want it, remove the line that adds it. Three things [still run only once](./features/middleware.mdx#order-and-repeats): the very same function or instance for the same path, a second `parse()`, `security()`, `compress()`, `session()`, `logger()` or `static()`, and a second upload handler for the same path.
+- **Skipped middleware runs now.** What the log names was left out until now. If you do not want it, remove the line that adds it. Four things [still run only once](./features/middleware.mdx#order-and-repeats): the very same function or instance for the same path, a second `parse()`, `security()`, `compress()`, `session()` or `logger()`, a second `static()` without a `prefix`, and a second upload handler for the same path.
 - **`createProxy()` and `ServiceProxy`, paths:** a path with a `.` or `..` segment, or one that cannot be decoded, gets 400. Check that your `pathRewrite` returns a path that starts with a single `/`. [The rules](./guides/micro-api.mdx#gateway).
 - **`createProxy()` and `ServiceProxy`, redirects:** a redirect to another origin reaches the caller as the 3xx it is, also one from `http` to `https`. Set `target` to the address the service redirects to.
 - **`ServiceClient`, addresses:** it refuses an absolute URL to another origin than that of its `baseUrl`. Create a client with that `baseUrl`. Put each value into a path with `encodeURIComponent()`.

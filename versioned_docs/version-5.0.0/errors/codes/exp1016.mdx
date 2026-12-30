@@ -5,9 +5,9 @@ description: "ExpressoTS framework code EXP1016: entry of a module does nothing.
 
 # EXP1016: Entry of a module does nothing
 
-Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 application. The start does not report it. New in 5.0.
+Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 application. From 5.0.1, a provider without `useClass`, `useValue` or `useFactory`, or with one misspelt, also stops the start. Everything else below is found by `check` alone. New in 5.0.
 
-A module lists a provider or a controller that cannot do what it is there for. The message names the class or token, and the file:
+A module lists a provider or a controller that cannot do what it is there for. The message names the class or token, and that of `check` the file and line too:
 
 ```text
 AppModule provides MAIL_URL without a class, a value or a factory.
@@ -19,7 +19,7 @@ AppModule provides MAIL_URL without a class, a value or a factory.
 
 | The check fails for | What happens without a fix |
 | --- | --- |
-| A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | Nothing says what `inject()` gives |
+| A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | The application does not start |
 | A listed class with routes and no `@controller()` | It counts as a provider, and its routes answer 404 |
 | A handler that cannot be called: `static`, `#private`, a getter, or named by a symbol | The route answers 404 or 500 |
 

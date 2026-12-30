@@ -33,7 +33,7 @@ ExpressoTS will automatically detect which template engine you have installed an
 | EJS | `ejs` | `.ejs` | `@Render()`, `res.render()`, the render service |
 | Pug | `pug` | `.pug`, `.jade` | `@Render()`, `res.render()`, the render service |
 | Handlebars | `hbs` | `.hbs`, `.handlebars` | `@Render()`, `res.render()`, the render service |
-| React | `react`, `react-dom` | `.tsx`, `.jsx` | [The render service](#react-ssr) only |
+| React | `react`, `react-dom` | `.tsx`, `.jsx` | `@Render()`, `res.render()`, the render service: see [React SSR](#react-ssr) |
 
 There is no engine for Vue or Svelte: `engine: 'vue'` and `engine: 'svelte'` stop the start with `Render engine 'vue' not found or not registered`. To use one, register an adapter of your own first, with `registerEngine()` of the render service.
 
@@ -193,22 +193,17 @@ await this.Middleware.render({
 
 ## React SSR
 
-React components are rendered by the [render service](#using-renderservice-directly). `@Render()` and `res.render()` do not find them.
+React components render through [`@Render()`](#using-render-decorator), [`res.render()`](#using-resrender) and the [render service](#using-renderservice-directly). On 5.0.0, only the render service finds them.
 
 ### Setup
 
 ```typescript title="app.ts"
-import { RenderService } from "@expressots/core";
-
 await this.Middleware.render({
     engine: 'react',
     viewsDir: 'src/views',
     clientBundleDir: 'public/assets',
     ssr: { hydrate: true },
 });
-
-// For the controllers: they inject the render service
-this.container.Container.bind(RenderService).toConstantValue(this.Middleware.getRenderService()!);
 ```
 
 ### Create React components
@@ -246,20 +241,21 @@ export = Home; // in an ES module project: export default Home
 ### Render in controllers
 
 ```typescript
-import { inject, RenderService } from "@expressots/core";
-import { controller, Get, response } from "@expressots/adapter-express";
-import type { Response } from "express";
+import { controller, Get, Render } from "@expressots/adapter-express";
 
 @controller("/")
 export class HomeController {
-    constructor(@inject(RenderService) private readonly views: RenderService) {}
-
     @Get("/")
-    async home(@response() res: Response): Promise<void> {
-        res.send(await this.views.render("pages/Home", { title: "Welcome", items: ["Item 1"] }));
+    @Render("pages/Home")
+    home(): object {
+        return { title: "Welcome", items: ["Item 1"] };
     }
 }
 ```
+
+A component gets the data of the call only, without `app.locals` and `res.locals`, because the page carries that data to the browser. So return nothing there that the visitor must not see.
+
+`renderStream()` of the render service sends the page as a stream. When a component throws, the error is logged and the connection is closed. When it throws inside `<Suspense>`, the rest of the page is sent.
 
 ## Rendering views
 
@@ -285,21 +281,18 @@ async about(): Promise<void> {}
 
 ### Using res.render()
 
-The way of Express. In a GET handler, wait until the view is sent:
+The way of Express:
 
 ```typescript
 @Get("/")
-async home(@response() res: Response): Promise<void> {
-    const html = await new Promise<string>((resolve, reject) => {
-        res.render("index", { title: "Home" }, (error, page) => (error ? reject(error) : resolve(page)));
-    });
-    res.send(html);
+home(@response() res: Response): void {
+    res.render("index", { title: "Home" });
 }
 ```
 
-:::caution A GET handler that returns nothing before the answer is sent gets a 404
-`res.render()` without a callback returns before the view is ready, and a view that comes after the 404 ends the process. `@Render()` has no such case.
-:::
+- **The handler need not wait for the view.** On 5.0.0, a GET handler that returns before the view is ready is answered with a 404.
+- **An error of the view**, such as a missing file or a template that throws, reaches the application's error handler and is answered with 500.
+- **A handler that also returns a value** sends the view.
 
 ### Using RenderService directly
 
@@ -485,12 +478,6 @@ describe("the home page", () => {
         expect(response.body).toContain("<li>Item 2</li>");
     });
 });
-```
-
-`Middleware.render()` loads the engine with a dynamic `import()`, which Jest allows only with this Node.js option:
-
-```bash
-NODE_OPTIONS=--experimental-vm-modules npx jest
 ```
 
 A controller that injects the render service needs no application. Give it a mock, here for the `PreviewController` [above](#using-renderservice-directly):
