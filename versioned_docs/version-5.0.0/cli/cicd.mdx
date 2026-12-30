@@ -101,7 +101,7 @@ The exact job list depends on the strategy, but a `comprehensive` GitHub Actions
 
 When the project has a [coverage step](#what-a-pipeline-runs), the `test` job also uploads the coverage to Codecov. Each job checks out the code and installs the dependencies itself.
 
-In the GitHub pipelines, every action that is not GitHub's own (`actions/*`) is named by the commit of a released version. In the GitLab, CircleCI and Bitbucket pipelines, Trivy and kubectl are images at a version and its digest. Official images, such as `node`, stay at a major version. The npm tools of Railway and Codecov are at an exact version.
+In the GitHub pipelines, every action that is not GitHub's own (`actions/*`) is named by the commit of a released version. In the GitLab, CircleCI and Bitbucket pipelines, Trivy and kubectl are images at a version and its digest. Official images, such as `node`, stay at a major version. The Railway tool from npm and the Codecov CLI are at an exact version.
 
 The token of a GitHub workflow can read the repository (`permissions: contents: read`). A job that needs more, such as the one that pushes the image, names it.
 

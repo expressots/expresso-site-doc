@@ -80,7 +80,7 @@ The CLI is grouped by what stage of the app's life it serves.
 | `inspect`   | (none) | Print routes, controllers, providers, middleware, modules and dependencies. In a v4 project they are read from source with `@expressots/studio`, which must be installed | [inspect](./inspect.mdx) |
 | `openapi`   | (none) | Write an OpenAPI 3.1 document, or with `--fail-on-drift` compare one with the application in CI. In a v4 project it installs `@expressots/studio` if missing | [openapi](../features/openapi.mdx) |
 | `upgrade`   | (none) | Move a v4 project to the v5 API: show what each module becomes and what blocks the rest, and with `--write` change the files. Without `--write` it only reports | [upgrade](./upgrade.mdx) |
-| `llms`      | (none) | Print the installed framework's guidance for AI coding tools. In a v5 project it prints the v5 API alone. `--package` names another package | (none) |
+| `llms`      | (none) | Print the installed framework's guidance for AI coding tools. In a v5 project it prints the v5 API alone. When `expressots.config.ts` names v5 and cannot be read, it says on stderr what is wrong, and still prints the guidance and exits with 0. `--package` names another package | (none) |
 | `completion` | (none) | Print a script that completes commands in your shell | (none) |
 | `info`      | `i`   | Print OS, Node, CLI bundle version, and project info from `package.json` | [info](./info.mdx#info) |
 | `resources` | `r`   | Print the table of all commands and `generate` schematics (cheat sheet) | [info](./info.mdx#resources) |

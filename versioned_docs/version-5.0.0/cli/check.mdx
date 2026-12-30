@@ -77,12 +77,14 @@ Check failed: Node.js 20.18.0 is too old for this project, which needs 22.15.0 o
 
 ### Wiring mistakes
 
-`createApp()` lets some mistakes pass, and only a request would show them. `check` finds these, and names the class, route or token, the file, the reason and the fix.
+`createApp()` lets some mistakes pass, and only a request would show them. `check` finds these, and names the class, route or token, the file and line, the reason and the fix.
 
 | It fails for | Code |
 | --- | --- |
 | A listed class with routes and no `@controller()` | [EXP1016](../errors/codes/exp1016.mdx) |
-| A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | [EXP1016](../errors/codes/exp1016.mdx) |
+| A provider without `useClass`, `useValue` or `useFactory`, or with a misspelt key | [EXP1016](../errors/codes/exp1016.mdx) |
+| An abstract class that would be created itself | in the message |
+| A guard that is a plain function | in the message |
 | A constructor that asks for something: v5 gives it `undefined`. Use [`inject()`](../framework/application.mdx) | [EXP1002](../errors/codes/exp1002.mdx) |
 | A handler that no request can call: `static`, `#private` or a getter | [EXP1016](../errors/codes/exp1016.mdx) |
 | A handler that changes a field of its controller, which is frozen | [EXP1010](../errors/codes/exp1010.mdx) |
@@ -112,7 +114,7 @@ Check failed: @expressots/core has no Injectable.
   Fix: Write @provideSingleton() above the class, with provideSingleton from "@expressots/core".
 ```
 
-- **It knows** the usual names of NestJS and v4 that are imported from `@expressots/core`, decorators on a parameter such as `@Body()`, `createModule({ controllers })` in place of a list, a function in `guards`, and `@onEvent()` above a method.
+- **It knows** the usual names of NestJS and v4 that are imported from `@expressots/core`, decorators on a parameter such as `@Body()`, `createModule({ controllers })` in place of a list, and `@onEvent()` above a method.
 - **It does not know** every name of another framework, and it looks only when the application does not start. For the rest it prints the error as it is.
 - **[`expressots dev`](./running.mdx#dev) prints the plain error,** such as `TypeError: (0 , import_core.Injectable) is not a function`. Run `expressots check` to have it explained.
 
