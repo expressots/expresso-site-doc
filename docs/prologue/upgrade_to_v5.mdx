@@ -212,6 +212,7 @@ Request and transient scope work as before.
 
 - **`security()` finds `helmet`, `cors` and `express-rate-limit` in more projects.** It now also looks from your entry file. If the log named one of them with [EXP4011](../errors/codes/exp4011.mdx) until now, its headers and limits apply from 5.0 on. Test your frontend with them.
 - **`security` in the overrides of `applyPreset()`** is merged with the preset, setting by setting. The rate limit and headers of the preset stay when you set only `cors`. To leave one out, write `rateLimit: false` or `headers: false`. EXP4010 is no longer raised.
+- **`ServiceClient` refuses a path with a `..` segment.** Write such a path out: `/users`, not `/orders/../users`. See [Service Client](../compat/guides/micro-api.mdx#service-client).
 
 ### Authorization
 

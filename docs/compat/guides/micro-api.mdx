@@ -415,13 +415,15 @@ app.post("/users", async (req) => {
 app.listen(3000);
 ```
 
-**Paths.** Put each value into a path with `encodeURIComponent()`. A path stays on the origin of `baseUrl`; one that leads to another origin is refused with an error. For another service, create a `ServiceClient` with its `baseUrl`.
+**Paths.** Put each value into a path with `encodeURIComponent()`. A path stays on the origin of `baseUrl`; one that leads to another origin is refused with an error. A path with a `..` segment is refused too; `encodeURIComponent()` leaves `..` as it is. For another service, create a `ServiceClient` with its `baseUrl`.
+
+**Timeout.** `timeout` is how long the client waits for the answer, and for each next part of it. An answer that stops in the middle ends with the error `Request timeout`. A long answer that keeps coming is not cut.
 
 **Failures.** After `retries` tries, `call()` throws the last error.
 
 | What happens | Tried again | Counts for the circuit breaker |
 | --- | --- | --- |
-| No connection, no answer within `timeout`, or a 5xx | Yes | Yes |
+| No connection, nothing of the answer for `timeout` ms, or a 5xx | Yes | Yes |
 | 408 or 429 | Yes | No |
 | Any other 4xx, or an answer that is not JSON | No, thrown at once | No |
 | A failure after a redirect to another origin | Yes | No |
@@ -453,13 +455,16 @@ app.listen(3000);
 | --- | --- |
 | The path cannot be passed on | 400 |
 | The service cannot be reached | 502 |
-| It takes longer than `timeout` | 504 |
+| Nothing arrives for `timeout` ms, before the answer or in the middle of it | 504 |
 | The circuit breaker is open | 503 |
 
 The body names the failure and not the service. The address and the cause are in the log.
 
 - **The path** that `pathRewrite` returns goes to the service as it is, with `%20` and `%2F`. It has to start with a single `/`, be decodable, and have no `.` or `..` segment, encoded or not. Any other path is answered with 400, and the service is not asked. An empty path is `/`.
-- **Every answer of the service** goes to the caller, a 5xx too. It is not tried again and does not count for the circuit breaker. Only no connection and no answer in time do; set `retries` to try those again, 0 by default.
+- **Every answer of the service** goes to the caller, a 5xx too. It is not tried again and does not count for the circuit breaker. Only no connection, a connection that is cut and no answer in time do; set `retries` to try those again, 0 by default.
+- **The body** arrives byte for byte, with the service's `Content-Type`. Text that is UTF-8 is labelled `charset=utf-8`.
+- **A long answer** that keeps coming is not cut: `timeout` starts again with each part that arrives.
+- **Each `Set-Cookie`** of the service reaches the caller as its own header.
 - **A redirect** inside the service is followed. One to another origin, also from `http` to `https`, goes to the caller with its `Location`.
 
 ## Health Checks (Kubernetes Ready)
