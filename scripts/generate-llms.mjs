@@ -62,7 +62,8 @@ const HEAD_V5 = `# ExpressoTS
 
 > ExpressoTS 5: a TypeScript framework for HTTP services on Node, Bun, Deno and
 > Workers. The API is @expressots/core, the server is @expressots/micro, and
-> \`npx @expressots/cli new\` starts a project. Requires Node.js 22.9 or later.
+> \`npx @expressots/cli new\` starts a project. Requires Node.js 22 or later
+> for the packages, 22.15 or later for a new project, which has Studio.
 
 This file indexes the documentation of 5.x.
 The full text of every page is at ${SITE}/llms-full.txt.
