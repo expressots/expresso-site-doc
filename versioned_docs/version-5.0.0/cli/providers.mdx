@@ -84,10 +84,6 @@ export class JwtAuthenticator implements Authenticator<Account> {
 
 Pass it to `createApp()` as `authenticate: JwtAuthenticator`. See [Guards and the principal](../framework/guards.mdx#who-is-calling) and [Environment variables](../framework/environment.mdx#in-a-class). The example [02-jwt-authentication](https://github.com/expressots/expressots/tree/main/examples/02-jwt-authentication) is a complete application, which also signs the tokens.
 
-:::tip Watch for the provider App Store
-The provider catalogue is curated at [`expressots/providers`](https://github.com/expressots/providers). `expressots add` works with any npm package, but ExpressoTS-aware providers ship with idiomatic `@provide()` bindings and DI tokens.
-:::
-
 ## remove
 
 Uninstall a provider.
