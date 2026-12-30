@@ -39,13 +39,15 @@ expressots containerize <target> [environment] [options]
 
 With `kubernetes` or `--include-ci`, `development` writes the production `Dockerfile` too, because both use it. `staging` writes only its own.
 
+The Compose file of production and staging gives the application 15 seconds to stop (`stop_grace_period`).
+
 ### Files that exist already
 
 `expressots containerize` creates the files that are missing and leaves those that exist as they are. It lists both. To write all of them again, and lose the changes in them, add `--force`.
 
 - **A kept file may not fit a new one.** The command names the two. Compare the ports, stages and file names in them.
 - **In a project with local packages (`file:`)**, the command adds `docker:setup` to `package.json`, and `docker:build` and `docker:run` when there is a `Dockerfile`. A script that exists with another command stays, unless you add `--force`.
-- **[`expressots dev -c`](./running.mdx#dev-in-docker)** replaces no file either. When `Dockerfile.development` or `docker-compose.development.yml` is missing, it creates what development lacks, and no production file. In a project with local packages (`file:` or `link:`) it runs `docker-setup.js` before the first build and with every `-b`.
+- **[`expressots dev -c`](./running.mdx#dev-in-docker)** replaces no file either. When `Dockerfile.development` or `docker-compose.development.yml` is missing, it creates what development lacks, and no production file. In a project with local packages (`file:` or `link:`) it runs `docker-setup.js` before the first build and with every `-b`. That script also copies packages that `overrides`, `resolutions` or `pnpm-workspace.yaml` take from a `file:` address.
 
 ### Presets
 
@@ -67,8 +69,8 @@ expressots containerize docker development
 
 - **It runs as `node`,** or as `bun` with Bun, so the application can write to the project folder. On Linux, when `id -u` prints another number than 1000, run `export USER_ID=$(id -u)` before `docker compose -f docker-compose.development.yml up --build`. With rootless Docker, use `USER_ID=0`.
 - **The debug port is on `127.0.0.1:9229`,** so only your machine reaches it.
-- **It has the env files of development** when `main.ts` passes `envFileConfig` to `bootstrap()`, without `skipFileLoading: true`: `.env`, `.env.local`, and the file of development with its `.local`. `Dockerfile.development.dockerignore` lets them in. A line that you add to one ignore file belongs in the other too. Once development reads no env file, `--force` removes `Dockerfile.development.dockerignore`.
-- **It always has `.env.example`,** of every folder, and no other `.env` or `.env.*` file. A file with another name, such as `config/dev.env`, stays out only when `bootstrap()` names it for another environment. Images of production and staging have no env file. For a development image without any, see [Variables and env files](../guides/deployment.mdx#variables-and-env-files).
+- **It has no `.env` or `.env.*` file with your values.** When `main.ts` passes `envFileConfig` to `bootstrap()`, without `skipFileLoading: true`, `docker-compose.development.yml` gives the application `.env`, `.env.local`, and the file of development with its `.local`. With `docker run` alone, mount the file of development yourself. `--force` removes the `Dockerfile.development.dockerignore` of an earlier version.
+- **It always has `.env.example`,** of every folder, and no other `.env` or `.env.*` file. A file with another name, such as `config/dev.env`, stays out when `bootstrap()` names it. See [Variables and env files](../guides/deployment.mdx#variables-and-env-files).
 
 ### What is in the image
 
@@ -78,9 +80,10 @@ expressots containerize docker development
 - **Yarn** is installed by the build where the Node image has none, as from Node 26 on.
 - **Yarn 2 and later**: the build uses the version that `packageManager` names, or the file that `yarnPath` in `.yarnrc.yml` names. The repository needs no `.yarn` folder otherwise. Set `nodeLinker: node-modules` in `.yarnrc.yml`, because the image runs from `node_modules`.
 - **The `outDir` of your tsconfig**, not always `dist`. See [Names from your project](#names-from-your-project).
-- **Nothing of Studio:** `.dockerignore` lists `.studio/`.
-- **No env files or keys.** `.dockerignore` keeps `.env`, `.env.*`, `.dev.vars`, `*.pem` and `*.key` of every folder out of the build. Only `.env.example`, and [what development reads](#the-development-image), come in.
-- **Registry settings:** only the file that your package manager reads in the project's root. See [Registry tokens](#registry-tokens).
+- **Nothing of Studio:** `.dockerignore` lists `.studio/`. With npm and Yarn 1, the production image also leaves out Studio and its agent when they are in `devDependencies`.
+- **Without a lock file,** the image installs what `package.json` allows, such as with `npm install` in place of `npm ci`. `packageManager` in `package.json` then says which package manager. Once there is a lock file, run the command again with `--force`.
+- **No env files or keys.** `.dockerignore` keeps `.env`, `.env.*`, `.dev.vars`, `*.pem` and `*.key` of every folder out of the build. Only `.env.example` comes in.
+- **Registry settings:** only the file that your package manager reads in the project's root. `.pnpmrc` stays out, in every folder. See [Registry tokens](#registry-tokens).
 
 A certificate that the application reads needs a line of its own, at the end of `.dockerignore`:
 
@@ -201,6 +204,8 @@ API_KEY: ${API_KEY:?set API_KEY}
 ```
 
 The names come from the schema of [`defineEnv()`](../framework/environment.mdx) (v5) or from `envFileConfig.required` of [`bootstrap()`](../compat/core/bootstrap.mdx) (v4). Set the values in the shell or in `.env`. The command writes no value, and names what it could not read. The development file starts without them.
+
+For Kubernetes, `k8s/configmap.yaml` and `k8s/deployment.yaml` name the variables that the application requires in a comment, and so does the output. Secret ones belong in a Secret.
 
 With a database, the Compose file of production and staging asks for `POSTGRES_PASSWORD` in the same way, and only the application reaches the database and Redis. Use letters and digits only, as the password is a part of `DATABASE_URL`:
 
