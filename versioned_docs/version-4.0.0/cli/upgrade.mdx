@@ -58,7 +58,7 @@ A module moves with everything it injects, or not at all.
 
 - Update `@expressots/core`, `@expressots/adapter-express` and `@expressots/cli` to 4.6 or later.
 - Install the project's packages, and generate any code a tool writes. `upgrade` reads types to find problems, so an import that leads nowhere blocks every module with `unresolved-import`.
-- The project's own TypeScript is used. TypeScript 7 has no compiler API for tools, so it is refused with the version to install meanwhile.
+- The project's own TypeScript is used. TypeScript 7 has no compiler API for tools, so it is refused with the version to install meanwhile. Since 4.6.5, `check`, `build` and the other commands that read `expressots.config.ts` work with TypeScript 7, and with a global installation of the CLI.
 
 An application made with `micro()` or `createMicroAPI()` has no modules to move, and is refused.
 
@@ -230,7 +230,7 @@ Each rule links to its fix.
 | [`legacy-decorators`](../v5-preview/migrate-to-v5.mdx#legacy-decorators) | changed | Decorators of v4 or of another library keep `experimentalDecorators` in `tsconfig.json` |
 | [`middleware-dropped`](../v5-preview/migrate-to-v5.mdx#middleware-dropped) | changed | What goes: compression, request logging, the start banner, and what `--without` accepted. Names what v5 has to add instead, the routes that lose a middleware you added, **those that are open**, and those that stay on v4 for want of an `Authenticator` |
 | [`mixed-state`](../v5-preview/migrate-to-v5.mdx#mixed-state) | changed | Some modules stay on v4, behind the v5 application. Says what differs until they move |
-| [`no-v5-form`](../v5-preview/migrate-to-v5.mdx#no-v5-form) | blocked | A v4 name with no v5 form, such as `@FileUpload()`, `@Version()` or `@RequirePermissions()`, a path with a pattern, or a guard that asks an `isAuthenticated()` of your own that [asks more](#the-diff) |
+| [`no-v5-form`](../v5-preview/migrate-to-v5.mdx#no-v5-form) | blocked | A v4 name with no v5 form, such as `@FileUpload()`, `@Version()` or `@RequirePermissions()`, a path with a pattern, or a guard that asks an `isAuthenticated()` of your own that [asks more](#the-diff). Since 4.6.5, the upload handler printed for `@FileUpload()` refuses what is not one file |
 | [`param-type`](../v5-preview/migrate-to-v5.mdx#param-type) | blocked, changed | A parameter's type says more than the text it holds, such as `@query("page") page: number`. `changed` where a number or boolean path parameter will be converted, or answered with 400 |
 | [`request-scope`](../v5-preview/migrate-to-v5.mdx#request-scope) | blocked, changed | A class that keeps data in its fields, or injects one that does. `changed` when it can stay one per request |
 | [`shadowed-route`](../v5-preview/migrate-to-v5.mdx#shadowed-route) | blocked | Two routes match one request, and v5 would not give it to the one that answers in v4. List that one first, or move both if one stays on v4 |

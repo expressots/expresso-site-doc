@@ -1,0 +1,48 @@
+---
+title: "EXP4023: Sessions have no secret"
+description: "ExpressoTS framework code EXP4023: sessions have no secret. What it means and how to fix it."
+---
+
+# EXP4023: Sessions have no secret
+
+From 4.6.5. `this.Middleware.session()`, or a preset with `session`, has no secret to sign the session cookie with. The first line of the message names what is wrong. For most cases the application does not start, in every environment:
+
+| `secret` | Type `cookie` | Type `store` |
+| -------- | ------------- | ------------ |
+| Blank, an empty list, or a list with a blank first entry | Error | Error |
+| Left out | Error, unless `keys` is given | [Warning](#store-without-secret) |
+| A list with a blank entry further on | [Warning](#blank-entry) | [Warning](#blank-entry) |
+
+```text
+Sessions of the type "cookie" need a secret, and `secret` is empty.
+  Requested by: this.Middleware.session(), or a preset with session
+  Why: the secret signs the session cookie, which shows that the application made it. An environment variable that is not set gives undefined or an empty string.
+  Fix: set the variable that secret reads, such as SESSION_SECRET, to a long random value: node -p "crypto.randomBytes(32).toString('hex')".
+  Code: EXP4023
+```
+
+## Fix
+
+- **Set the environment variable** that `secret` reads, such as `SESSION_SECRET`, to a long random value. Make one with `node -p "crypto.randomBytes(32).toString('hex')"`. Each environment needs its own.
+- **Keep the value.** With another secret, the sessions that exist are no longer accepted. To change it and keep them, [give a list](../../features/middleware.mdx#change-the-session-secret): `secret: [newSecret, oldSecret]`. The first signs, all are accepted.
+- **For the type `cookie`,** `keys` can take the place of `secret`: a list, or a Keygrip.
+
+### The type `store` without `secret` {#store-without-secret}
+
+The application starts, and logs this warning at every start:
+
+```text
+Sessions of the type "store" have no `secret`.
+  Requested by: this.Middleware.session(), or a preset with session
+  Why: express-session then signs with the secret of cookie-parser. Without that one too, it answers every request with an error.
+  Fix: set `secret` in session(), to a long random value: node -p "crypto.randomBytes(32).toString('hex')". An application that signs with the secret of cookie-parser gives that one, which keeps its sessions.
+  Code: EXP4023
+```
+
+Set `secret` in `session()`. To keep existing sessions, give it the secret that cookie-parser has.
+
+### A blank entry further on in the list {#blank-entry}
+
+The application starts, and does not use that entry. The warning names it: ``Entry 2 of the list `secret` of session() is empty, and is not used.`` Set the variable that the entry reads, or remove the entry.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

@@ -162,7 +162,8 @@ An error or development warning that the framework raises ends with a line `Code
 | [`EXP4015`](./codes/exp4015.mdx) | `createTestApp()` cannot do what an option asks (from 4.6.1) | Testing |
 | [`EXP4016`](./codes/exp4016.mdx) | Authenticator gave an error or an object without details (v5 preview) | HTTP and routing |
 | [`EXP4017`](./codes/exp4017.mdx) | Interceptor does not run as written (from 4.6.1) | Configuration and boot |
+| [`EXP4023`](./codes/exp4023.mdx) | Sessions have no secret (from 4.6.5) | Configuration and boot |
 
 Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
 
-`EXP4010` to `EXP4014` and `EXP4017` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off.
+`EXP4010` to `EXP4014` and `EXP4017` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off. The same holds for the warnings of `EXP4023`, and for the warning of `EXP4006` about [a header of `static()`](./codes/exp4006.mdx#a-header-of-static).

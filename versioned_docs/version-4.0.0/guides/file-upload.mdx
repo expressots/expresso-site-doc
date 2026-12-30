@@ -114,6 +114,17 @@ The body is `{ "error": "File too large" }`. With [`problemJson: true`](../featu
 
 When the files cannot be stored, or a `fileFilter` throws, the log has the route, the field and the error. An `AppError` always keeps its message.
 
+## Uploads in the v5 API
+
+`@FileUpload()` belongs to v4's API. The v5 API does not have it: there a file is a `File` in the body. A form field can also be text, a list of what was sent under that name, or missing, so check that it is one file:
+
+```typescript
+const { file } = (body ?? {}) as { file?: unknown };
+if (!(file instanceof File)) throw new AppError("Send one file as file", 400);
+```
+
+Since 4.6.5, the handler that [`expressots upgrade`](../cli/upgrade.mdx) prints for `@FileUpload()` has this check. The whole route is under [Body size and uploads](../v5-preview/routes.mdx#body-size-and-uploads).
+
 ## Support the Project
 
 ExpressoTS is MIT-licensed open source. See the **[support guide](../support-us.mdx)** to contribute.

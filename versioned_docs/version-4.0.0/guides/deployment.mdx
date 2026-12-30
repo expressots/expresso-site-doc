@@ -252,6 +252,18 @@ bootstrap(App, {
 });
 ```
 
+### Set `NODE_ENV=production` on every server {#node-env}
+
+It turns off the [view debugger](../features/render.mdx#view-debugger) of `render()`. The production images have it. Where you start the application without them, set it yourself:
+
+```bash
+NODE_ENV=production node dist/main.js
+```
+
+With another value, such as the `staging` of `Dockerfile.staging`, or with none, the view debugger answers only requests made on the same machine (since 4.6.5). `debug: false` in `render()` turns it off there, too.
+
+If you use [sessions](../features/middleware.mdx#session), set the variable of their secret as well. Since 4.6.5, an application whose session secret is blank does not start ([`EXP4023`](../errors/codes/exp4023.mdx)).
+
 ### Which env files an image has
 
 | Image | Without `envFileConfig` | With `envFileConfig` |

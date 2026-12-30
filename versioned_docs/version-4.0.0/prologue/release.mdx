@@ -11,6 +11,28 @@ import TabItem from "@theme/TabItem";
 
 See the [upgrade guide](./upgrade_guide.mdx) for migration instructions.
 
+## 4.6.5 (2026-12-30) {#465}
+
+Corrections to 4.6.4. Read [Upgrading from 4.6.4 to 4.6.5](./upgrade_guide.mdx#upgrading-from-464-to-465) first: it lists what can change in a running application. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.5). The current version of ExpressoTS is 5.0.
+
+What can change in a running application:
+
+- **[Sessions](../features/middleware.mdx#session):** an application with `session()` of the type `cookie` or `store` does not start with a blank secret, an empty list or a blank first entry. The type `cookie` does not start without a secret either. The type `store` without `secret` starts as before, with a warning. The error is [`EXP4023`](../errors/codes/exp4023.mdx). A list in `secret` works for the type `cookie`, too: the first secret signs, all are accepted.
+- **[Static files](../features/middleware.mdx#static-headers):** `headers` and `cacheControl` of `static()` had no effect and have one now.
+- **[View debugger](../features/render.mdx#view-debugger):** when neither `debug` nor `NODE_ENV` is set, `/__views` answers only requests from the same machine. Set `NODE_ENV=production` on every server: that turns it off.
+- **[Views in several folders](../features/render.mdx#views-folders):** every folder of a list in `viewsDir` is searched, for every engine.
+- **[XML, CSV and YAML](../features/content-negotiation.mdx#built-in-formatters):** the options of `@XmlOptions`, `@CsvOptions`, `@YamlOptions` and `formatDefaults` had no effect and have one now. YAML answers are complete, also with lists inside lists and objects. When your own formatter or a `transform` throws, the answer is a 500.
+- **[Errors of async middleware](../features/middleware.mdx#async-middleware-errors)** are answered however the middleware is given: as a function, a class or an instance, and inside `use()`, `when()`, `unless()`, `combine()`, `sequence()` and `timeout()`.
+- **[Conditions](../features/middleware.mdx#async-conditions)** of `when()` and `addConditional()` that return a promise now decide. Before, the middleware always ran.
+- **[Connections on Node.js](../guides/micro-runtime.mdx#limits-of-a-connection):** at most 64 requests of one connection start in one turn. A connection that has more than 16 MiB of finished answers waiting is closed, and a warning says so once.
+- **[`ServiceProxy`](../guides/micro-api.mdx#gateway)** no longer copies the headers with which a service describes its own connection.
+
+On the command line:
+
+- **`check`, `build` and the other commands that read `expressots.config.ts`** work with a global installation and with TypeScript 7.
+- **Commands and servers** always end on Node.js 24 and 26.
+- **[`expressots upgrade`](../cli/upgrade.mdx):** the upload handler that it prints refuses what is not one file.
+
 ## 4.6.4 (2026-12-27) {#464}
 
 Corrections to 4.6.3. Read [Upgrading from 4.6.3 to 4.6.4](./upgrade_guide.mdx#upgrading-from-463-to-464) first: it lists what can change in a running application. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v4.6.4).
@@ -636,7 +658,7 @@ ExpressoTS Studio is the local developer experience platform that ships as part 
 - **Error Inspector**: aggregated runtime errors with stack frames and deep-links to source.
 - **Security View**: `npm audit` + OSV.dev advisories with transitive root-cause chains, reachability scoring (confirmed / likely / unreachable / unknown), and one-click fixes. OWASP API Top 10 runtime posture findings derived from recorded traffic.
 ```bash
-npm install -D @expressots/studio @expressots/studio-agent
+npm install -D @expressots/studio@latest-4 @expressots/studio-agent@latest-4
 npx expressots-studio
 ```
 

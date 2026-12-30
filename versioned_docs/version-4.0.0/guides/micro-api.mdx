@@ -216,6 +216,10 @@ app.post("/users", authenticate, validate, (req) => {
 });
 ```
 
+### Many requests on one connection
+
+Since 4.6.5, `micro()` and `createMicroAPI()` have [limits for one connection](./micro-runtime.mdx#limits-of-a-connection): at most 64 of its requests start in one turn of the event loop, and at most 16 MiB of its answers wait to be sent. A server that you open yourself with `getApp()` does not have the limit of 64 requests.
+
 ### Global Middleware
 
 ```typescript
@@ -465,6 +469,13 @@ Since 4.6.4:
 - **The path** that `pathRewrite` returns goes to the service as it is, with `%20` and `%2F`. It has to start with a single `/`, be decodable, and have no `.` or `..` segment, encoded or not. Any other path is answered with 400, and the service is not asked. An empty path is `/`.
 - **Every answer of the service** goes to the caller, a 5xx too. It is not tried again and does not count for the circuit breaker. Only no connection and no answer in time do; set `retries` to try those again, 0 by default.
 - **A redirect** inside the service is followed. One to another origin, also from `http` to `https`, goes to the caller with its `Location`.
+
+Since 4.6.5:
+
+- **The headers with which a service describes its own connection** are not copied: `Connection` and those it names, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding` and `Upgrade`.
+- **The answer of a service that sends trailers** arrives, without the trailers.
+
+This holds for `ServiceProxy` and for `createProxy()`, which makes one.
 
 ## Health Checks (Kubernetes Ready)
 

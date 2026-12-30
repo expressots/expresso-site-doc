@@ -10,7 +10,7 @@ import TabItem from "@theme/TabItem";
 
 # Upgrade Guide: v3 to v4
 
-Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462). On 4.6.2? Go to [Upgrading from 4.6.2 to 4.6.3](#upgrading-from-462-to-463). On 4.6.3? Go to [Upgrading from 4.6.3 to 4.6.4](#upgrading-from-463-to-464).
+Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462). On 4.6.2? Go to [Upgrading from 4.6.2 to 4.6.3](#upgrading-from-462-to-463). On 4.6.3? Go to [Upgrading from 4.6.3 to 4.6.4](#upgrading-from-463-to-464). On 4.6.4? Go to [Upgrading from 4.6.4 to 4.6.5](#upgrading-from-464-to-465).
 
 ## Prerequisites
 
@@ -113,7 +113,7 @@ Nothing in this section requires code changes. These are additive features you c
 `@expressots/studio` and `@expressots/studio-agent` ship alongside `@expressots/core` in the v4.0.0 release. Install both as **dev dependencies**:
 
 ```bash
-npm install -D @expressots/studio @expressots/studio-agent
+npm install -D @expressots/studio@latest-4 @expressots/studio-agent@latest-4
 ```
 
 The agent auto-activates when `NODE_ENV=development` and the package is installed; no `app.ts` changes are needed. Production deployments pay zero runtime cost. See the [Studio section](../studio/overview.mdx) for the full tour, including supply-chain and runtime posture security analysis.
@@ -124,17 +124,17 @@ These are all new in v4.0.0. None of them require changes to a v3 app; you opt i
 
 ## Step 1: Update Dependencies
 
-Update your `package.json` dependencies to the latest versions:
+Update your `package.json` dependencies to the latest versions of 4.x. An install without a version brings 5.0.
 
 ```json
 {
     "dependencies": {
-        "@expressots/core": "^4.3.0",
-        "@expressots/adapter-express": "^4.3.0",
-        "@expressots/shared": "^4.3.0"
+        "@expressots/core": "^4.6.5",
+        "@expressots/adapter-express": "^4.6.5",
+        "@expressots/shared": "^4.6.5"
     },
     "devDependencies": {
-        "@expressots/cli": "^4.3.0"
+        "@expressots/cli": "^4.6.5"
     }
 }
 ```
@@ -328,6 +328,35 @@ pnpm test
 
 </TabItem>
 </Tabs>
+
+## Upgrading from 4.6.4 to 4.6.5
+
+4.6.5 is the newest version of 4.x. In `package.json`, set every one of these packages that your project has to `4.6.5`, all together, and install again: `@expressots/core`, `@expressots/adapter-express`, `@expressots/shared`, `@expressots/micro`, `@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent`.
+
+- Projects pin exact versions, so `npm update` changes nothing.
+- An install without a version, such as `npm install @expressots/core`, brings 5.0. Write `@expressots/core@4.6.5`. The tag `latest-4` is the newest 4.x.
+
+Then look at what your application uses:
+
+- **Sessions, type `cookie`:** `session()` needs a [secret](../features/middleware.mdx#session). If it is missing, blank, an empty list, or the first entry of the list is blank, the application does not start ([`EXP4023`](../errors/codes/exp4023.mdx)). `keys` can take the place of `secret`.
+- **Sessions, type `store`:** a blank secret, an empty list and a blank first entry are refused, too. If `secret` is left out, the application starts as before, with a warning at every start. Set `secret` in `session()`. To keep existing sessions, give it the secret that cookie-parser has.
+- **Static files:** [`headers` and `cacheControl`](../features/middleware.mdx#static-headers) of `static()` are sent now. Remove those you do not want.
+- **Views:** set `NODE_ENV=production` on every server. That turns the [view debugger](../features/render.mdx#view-debugger) off. When neither `debug` nor `NODE_ENV` is set, it answers only requests from the same machine.
+- **Views in several folders:** every folder of a list in `viewsDir` [is searched](../features/render.mdx#views-folders). The first one that has the view wins.
+- **XML, CSV and YAML:** the options of `@XmlOptions`, `@CsvOptions`, `@YamlOptions` and `formatDefaults` [have an effect now](../features/content-negotiation.mdx#built-in-formatters). Look for them in your code. YAML answers are complete, also with lists inside lists and objects.
+- **Formatters:** when your own formatter or a `transform` throws, the answer is a 500, and the cause is in the log.
+- **Async middleware:** [its error is answered](../features/middleware.mdx#async-middleware-errors), also for a class, an instance and inside the helpers such as `when()` and `combine()`. There, a rejected promise is an error whatever its value. To leave a route, call `next("route")`.
+- **Conditions:** a condition of `when()` or `addConditional()` that returns a promise [now decides](../features/middleware.mdx#async-conditions). Before, the middleware always ran.
+- **Servers on Node.js:** one connection [starts at most 64 requests in one turn](../guides/micro-runtime.mdx#limits-of-a-connection), and is closed when more than 16 MiB of finished answers wait on it.
+- **`ServiceProxy`:** it does not copy [the headers with which a service describes its own connection](../guides/micro-api.mdx#gateway).
+
+After the update:
+
+1. Read the start log for new warnings, above all `EXP4023` and `EXP4006`.
+2. Search your code for `headers` and `cacheControl` in `static()`, and for the format options above.
+3. If you use sessions, sign in, restart the application, and check that the session is still there. Sessions of the type `store` need a store that outlives the restart.
+4. If a client reads your XML, CSV or YAML, check a few real answers.
+5. If a program sends many requests ahead on one connection and reads the answers late, test it.
 
 ## Upgrading from 4.6.3 to 4.6.4
 
