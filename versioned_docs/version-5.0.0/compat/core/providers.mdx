@@ -163,7 +163,7 @@ export class EmailProvider implements IProvider, IConfigurable<SmtpConfig> {
 A single provider can implement any combination of interfaces. The built-in `InMemoryDBProvider` is a real-world example that implements all six:
 
 ```typescript
-@provideSingleton(InMemoryDBProvider)
+@injectable()
 export class InMemoryDBProvider
     implements IProvider, IHealthCheck, IMetrics, IBootstrap, IShutdown {
     readonly name = "In-Memory Database Provider";
