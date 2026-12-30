@@ -248,6 +248,7 @@ These are different from 4.6.5 too.
 - **No entry in a list of secrets may be blank**, wherever it stands. 4.6.5 refuses only a blank first entry, and warns of the others.
 - **A header in `headers` or `cacheControl` of `static()` that cannot be sent** stops the start with [EXP4006](../errors/codes/exp4006.mdx). 4.6.5 leaves it out and warns.
 - **The [view debugger](../compat/features/render.mdx#view-debugger) is on only when `NODE_ENV` is `development`, or with `debug: true`.** It answers only requests from the same machine.
+- **`render()` of the render service takes only views inside `viewsDir`.** If yours are in another folder too, add that folder: [`viewsDir` takes a list](../compat/features/render.mdx#views-folders). `res.render()` and `@Render()` find their views as before.
 
 ### Tests
 
