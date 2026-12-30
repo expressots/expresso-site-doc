@@ -193,28 +193,18 @@ this.Middleware.static({
 
 A header that cannot be sent stops the start with [EXP4006](../../errors/codes/exp4006.mdx), which names it. `directoryListing` has no effect; add `serve-index` with `this.Middleware.add()`.
 
-With `spa: true`, every request that no file matches gets the index file, also one for a route of your controllers, and also when you set `prefix`. Use it only in an application without routes of its own.
+`spa: true` sends the index file for what neither a file nor a controller's route answers. It is only for GET and HEAD requests that accept HTML, and only below `prefix` when there is one. Anything else gets the 404: another method, a path outside `prefix`, and a client that prefers JSON, as axios does by default. Each prefix can have an index file of its own. Give them as a list, in one call:
 
-Beside controllers, serve the files without `spa`, and give the single-page application a path of its own:
-
-```typescript title="app.ts"
-this.Middleware.static({ path: "./dist", prefix: "/app" });
+```typescript
+this.Middleware.static([
+    { path: "./dist/admin", prefix: "/admin", spa: true, index: "index.html" },
+    { path: "./dist/shop", prefix: "/shop", spa: true, index: "index.html" },
+]);
 ```
 
-```typescript title="pages.controller.ts"
-import { readFile } from "node:fs/promises";
-import { controller, Get } from "@expressots/adapter-express";
+Build each single-page application with its prefix as the base path, such as `/admin/`.
 
-@controller("/app")
-export class PagesController {
-    @Get("/*path")
-    page() {
-        return readFile("./dist/index.html", "utf8");
-    }
-}
-```
-
-Build the single-page application with `/app/` as its base path. To have it at `/`, let the web server in front answer its paths.
+On 5.0.0, the index file answers every request that no file matches, also one for a route of your controllers and one outside `prefix`. Update to 5.0.1 before you use `spa` beside controllers.
 
 ### session() - Sessions
 

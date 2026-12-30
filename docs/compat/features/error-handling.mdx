@@ -86,6 +86,8 @@ For a thrown `ValidationErrorClass`, the built-in `ValidationErrorFilter` respon
 
 The 400 responses of the request validation decorators (`@validatedBody` etc.) do not pass through the filters. With `setErrorHandler({ problemJson: true })` they are `application/problem+json`, with or without exception filters. Without `problemJson: true` they are plain `application/json`. [Validation](./validation.mdx#validation-error-format) shows both bodies.
 
+`type`, `title` and `status` belong together. An unexpected error that carries a status, such as 409, has the type of that status, and its message stays withheld.
+
 Need a different shape? Register a custom filter that sets its own body (and, if needed, its own JSON type, such as `application/vnd.api+json`, before calling `sendErrorResponse`): see **[Exception filters](./exception-filters.mdx)**.
 
 ## The `Report` helper

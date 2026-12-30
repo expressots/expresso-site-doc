@@ -118,7 +118,12 @@ this.Middleware.addContentNegotiation({
 
 The options of one route are set with the `@CsvOptions`, `@XmlOptions`, and `@YamlOptions` decorators from `@expressots/adapter-express`. They win over `formatDefaults`, setting by setting.
 
-When a formatter or a `transform` throws, the answer is a [500](../../errors/index.mdx), and the cause is in the log.
+**When a formatter fails**, the answer depends on whose it is:
+
+- **Data that the framework's own formatter cannot write** is sent as JSON.
+- **A formatter of your own**, also your own subclass of `JsonFormatter`, a `transform`, or CSV with `fields` is answered with a [500](../../errors/index.mdx), and the cause is in the log.
+
+Text, CSV and XML write an object without a prototype like any other object.
 
 ### XmlFormatOptions
 

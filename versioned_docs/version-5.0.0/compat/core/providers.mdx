@@ -35,7 +35,7 @@ Implement only what your provider needs. A simple wrapper may use `@provideSingl
 :::tip Deep dives
 - **[Health & Monitoring](../features/health-monitoring.mdx)** — middleware endpoint + `IHealthCheck` dashboard
 - **[Lifecycle Hooks](./lifecycle.mdx)** — `IBootstrap` / `IShutdown` execution order
-- **[In-Memory DB](../features/in-memory-db.mdx)** — built-in provider that implements all six interfaces
+- **[In-Memory DB](../features/in-memory-db.mdx)** — built-in provider that implements five of the six interfaces
 - **[Logging](../features/logging.mdx)** — the built-in `Logger` provider
 :::
 
@@ -160,7 +160,7 @@ export class EmailProvider implements IProvider, IConfigurable<SmtpConfig> {
 
 ### Combining capabilities
 
-A single provider can implement any combination of interfaces. The built-in `InMemoryDBProvider` is a real-world example that implements all six:
+A single provider can implement any combination of interfaces. The built-in `InMemoryDBProvider` is a real-world example that implements five of the six, all but `IConfigurable`:
 
 ```typescript
 @injectable()
@@ -422,6 +422,8 @@ ExpressoTS ships these providers out of the box (source `"builtin"`):
 ```typescript
 this.Provider.register(InMemoryDBProvider, Scope.Singleton);
 ```
+
+Without `Scope.Singleton`, every class that injects it gets a database of its own.
 
 ## Plugin pattern
 
