@@ -109,7 +109,7 @@ The image gets only the registry settings file that your package manager reads i
 | Yarn 2 and later | `.yarnrc.yml` |
 | Bun | `.npmrc` and `bunfig.toml` |
 
-Every other `.npmrc`, `.yarnrc`, `.yarnrc.yml` and `bunfig.toml` is left out, in every folder. A token goes in as a build secret, so it does not stay in the image.
+Every other `.npmrc`, `.yarnrc`, `.yarnrc.yml` and `bunfig.toml` is left out, in every folder. A token that `containerize` finds goes in as a build secret, so it is in no layer and no history.
 
 **As a variable,** the better way. Write its name in the file:
 
@@ -121,6 +121,8 @@ Every other `.npmrc`, `.yarnrc`, `.yarnrc.yml` and `bunfig.toml` is left out, in
 docker build --secret id=NPM_TOKEN,env=NPM_TOKEN .
 ```
 
+Keep the whole secret in the variable. A value with a variable in it counts as harmless, so a password written out beside the variable, or a default inside it, stays in the development image.
+
 The build stops when the variable is missing. To let it be optional, write:
 
 | Package manager | In the file |
@@ -128,13 +130,15 @@ The build stops when the variable is missing. To let it be optional, write:
 | npm 11, pnpm 11 and later, Bun | `${NAME?}` |
 | pnpm, Yarn 2 and later | `${NAME:-default}`. An empty default needs pnpm 12. The default stays in the image, so put no token there |
 
-**In the file itself,** in plain text, also in a comment. The whole file is then left out of the image, and passed as a build secret:
+**In the file itself,** in plain text. The whole file is then left out of the image, and passed as a build secret:
 
 ```bash
 docker build --secret id=npmrc,src=.npmrc .
 ```
 
-A pipeline reads the text of the file from the secret `NPMRC`. With Yarn 2 and later, use a variable, and delete a token in a comment: `containerize` stops otherwise.
+In a comment not every token is recognised, so delete it there.
+
+A pipeline reads the text of the file from the secret `NPMRC`. Yarn 2 and later needs its file for every command, so there only a variable works, and `containerize` says so.
 
 - **Compose files and pipelines** that the CLI writes pass the secret themselves. For who gets it in a pipeline, see [Registry tokens in CI](./cicd.mdx#registry-tokens-in-ci).
 - **Without a token,** `docker build .` is enough.

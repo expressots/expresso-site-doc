@@ -40,7 +40,7 @@ Start the application once with the settings of production as well. Some changes
 
 | You see | What to do |
 | --- | --- |
-| [EXP1012](../errors/codes/exp1012.mdx), or a compile error at an import from `@expressots/core` | The line for `@expressots/core` is not the one above. Correct it and install again. |
+| [EXP1012](../errors/codes/exp1012.mdx), or a compile error at an import from `@expressots/core` | The line for `@expressots/core` is not the one above. Correct it and install again. With npm, where `@expressots/core` 5 is already installed, run `npm install @expressots/core@npm:@expressots/compat@5`: a plain `npm install` keeps it. |
 | [EXP4018](../errors/codes/exp4018.mdx) | The adapter is older than 5. Set `@expressots/adapter-express` to `^5.0.0`. |
 | `"@expressots/micro": "npm:@expressots/compat@…"` in `package.json` | Run `npm install "@expressots/micro@^5.0.0"`. `npm install` alone keeps the wrong package. |
 
