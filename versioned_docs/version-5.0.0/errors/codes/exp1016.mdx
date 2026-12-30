@@ -5,9 +5,9 @@ description: "ExpressoTS framework code EXP1016: entry of a module does nothing.
 
 # EXP1016: Entry of a module does nothing
 
-Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 application. The start does not report it. New in 5.0.
+Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 application, and raised as an error by `createApp()`, so the application does not start. New in 5.0, where only `check` reported it; the start does from 5.0.1.
 
-A module lists a provider or a controller that cannot do what it is there for. The message names the class or token, and the file:
+An entry of a module does nothing, such as a provider without `useClass`, `useValue` or `useFactory`. The message names the class or token. That of `check` names the file and line too:
 
 ```text
 AppModule provides MAIL_URL without a class, a value or a factory.
@@ -17,7 +17,7 @@ AppModule provides MAIL_URL without a class, a value or a factory.
   Code: EXP1016
 ```
 
-| The check fails for | What happens without a fix |
+| The check fails for | Why |
 | --- | --- |
 | A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | Nothing says what `inject()` gives |
 | A listed class with routes and no `@controller()` | It counts as a provider, and its routes answer 404 |

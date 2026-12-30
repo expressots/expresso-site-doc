@@ -88,7 +88,7 @@ The `env` option of `createTestApp()` sets `process.env` before the providers ar
 
 Requests in a test come from `127.0.0.1`, in `clientAddress(request)` and in `ctx.clientAddress`. So [`rateLimit()`](./middleware.mdx#rate-limit) counts all requests of a test application together.
 
-A limiter made when a module is imported, as in a route's `middleware: [rateLimit()]`, keeps its count when you call `createTestApp(app)` again in the same test file.
+Each `createTestApp(app)` counts from zero, also for a limiter made when a module is imported, as in a route's `middleware: [rateLimit()]`.
 
 To test with another address, start the application with `serve()` and send `X-Forwarded-For`:
 

@@ -244,9 +244,23 @@ That is also the answer when `origin` comes from an environment variable that is
 
 Middleware is `(request, ctx, next)`, typed `Middleware` from `@expressots/micro`. **One that returns nothing lets the request go on**, with `next()` called for it: refuse with a [guard](./guards.mdx#writing-a-guard), which refuses unless it returns `true`. To answer in place of the handler, return a `Response` or throw an `AppError`.
 
+### Read the body after the answer
+
+Work that you give to `ctx.waitUntil()` goes on after the answer. If it needs the body, begin to read it before the handler answers, and await it later:
+
+```ts
+const audit: Middleware = async (_request, ctx, next) => {
+  const body = ctx.body(); // begun here
+  ctx.waitUntil(body.then((value) => save(value)));
+  return next();
+};
+```
+
+On Node, a body first read after the answer is given whole, or the read rejects and says this.
+
 ### Errors in middleware
 
-`next()` resolves with the error's response and never rejects. So middleware can add headers to a 401, 403, 404 or 500 as to any other answer:
+`next()` resolves with the error's response and never rejects. So middleware can add headers to every answer, also to a 401, 403, 404 or 500, and to a `Response.redirect()`:
 
 ```ts
 import type { Middleware } from "@expressots/micro";

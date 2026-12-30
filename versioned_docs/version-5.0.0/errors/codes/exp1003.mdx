@@ -14,16 +14,16 @@ AuditLog injects RequestContext, which is created per request.
   Requested by: AuditLog
   Dependency chain: UserController --> AuditLog --> RequestContext
   Why: AuditLog is created once per application.
-  Fix: Mark RequestContext with @provideSingleton(), create AuditLog per request too, or pass the value as an argument.
+  Fix: Mark RequestContext's class with @provideSingleton(), or list it with scope: "application", or pass it as an argument.
   Code: EXP1003
 ```
 
 ## Fix
 
 - If the injected class keeps no per-request state, mark it `@provideSingleton()`. This is the usual fix for a use case or a repository marked `@provide()`, which is per request, as in v4.
-- If it is a token with `useFactory`, add `scope: "application"` to that provider. Without it the factory runs once per request.
+- If a module lists it with `useClass` or `useFactory`, add `scope: "application"` to that provider. Without it, a factory runs once per request.
 - If it does keep per-request state, mark the class that injects it `@provide()` too. A controller needs nothing: it is made per request on its own when it injects something that is.
 - Or keep it once per application and pass the per-request value as an argument to the method that needs it.
-- An authenticator, guard or interceptor class is made once, at start: `@provide()` on one raises this code. Use `@provideSingleton()`, or no decorator.
+- An authenticator, guard or interceptor class is made once, at start: `@provide()` on one raises this code. Mark that class `@provideSingleton()`, remove its decorator, or list it in a module with `scope: "application"`.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).
