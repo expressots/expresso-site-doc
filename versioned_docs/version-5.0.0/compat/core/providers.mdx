@@ -440,8 +440,10 @@ External providers are npm packages that export `@provide()`-decorated classes. 
 ### Install an existing package
 
 ```bash
-expressots add @expressots/provider-jwt
+expressots add jsonwebtoken
 ```
+
+This works with any npm package. ExpressoTS has no package for JWT: with v4's API, write a class that implements `AuthProvider`, as the [Authentication guide](../guides/authentication.mdx#step-3-implement-the-authprovider) shows. In v5, it is a class that implements [`Authenticator`](../../framework/guards.mdx#who-is-calling).
 
 See **[CLI Providers](../../cli/providers.mdx)** for `add`, `remove`, and version flags.
 
