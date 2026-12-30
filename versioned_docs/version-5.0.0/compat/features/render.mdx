@@ -311,8 +311,14 @@ this.container.Container.bind(RenderService).toConstantValue(this.Middleware.get
 ```
 
 ```typescript
-import { inject, RenderService } from "@expressots/core";
+import { AppError, inject, RenderService } from "@expressots/core";
 import { controller, Get, param } from "@expressots/adapter-express";
+
+// What a request can ask for, and the view for it
+const previews = new Map([
+    ["welcome", "mails/welcome"],
+    ["invoice", "mails/invoice"],
+]);
 
 @controller("/api")
 export class PreviewController {
@@ -320,10 +326,15 @@ export class PreviewController {
 
     @Get("/preview/:template")
     async preview(@param("template") template: string): Promise<string> {
-        return this.views.render(template, { preview: true });
+        const view = previews.get(template);
+        if (!view) throw new AppError("There is no such preview", 404);
+
+        return this.views.render(view, { preview: true });
     }
 }
 ```
+
+Choose the view in your code, and do not take its name from a request.
 
 A name that leads out of [`viewsDir`](#views-folders) is refused: `render()` rejects.
 
@@ -493,7 +504,7 @@ it("renders the view that the path names", async () => {
     const controller = new PreviewController({ render } as unknown as RenderService);
 
     await expect(controller.preview("welcome")).resolves.toBe("<p>Hello</p>");
-    expect(render).toHaveBeenCalledWith("welcome", { preview: true });
+    expect(render).toHaveBeenCalledWith("mails/welcome", { preview: true });
 });
 ```
 
