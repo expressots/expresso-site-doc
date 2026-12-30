@@ -15,18 +15,18 @@ expressots cost ...
 expressots pricing ...
 ```
 
-`estimate` and `compare` calculate with the prices built into the CLI. `pricing` can also show prices of your own: see [Pricing Data](./pricing.mdx).
+`estimate`, `compare` and `pricing` use the same prices: your own where your price list has the provider, or else the ones built into the CLI. The output says which. By default nothing is asked over the network. See [Pricing Data](./pricing.mdx).
 
 ## Actions
 
-| Action       | Purpose                                                                                  |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| `estimate`   | Estimate monthly cost for a single provider. Run it in the project's folder, as `optimize`. |
-| `compare`    | Compare every supported provider for the same workload.                                   |
-| `optimize`   | Recommend cost-saving changes (right-sizing, region selection, reserved instances).       |
-| `pricing`    | Print the underlying per-resource prices for a provider.                                  |
-| `update`     | Read the prices that `pricing` shows again.                            |
-| `info`       | Show the active pricing data version and where it came from (API / remote JSON / local file).  |
+| Action       | Purpose |
+| ------------ | ------- |
+| `estimate`   | Estimate the monthly cost for one provider, or for all without `--provider`. |
+| `compare`    | Compare every supported provider for the same workload. |
+| `optimize`   | Recommend cost-saving changes (right-sizing, reserved instances). From Heroku, it advises a move only when another provider is cheaper for the resources, and names it and the amount. |
+| `pricing`    | Print the underlying per-resource prices, for one provider or for all. |
+| `update`     | Check your own price list. Exits with 1 when there is none, or when it is not valid. |
+| `info`       | Show where the prices come from, and the version of your list. |
 
 ## Supported providers
 
@@ -37,16 +37,16 @@ expressots pricing ...
 | Option            | Alias | Default        | Description                                       |
 | ----------------- | ----- | -------------- | ------------------------------------------------- |
 | `--provider`      | `-p`  | (none)         | One of the providers above.                       |
-| `--service`       | `-s`  | (auto)         | Accepted, without an effect: each provider has one service in the price list. |
+| `--service`       | `-s`  | (none)         | Accepted, without an effect: each provider has one service in the price list. The CLI warns on stderr. |
 | `--instances`     | `-i`  | `1`            | Number of instances.                              |
 | `--cpu`           | `-c`  | `1`            | CPU cores per instance.                           |
 | `--memory`        | `-m`  | `1`            | Memory in GB per instance.                        |
 | `--storage`      |       | `10`           | Storage in GB.                                    |
 | `--bandwidth`    |       | `100`          | Outbound bandwidth in GB / month.                 |
-| `--region`        | `-r`  | `us-east-1`    | Accepted, without an effect on the prices. |
+| `--region`        | `-r`  | (none)         | Accepted, without an effect: the prices have no regions. The CLI warns on stderr. |
 | `--hours`        |       | `720`          | Hours per month (use 730 for full month).          |
-| `--format`       |       | `text`         | Of `compare`: `text` / `json` / `markdown`.                     |
-| `--output`        | `-o`  | stdout         | Of `compare`, with `--format json` or `markdown`: write the report to a file. |
+| `--format`       |       | `text`         | Of `estimate` and `compare`: `text` / `json` / `markdown`. Other actions warn on stderr. |
+| `--output`        | `-o`  | stdout         | Of `estimate` and `compare`, with any format: write the report to a file. Other actions warn on stderr. |
 
 ## Examples
 
@@ -63,7 +63,7 @@ expressots costs optimize --provider aws
 # Print AWS pricing detail
 expressots costs pricing --provider aws
 
-# Refresh pricing data
+# Check your own price list
 expressots costs update
 ```
 
@@ -74,15 +74,31 @@ expressots costs update
 ```text
 Provider            Service        Monthly Cost   Rank
 ------------------------------------------------------------
-Fly                 Machines       $4.54          Best
-Heroku              Eco Dyno       $5.00          +$0.46
-Digitalocean        App Platform   $6.00          +$1.46
-Railway             Web Service    $8.17          +$3.63
-Render              Web Service    $24.50         +$19.96
-Gcp                 Cloud Run      $48.76         +$44.22
-Azure               Container Apps $57.25         +$52.71
-Aws                 ECS Fargate    $85.59         +$81.05
+Heroku              Eco Dyno       $5.00          Best
+Digitalocean        App Platform   $6.00          +$1.00
+Render              Web Service    $24.50         +$19.50
+Fly                 Machines       $29.90         +$24.90
+Railway             Web Service    $82.42         +$77.42
+Aws                 ECS Fargate    $85.59         +$80.59
+Gcp                 Cloud Run      $157.34        +$152.34
+Azure               Container Apps $169.57        +$164.57
 ```
+
+Up to CLI 5.0.0, the estimates for Fly.io, Railway, Cloud Run and Azure Container Apps were too low.
+
+Below the table are the cheapest provider, what it saves against Heroku when Heroku is not the cheapest, and one piece of advice: the cheapest platform for simplicity or, when no platform is cheaper, the cheapest cloud for control. The last line says where the prices come from:
+
+```text
+💡 Recommendations:
+  Cheapest: Heroku at $5.00/month
+  For simplicity: Use Heroku (PaaS)
+
+Prices: built-in
+```
+
+Railway's estimate counts the CPU and every instance. The $5 of its plan covers the first $5 of usage, and what is left of it prints as `Base fee`.
+
+With `--format json`, stdout has only JSON: an array for `compare` and for `estimate` without `--provider`, one object for `estimate --provider`. The field `priceSource` of each estimate is `built-in`, `local` or `remote`.
 
 :::caution Pricing accuracy
 Cloud pricing changes constantly, and the built-in prices change only with a new version of the CLI. Treat the output as an estimate, and verify in the provider's calculator before committing to a deployment.
@@ -90,5 +106,5 @@ Cloud pricing changes constantly, and the built-in prices change only with a new
 
 ## See also
 
-- [Pricing Data Management](./pricing.mdx): sources, cascading fallback, and contributing pricing corrections.
+- [Pricing Data](./pricing.mdx): your own prices, the settings, and how to correct a built-in price.
 - [`migrate`](./migrate.mdx): once you've chosen a target, generate the migration scaffold.

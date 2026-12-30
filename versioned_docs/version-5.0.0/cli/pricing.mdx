@@ -1,19 +1,18 @@
 ---
 sidebar_position: 13
 title: Pricing Data
-description: Which prices the costs command uses, how to show your own, and how to correct one.
+description: Which prices the costs command uses, how to use your own, and how to correct one.
 ---
 
 # Pricing Data
 
 [`expressots costs`](./costs.mdx) has a price list for eight providers built in, so it works offline.
 
-| Command | Prices it uses |
+| Command | What it does with the prices |
 | --- | --- |
-| `costs estimate`, `costs compare` | The built-in ones, always |
-| `costs pricing` | The first [source](#sources) that answers, or else the built-in ones |
-| `costs info` | Shows that source, its version and its age. Without a source it says `Unable to fetch pricing data` |
-| `costs update` | Reads the source again. Without a source it says `Failed to update pricing data`, and the built-in prices stay in use |
+| `costs estimate`, `costs compare`, `costs pricing` | Use your own [price list](#custom-pricing-file), and the built-in price for each provider that is not in it |
+| `costs info` | Shows the source in use and its version. Without a list of your own it says `Source: built-in` |
+| `costs update` | Checks your own list. When there is none, it says how to make one; when it is not valid, it names what is wrong. Both exit with 1, and the built-in prices stay in use |
 
 ## Built-in providers
 
@@ -37,11 +36,14 @@ This prints the prices for CPU, memory, storage and bandwidth, and the free band
 
 ## Sources
 
-`costs pricing` asks in this order, and keeps the answer for 6 hours in `~/.expressots/cache/pricing.json`:
+By default the CLI has one source besides the built-in prices, and asks nothing over the network:
 
-1. **`api`:** a pricing service of ExpressoTS. It is planned.
-2. **`remote`:** a price list on GitHub. None is published yet.
-3. **`local`:** your own file, `~/.expressots/pricing.json`.
+- **`local`:** your own file, `~/.expressots/pricing.json`. It is read on every run, so a change counts at once.
+
+Two more names are valid in the [settings](#settings), but neither has prices today:
+
+- **`remote`:** a price list on GitHub. None is online, so the address answers 404.
+- **`api`:** a placeholder. Nothing is asked.
 
 ### Your own price list {#custom-pricing-file}
 
@@ -80,25 +82,30 @@ expressots costs pricing --provider aws
 | `cpuPerHour`, `memoryPerGbHour` | Price of a vCPU and of a GB of memory per hour |
 | `storagePerGb` | Price of a GB of storage per month |
 | `bandwidthPerGb`, `freeBandwidth` | Price of a GB of traffic, and the GB that are free |
-| `freeCredits`, `notes`, `source`, `lastVerified` | Optional |
+| `freeCredits` | Optional. With `usage`: the usage that `basePrice` includes |
+| `notes`, `source`, `lastVerified` | Optional |
 
-When the file is not used, `costs info` does not name `local` as the source. Check that it is valid JSON with `version` and `providers`, and that each provider has `serviceName`, `model`, `cpuPerHour` and `memoryPerGbHour`.
+Every field but the optional ones is required for every provider in the list. If one is missing or wrong, the whole list is not used and the built-in prices apply: a warning on stderr names the field, and so does `costs update`, which exits with 1.
 
 ### Settings
 
-The order, the time in the cache and the place of your file are in `~/.expressots/config.json`:
+The sources and the place of your file are in `~/.expressots/config.json`. These are the defaults, so you need the file only to change them:
 
 ```json title="~/.expressots/config.json"
 {
   "pricing": {
-    "sources": ["api", "remote", "local"],
+    "sources": ["local"],
     "cacheTTL": 21600,
     "customFile": null
   }
 }
 ```
 
-`cacheTTL` is in seconds.
+- **`sources`:** `local`, `remote` and `api`, in the order in which they are asked. The first one that has prices is used.
+- **`cacheTTL`:** for how many seconds a list from `remote` is kept in `~/.expressots/cache/pricing.json`. Your own file is never kept.
+- **`customFile`:** the path of your own price list, when it is not `~/.expressots/pricing.json`.
+
+Up to CLI 5.0.0 the default for `sources` was `["api", "remote", "local"]`, and CLI 4 could write it into this file. A `pricing` section that has exactly those old defaults counts as the new ones.
 
 ## Save a comparison
 
@@ -107,7 +114,7 @@ expressots costs compare --format json --output costs.json
 expressots costs compare --format markdown --output costs.md
 ```
 
-`--output` needs one of these two formats. The list in the file is sorted, cheapest first.
+`--output` works with every format, and for `estimate` too. The list of `compare` is sorted, cheapest first.
 
 ## Correct a built-in price
 
