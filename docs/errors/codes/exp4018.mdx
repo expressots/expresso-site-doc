@@ -44,6 +44,8 @@ Update these packages together, with `@expressots/cli`, `@expressots/studio` and
 }
 ```
 
+With npm, where `@expressots/core` 5 is already installed, run `npm install @expressots/core@npm:@expressots/compat@5`: a plain `npm install` keeps it.
+
 If the error stays, run `npm ls @expressots/adapter-express`. It shows which version is installed, and which package asks for it.
 
 [`expressots check`](../../cli/check.mdx) fails with this code too, and names both versions.

@@ -180,7 +180,7 @@ A v4 project on 5.0 sets these packages, and `@expressots/studio` and `@expresso
 "@expressots/cli": "^5.0.0"
 ```
 
-- **[EXP1012](../errors/codes/exp1012.mdx):** the line for core has no `npm:@expressots/compat`, so it is v5's core.
+- **[EXP1012](../errors/codes/exp1012.mdx):** the line for core has no `npm:@expressots/compat`, so it is v5's core. With npm, where `@expressots/core` 5 is already installed, run `npm install @expressots/core@npm:@expressots/compat@5`: a plain `npm install` keeps it.
 - **[EXP4018](../errors/codes/exp4018.mdx):** the adapter is older than 5.
 
 ### Custom scopes

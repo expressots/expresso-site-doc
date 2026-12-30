@@ -11,7 +11,7 @@ From 5.0, `@expressots/core` is the v5 API. The v4 API has a package of its own,
 
 ```text
 bootstrap() is ExpressoTS v4's, and this is @expressots/core 5.
-  Fix: To stay on v4, set "@expressots/core": "npm:@expressots/compat@^5.0.0" in package.json, "@expressots/adapter-express" and "@expressots/shared" to "^5.0.0", and install. To move to v5, run npx expressots upgrade.
+  Fix: To stay on v4, set "@expressots/core": "npm:@expressots/compat@^5.0.0" in package.json, "@expressots/adapter-express" and "@expressots/shared" to "^5.0.0", and install (with npm: npm install @expressots/core@npm:@expressots/compat@5). To move to v5, run npx expressots upgrade.
   Code: EXP1012
 ```
 
@@ -58,6 +58,12 @@ void bootstrap(App); // EXP1012
         "@expressots/shared": "^5.0.0"
     }
 }
+```
+
+Then install. With npm, use this command, because a plain `npm install` keeps the installed `@expressots/core` 5:
+
+```bash
+npm install @expressots/core@npm:@expressots/compat@5
 ```
 
 **To move to the v5 API**, use `@expressots/cli` 5. `npx expressots` runs the version your project has, and only version 5 writes for 5.0, so install that first:
