@@ -42,18 +42,47 @@ If no lockfile is present, `add` falls back to `npm`.
 
 ```bash
 # Install the latest version
-expressots add @expressots/provider-jwt
+expressots add jsonwebtoken
 
 # Install a specific version range
-expressots add @expressots/provider-jwt --version "^5.0.0"
+expressots add jsonwebtoken --version "^9.0.2"
 
 # Install as a dev dependency
-expressots add @expressots/provider-fake-mailer --dev
+expressots add @types/jsonwebtoken --dev
 ```
 
-:::tip Watch for the provider App Store
-The provider catalogue is curated at [`expressots/providers`](https://github.com/expressots/providers). `expressots add` works with any npm package, but ExpressoTS-aware providers ship with idiomatic `@provide()` bindings and DI tokens.
-:::
+ExpressoTS has no package for JWT. In v5, write a class that implements `Authenticator`:
+
+```ts title="src/auth/jwt.authenticator.ts"
+import { inject, provideSingleton, type Authenticator, type Identity } from "@expressots/core";
+import jwt from "jsonwebtoken";
+import { ENV } from "../env"; // its schema has JWT_SECRET: z.string().min(32)
+
+export interface Account {
+  id: string;
+}
+
+@provideSingleton()
+export class JwtAuthenticator implements Authenticator<Account> {
+  private readonly secret = inject(ENV).JWT_SECRET;
+
+  authenticate(request: Request): Identity<Account> | undefined {
+    const header = request.headers.get("authorization");
+    if (!header?.startsWith("Bearer ")) return undefined;
+    try {
+      const { sub } = jwt.verify(header.slice(7), this.secret, {
+        algorithms: ["HS256"],
+        audience: "access",
+      }) as jwt.JwtPayload;
+      return sub ? { details: { id: sub } } : undefined;
+    } catch {
+      return undefined; // no caller: a guarded route answers 401
+    }
+  }
+}
+```
+
+Pass it to `createApp()` as `authenticate: JwtAuthenticator`. See [Guards and the principal](../framework/guards.mdx#who-is-calling) and [Environment variables](../framework/environment.mdx#in-a-class). The example [02-jwt-authentication](https://github.com/expressots/expressots/tree/main/examples/02-jwt-authentication) is a complete application, which also signs the tokens.
 
 ## remove
 
@@ -66,7 +95,7 @@ expressots remove <provider>
 Like `add`, the CLI uses the package manager detected from your lockfile.
 
 ```bash
-expressots remove @expressots/provider-jwt
+expressots remove jsonwebtoken
 ```
 
 ## create

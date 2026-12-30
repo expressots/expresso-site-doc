@@ -95,7 +95,7 @@ v4's API goes on in 5.0 as [`@expressots/compat`](../compat/index.mdx). If you k
 | `IBootstrap`, `IShutdown` | `Bootstrap`, `Shutdown`: the same `bootstrap()` and `shutdown()` |
 | `AppError(message, status)`, `StatusCode` | The same |
 | Express middleware | micro middleware [`(request, ctx, next)`](./middleware.mdx#write-your-own) |
-| `process.env`, `loadEnvSync()` | [`defineEnv()`](./environment.mdx), checked and typed |
+| `process.env`, `loadEnvSync()` | [`defineEnv()`](./environment.mdx), checked and typed. It reads no file: `expressots dev` and Bun read `.env`, and `node` needs [`--env-file-if-exists=.env`](./environment.mdx#where-the-variables-come-from) |
 | `this.Middleware.logger()` | [`requestLog()`](./middleware.mdx#request-log) |
 | helmet and CORS, from a middleware preset | [`secureHeaders()` and `cors({ origin })`](./middleware.mdx) |
 | `createTestApp(App)` | [`createTestApp(app)`](./testing.mdx) |
