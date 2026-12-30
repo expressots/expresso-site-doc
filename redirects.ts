@@ -67,6 +67,10 @@ export const redirects: Record<string, string> = {
     "/docs/prologue/intro": "/docs/intro",
     "/docs/category/features-1": "/docs/category/studio-features",
     "/docs/cli/architecture": "/docs/cli/templates",
+
+    // 3.0.0 has no page of its own at its root. The page written here answers
+    // the address with a slash too.
+    "/docs/3.0.0": "/docs/3.0.0/prologue/intro",
 };
 
 /**
