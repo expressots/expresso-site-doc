@@ -114,7 +114,7 @@ export class App extends AppExpress {
 | ------------------------------ | -------------------- | ---------------------------------------------------------------------------- |
 | `EXPRESSOTS_STUDIO`            | `(unset)`            | Set to `false` to force-disable the agent even in development.               |
 | `EXPRESSOTS_STUDIO_PORT`       | `3334`               | WebSocket port the agent listens on. Must match the UI's agent port. See [Two applications on one machine](../cli/studio.mdx#two-applications-on-one-machine). |
-| `EXPRESSOTS_STUDIO_DB`         | `.studio/studio.db`  | Path to the SQLite recording file. The agent keeps `.studio/` out of git.     |
+| `EXPRESSOTS_STUDIO_DB`         | `.studio/studio.db`  | Path to the SQLite recording file. [Two applications in one folder](#two-applications-in-one-folder) need one each. The agent keeps `.studio/` out of git.     |
 | `EXPRESSOTS_STUDIO_DEBUG`      | `(unset)`            | Set to `true` to print verbose `[Studio] ...` startup logs.                  |
 | `EXPRESSOTS_STUDIO_HOST`       | `127.0.0.1`          | Interface the agent binds to. Any other value makes a token mandatory.       |
 | `EXPRESSOTS_STUDIO_TOKEN`      | `(unset)`            | Token a client must present to connect. Optional on `127.0.0.1`.             |
@@ -194,7 +194,7 @@ npx expressots-studio [command] [options]
 | `-p, --port <port>`           | `3333`               | UI port.                                   |
 | `-a, --agent-port <port>`     | `3334`               | Agent WebSocket port.                      |
 | `-d, --db-path <path>`        | `.studio/studio.db`  | Path to the SQLite recording.              |
-| `--src <path>`                | `./src`              | Source directory to scan.                  |
+| `--src <path>`                | `./src`              | No effect: Studio takes the routes from the running application. |
 | `--no-browser`                | (browser opens)      | Don't open the browser automatically.      |
 | `--standalone`                | `false`              | Run in standalone mode (starts own agent). |
 
@@ -233,7 +233,7 @@ The agent writes a SQLite file and a security cache under `.studio/`, and a `.gi
 
 ### "EADDRINUSE" on the agent port
 
-The agent retries the port a few times. Then the log says once which port is taken, and the application runs on without Studio: its requests are not recorded or traced. Either stop the other process or change the port:
+If the Studio port is taken, such as by a second application on the machine, the application starts at once without Studio, and one line says so. Its requests are not recorded or traced. Either stop the other process, or set `EXPRESSOTS_STUDIO_PORT`, or the Studio port given in the code, to a free port:
 
 ```bash
 EXPRESSOTS_STUDIO_PORT=3344 npm run dev
@@ -244,6 +244,10 @@ EXPRESSOTS_STUDIO_PORT=3344 npm run dev
 ```bash
 npx expressots-studio --agent-port 3344
 ```
+
+### Nothing is recorded: two applications in one folder {#two-applications-in-one-folder}
+
+Two applications in one folder share the database of recorded requests. While another program locks it, the application answers as always, but nothing is recorded, and Studio says which file is locked. Close the other program, or set `EXPRESSOTS_STUDIO_DB`, or the `dbPath` given in the code, to a file of its own for each application.
 
 ### Peer dependency warning
 
