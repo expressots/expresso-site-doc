@@ -1,0 +1,217 @@
+---
+sidebar_position: 2.1
+title: Check
+description: expressots check builds the application without starting it, so a module, route or dependency that does not resolve is found.
+---
+
+# Check
+
+`expressots check` answers one question: does the application's wiring hold? It builds the application without starting it, so a module, route or dependency that does not resolve is found. No provider's `bootstrap()` runs: a wrong secret or an unreachable database passes. Start the application to find those.
+
+No port is opened, so it is safe next to a running dev server, and it is quick enough for a pre-commit hook or a CI step.
+
+```bash
+expressots check
+```
+
+```text
+✔ Check passed in 227 ms: 4 modules, 5 controllers, 9 routes (1 public), 9 providers.
+```
+
+The number of public routes is there to be read: on each, no guard runs, whether it is marked `public: true` or not. A marked route with a guard of its own is not counted.
+
+In a new v5 project, `npm test` runs `check` first and then the tests. `npm test` also builds and starts the application, so it needs what the application needs to start, such as a database. `check` alone does not.
+
+When something cannot be resolved, the framework's own error is printed, with what to change:
+
+```text
+Check failed: ListUsersUseCase needs UserRepository.
+  Requested by: ListUsersUseCase
+  Dependency chain: UserController --> ListUsersUseCase --> UserRepository
+  Why: nothing provides it.
+  Fix: Mark a class that is not abstract with @provideSingleton(), or list { provide: UserRepository, useClass or useValue } in a module.
+  Code: EXP1001
+```
+
+The code at the end has its own page: see [Framework codes](../errors/index.mdx#framework-codes).
+
+## Exit status
+
+| Status | Meaning                                                   |
+| ------ | --------------------------------------------------------- |
+| `0`    | The wiring holds.                                         |
+| `1`    | It does not, or the check could not be run or timed out.  |
+
+## Before it loads the application {#node-and-packages}
+
+`check` fails, and names the command that helps, when:
+
+- **Node.js is older than `engines` in `package.json` asks for.** A project with Studio, as `new` writes it, needs 22.15.0 or later.
+- **Packages are missing,** because nothing was installed yet.
+
+```text
+Check failed: Node.js 20.18.0 is too old for this project, which needs 22.15.0 or later.
+  Why: "engines" in package.json asks for >=22.15.0. The script "dev" in package.json uses --env-file-if-exists, which this Node.js refuses.
+  Fix: install a newer one, for example: nvm install 22
+```
+
+## Options
+
+| Option            | Default | What it does                                                                                           |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `--json`          | off     | Print the result as one JSON object and nothing else.                                                  |
+| `--timeout <n>`   | `60`    | Seconds to wait for the application. A check that runs out of time stops the application and fails.    |
+| `--runtime`, `-r` | auto    | `node` or `bun`. Bun is chosen when the project uses it and it is installed. `EXPRESSOTS_RUNTIME` also sets it. |
+| `--app <file>`    | `src/app.ts` | v5 projects: the file that exports the application. |
+
+## What it does in a v5 project {#v5-preview-applications}
+
+`check` does not run `main.ts`. It loads `src/app.ts`, the file that calls `createApp()`, and reads the application it exports. `createApp()` validates the wiring when it is called, so loading it is the check.
+
+- Nothing listens, Studio does not start, and no provider's `bootstrap()` runs. The check needs no database in CI.
+- The file must export the application, for example `export const app = createApp(...)`. `--app <file>` names another file. A file that exports none, or two, is refused with a message saying which.
+- Code at the top level of that file and of what it imports runs, as it does for `dev`.
+- It reads the project's `.env`, the one beside `expressots.config.ts`, as [`dev`](./running.mdx#env-files) does. A variable already set in the shell wins. With Bun, run from the project folder, Bun also reads `.env.local` and its mode-specific files.
+- An application that calls [`defineEnv()`](../framework/environment.mdx) needs its variables here too: a missing or wrong one fails the check with [EXP4008](../errors/codes/exp4008.mdx). In CI, set a value for each one with no default.
+- The CLI loads the file with the project's `tsx`, or with Bun and `--runtime bun`.
+
+### Wiring mistakes
+
+`createApp()` lets some mistakes pass, and only a request would show them. `check` finds these, and names the class, route or token, the file, the reason and the fix.
+
+| It fails for | Code |
+| --- | --- |
+| A listed class with routes and no `@controller()` | [EXP1016](../errors/codes/exp1016.mdx) |
+| A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | [EXP1016](../errors/codes/exp1016.mdx) |
+| A constructor that asks for something: v5 gives it `undefined`. Use [`inject()`](../framework/application.mdx) | [EXP1002](../errors/codes/exp1002.mdx) |
+| A handler that no request can call: `static`, `#private` or a getter | [EXP1016](../errors/codes/exp1016.mdx) |
+| A handler that changes a field of its controller, which is frozen | [EXP1010](../errors/codes/exp1010.mdx) |
+| A `status` of a route that is not from 200 to 599, a path with `{id}` in place of `:id`, a `params` schema with a field that the path does not have, a `body` schema on a `GET` | [EXP4006](../errors/codes/exp4006.mdx#found-by-check) |
+| `@expressots/compat` installed in the place of `@expressots/core`, as an install can leave it after [an upgrade](./upgrade.mdx#which-core-the-project-gets). The message has the command that corrects it | [EXP4022](../errors/codes/exp4022.mdx) |
+| `@expressots/compat` installed under the name `@expressots/micro`, as `upgrade --write` of the CLI of 4.6 left it. The message has the command that corrects it | [EXP4022](../errors/codes/exp4022.mdx) |
+
+| It passes with a warning for | Code |
+| --- | --- |
+| A controller that no module lists, also when no file imports it: its routes answer 404 | [EXP4002](../errors/codes/exp4002.mdx) |
+| A class with `@onEvent()` that no module lists: it hears no event | [EXP4002](../errors/codes/exp4002.mdx) |
+| A method that nothing calls, because its name is nearly `bootstrap()` or `shutdown()`, or NestJS's `onModuleInit()` | [EXP1016](../errors/codes/exp1016.mdx) |
+| One parameter twice in a path | [EXP4006](../errors/codes/exp4006.mdx#found-by-check) |
+| A controller without a route, a factory that gives a promise, a key that no provider has | [EXP1016](../errors/codes/exp1016.mdx) |
+| Routes that change data and have no guard, when the application has `authenticate` | none |
+
+An unlisted controller passes because the project may hold another application. Test files and controllers still on v4 are left out.
+
+### Habits from NestJS, Express and v4 {#habits}
+
+When the application does not start because of a name or a form that v5 does not have, `check` says where it comes from and writes the v5 way:
+
+```text
+Check failed: @expressots/core has no Injectable.
+  Requested by: src/health.controller.ts:2
+  Why: It is a name of NestJS or of ExpressoTS v4.
+  Fix: Write @provideSingleton() above the class, with provideSingleton from "@expressots/core".
+```
+
+- **It knows** the usual names of NestJS and v4 that are imported from `@expressots/core`, decorators on a parameter such as `@Body()`, `createModule({ controllers })` in place of a list, a function in `guards`, and `@onEvent()` above a method.
+- **It does not know** every name of another framework, and it looks only when the application does not start. For the rest it prints the error as it is.
+- **[`expressots dev`](./running.mdx#dev) prints the plain error,** such as `TypeError: (0 , import_core.Injectable) is not a function`. Run `expressots check` to have it explained.
+
+### What it does not find
+
+`check` sends no request and runs no `bootstrap()`. It does not find a handler that throws, one written as Express's `(req, res)`, a guard that lets the wrong caller in, or a service that cannot be reached. Tests and a start do.
+
+## JSON output
+
+With `--json` the only thing written to standard output is the result.
+
+```bash
+expressots check --json
+```
+
+```json
+{ "ok": true, "modules": 3, "controllers": 3, "routes": 7, "public": 1, "providers": 9, "durationMs": 405 }
+```
+
+A v4 project has no `modules` and `public`. A failure carries the framework's error in parts, here shortened:
+
+```json
+{
+    "ok": false,
+    "error": {
+        "name": "FrameworkError",
+        "code": "EXP1001",
+        "summary": "ListUsersUseCase needs UserRepository.",
+        "requestedBy": "ListUsersUseCase",
+        "why": "nothing provides it.",
+        "fix": "Mark a class that is not abstract with @provideSingleton(), or list { provide: UserRepository, useClass or useValue } in a module.",
+        "message": "ListUsersUseCase needs UserRepository.\n  Requested by: ListUsersUseCase\n  Fix: ...\n  Code: EXP1001"
+    }
+}
+```
+
+### Warnings in `--json`
+
+The framework's [development warnings](../errors/index.mdx#framework-codes) are in the object too, under `warnings`:
+
+```json
+{ "ok": true, "warnings": [{ "code": "EXP3001", "summary": "…", "why": "…", "fix": "…" }] }
+```
+
+A warning does not fail the check: the exit status stays 0. A controller that no module lists is there with its `name`, `file` and `line`. Without `--json`, warnings are printed as text.
+
+`NODE_ENV=production` and `EXPRESSOTS_DEV_WARNINGS=off` turn off the development warnings, but not `EXP4002`, nor `EXP4011`, `EXP4012`, `EXP4014`, `EXP4017` and `EXP4021` in a v4 project. A warning of a v4 project that has no code is only in the text.
+
+## v4 projects
+
+A v4 project has `npm:@expressots/compat@…` under `@expressots/core` in its `package.json`, or `@expressots/adapter-express`. There, `check` runs `src/main.ts` and stops before the port:
+
+```text
+Check passed: 4 controllers, 11 routes and 9 providers resolved. No port was opened.
+```
+
+### Packages of 5.0
+
+A v4 project on 5.0 sets these packages, and `@expressots/studio` and `@expressots/studio-agent` where it has them:
+
+```json title="package.json"
+"@expressots/core": "npm:@expressots/compat@^5.0.0",
+"@expressots/adapter-express": "^5.0.0",
+"@expressots/shared": "^5.0.0",
+"@expressots/cli": "^5.0.0"
+```
+
+- **[EXP1012](../errors/codes/exp1012.mdx):** the line for core has no `npm:@expressots/compat`, so it is v5's core. With npm, where `@expressots/core` 5 is already installed, run `npm install @expressots/core@npm:@expressots/compat@5`: a plain `npm install` keeps it.
+- **[EXP4018](../errors/codes/exp4018.mdx):** the adapter is older than 5.
+
+### Custom scopes
+
+5.0 refuses custom scopes, and an application with one does not start, so `check` fails with [EXP4013](../errors/codes/exp4013.mdx). On 4.6 it passes with a warning, so you can correct them before you update. It names each class whose scope the source shows, with its file: `@provideInScope()`, `@Provider({ scope })`, `bind(…).inScope()`, and a scope that a module or `ProviderManager` gives.
+
+Use `@provideSingleton()`, and pass the id of the tenant or user in each call: see [the example](../prologue/upgrade_to_v5.mdx#custom-scopes-stop-the-start).
+
+### What runs and what does not
+
+A check run does what a start does before it listens: `globalConfiguration()`, `configureServices()` and the building of the container all run, so a mistake in any of them is found. `postServerInitialization()` and the providers' `bootstrap()` do not run, because the server never listens.
+
+Code that runs when the entry file is imported also runs. If the application connects to a database at import time, the check does too.
+
+Applications built with `micro()` or `createMicroAPI()` are supported: their routes are registered and the check stops before the port.
+
+## A project on v4 and v5
+
+After [`expressots upgrade --write`](./upgrade.mdx#while-a-module-stays-on-v4) moved only some modules, `check` checks both halves in one run: v5's from `src/app.ts`, and v4's from `src/main.ts`, which stops at `getRequestListener()`, before a port opens.
+
+```text
+✔ Check of the v5 half passed in 396 ms: 2 modules, 2 controllers, 4 routes (0 public), 2 providers.
+✔ Check of the v4 half passed in 549 ms: 1 controller, 1 route, 2 providers.
+```
+
+- The exit status is 1 if either half fails, and the message says which.
+- With `--json`, `ok` is both and the counts are v5's. `v4` has the outcome of v4's half: `ok`, `controllers`, `routes`, `providers` and `warnings`. On a failure, `error.half` is `"v4"`, `"v5"` or `"both"`.
+- While `src/app.ts` does not load, because of the v5 half or of a file that both load, v4's half is not run: `v4.error.name` is `NotChecked`.
+- A `main.ts` that does not call `getRequestListener()` itself is not run either. `check` then says that the v4 half is not covered.
+- If `main.ts` has the call but does not get to it, because it stands under a condition, the v4 half fails and the message says so. Call `getRequestListener()` in every run.
+
+## Requirements
+
+A v4 project needs `@expressots/core` and `@expressots/adapter-express` 4.4.0 or later. On an older version the command says so and exits with status 1.

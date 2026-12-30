@@ -1,0 +1,118 @@
+---
+sidebar_position: 1
+title: Overview
+description: How ExpressoTS 5 works, a complete application in one file, what it needs, and the v5 name of each v4 name.
+---
+
+# Overview
+
+New here? [Create a project](../intro.mdx) first. This page says how the framework works.
+
+## How it works
+
+- **An application is data.** `createApp()` takes modules and options. Its routes, providers and who needs whom are plain values, and `app.describe()` lists them for tools, Studio and agents.
+- **A module lists controllers and event handlers.** A class with `@provideSingleton()` needs no list: `inject(ThatClass)` finds it.
+- **A handler receives one object** with `body`, `params`, `query`, `headers`, `cookies`, `request`, `principal` and `env`. Each part is checked against the route's schema and typed by it.
+- **Guards in a route's options type the caller.** Reading the principal on a route without a guard does not compile.
+- **Wiring mistakes stop the start** with a code and a fix, before a port opens. [`expressots check`](../cli/check.mdx) finds them without a start.
+- **Decorators are the standard ones**, which TypeScript compiles by default. There is no `reflect-metadata`.
+
+## A complete application
+
+```ts title="src/main.ts"
+import {
+  GET, controller, createApp, createModule, inject, provideSingleton,
+  type Input,
+} from "@expressots/core";
+import { serve } from "@expressots/micro/node";
+import { z } from "zod";
+
+@provideSingleton()
+class GreetUseCase {
+  execute(name: string): string {
+    return `Hello, ${name}`;
+  }
+}
+
+const Hello = { params: z.object({ name: z.string().min(1) }) };
+
+@controller("/hello")
+class HelloController {
+  private readonly greet = inject(GreetUseCase);
+
+  @GET("/:name", Hello)
+  hello({ params }: Input<typeof Hello>): { text: string } {
+    return { text: this.greet.execute(params.name) };
+  }
+}
+
+const app = createApp([createModule([HelloController])], { prefix: "/api" });
+serve(app, { port: 3000 });
+```
+
+`GET /api/hello/Ada` answers `{"text":"Hello, Ada"}`. `Input<typeof Hello>` is [the handler's type](./routes.mdx#the-handlers-type), made from the route's options. This application has no guards, so its route is open to everyone. The project that `expressots new` writes asks for a caller on every route.
+
+## Requirements
+
+- **Node.js 22 or later** for the packages. The starter, which has Studio, needs 22.15 or later.
+- **TypeScript 5.0 or later.** Leave `experimentalDecorators` off in a new project.
+- **Two packages:** `@expressots/core` and `@expressots/micro`, the server. For schemas, any [Standard Schema](https://standardschema.dev) library works, such as zod, valibot or arktype.
+
+Without `NODE_ENV`, an application runs as production: general error texts, logs in JSON, no Studio. The `dev` script of a new project sets `development`.
+
+## Names
+
+What you call is camelCase: `createModule`, `requireAuth()`, `@onEvent`. Types are PascalCase with no `I` prefix: `Guard`, `EventHandler`, `Bootstrap`. HTTP methods are spelled as HTTP spells them, `@GET` to `@DELETE`.
+
+## Workers
+
+The `src/` of a new project runs on Cloudflare Workers as it is, without `nodejs_compat`. Add `worker.ts` and `wrangler.toml` from the [starter's README](https://github.com/expressots/expressots/blob/main/templates/starter/README.md#on-cloudflare-workers), then:
+
+```bash
+cp .env .dev.vars       # wrangler's .env; never commit it
+npx wrangler dev        # http://localhost:8787/api, with Node.js 22 or later
+```
+
+- **`worker.ts`** gives `src/env.ts` the Worker's bindings, then imports the application. A missing or short variable stops the start with [EXP4008](../errors/codes/exp4008.mdx).
+- **Do not import `@expressots/micro/node`** (`serve()`, `rateLimit()`) in what `src/app.ts` loads.
+- **Memory is not shared** between a Worker's instances: keep data in D1 or KV.
+
+## From v4 to v5
+
+v4's API goes on in 5.0 as [`@expressots/compat`](../compat/index.mdx). If you know it, these are the v5 names:
+
+| v4 | v5 |
+| -- | -- |
+| `class App extends AppExpress`, `bootstrap(App)` | `createApp([modules], options)`, then `serve(app)` |
+| `CreateModule([...])` | `createModule([...])`: controllers, event handlers and values |
+| `@provide(X)`, `@provideSingleton(X)`, `@provideTransient(X)` | The same, with no argument: `@provide()`. Still no module lists them |
+| `@controller("/users")`, `@Get`, `@Post` | `@controller("/users")`, `@GET`, `@POST` |
+| `constructor(@inject(X) private x: X)` | `private readonly x = inject(X)` |
+| `@body()`, `@param()`, `@query()`, `@headers()`, `@cookies()`, `@validatedBody(schema)` | The route's options and the handler's one object |
+| `@UseGuards`, `@RequireRoles`, `@principal()` | `guards` in the route's options: `requireAuth()`, `requireRoles()`; `principal` in the handler's object, typed |
+| `@UseInterceptors` | `interceptors` in options |
+| `@OnEvent(E)` with `IEventHandler` | `@onEvent(E)` with `EventHandler`, listed in a module |
+| `IBootstrap`, `IShutdown` | `Bootstrap`, `Shutdown`: the same `bootstrap()` and `shutdown()` |
+| `AppError(message, status)`, `StatusCode` | The same |
+| Express middleware | micro middleware [`(request, ctx, next)`](./middleware.mdx#write-your-own) |
+| `process.env`, `loadEnvSync()` | [`defineEnv()`](./environment.mdx), checked and typed |
+| `this.Middleware.logger()` | [`requestLog()`](./middleware.mdx#request-log) |
+| helmet and CORS, from a middleware preset | [`secureHeaders()` and `cors({ origin })`](./middleware.mdx) |
+| `createTestApp(App)` | [`createTestApp(app)`](./testing.mdx) |
+
+[`expressots upgrade`](../cli/upgrade.mdx) shows what a v4 project becomes and what blocks it, and with `--write` moves the modules that are ready. See [Migrate to v5](../prologue/migrate-to-v5.mdx).
+
+v5 has no counterpart yet for v4's permission, attribute-based and conditional guards.
+
+## Read on
+
+- [The application](./application.mdx): modules, providers, the container and the life cycle.
+- [Environment variables](./environment.mdx): checked and typed when the application loads.
+- [Routes](./routes.mdx): controllers, schemas, the handler's object and the validation error.
+- [Guards and the principal](./guards.mdx).
+- [Sign in with Google, GitHub and OpenID Connect](./sign-in.mdx).
+- [Interceptors and events](./interceptors-events.mdx).
+- [Middleware](./middleware.mdx): CORS, security headers, a rate limit, a request log, and the logs in production.
+- [Testing](./testing.mdx).
+- [Migrate to v5](../prologue/migrate-to-v5.mdx): `expressots upgrade`, and the fix of each finding.
+- [Move from v4 route by route](../prologue/beside-v4.mdx): a v4 application behind a v5 one, on one port.

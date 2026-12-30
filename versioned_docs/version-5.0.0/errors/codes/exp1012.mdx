@@ -1,0 +1,80 @@
+---
+title: "EXP1012: A v4 name without v4's package"
+description: "ExpressoTS framework code EXP1012: a v4 name without v4's package. What it means and how to fix it."
+---
+
+# EXP1012: A v4 name without v4's package
+
+Raised as an error, in every environment. The application does not start. New in 5.0.
+
+From 5.0, `@expressots/core` is the v5 API. The v4 API has a package of its own, `@expressots/compat`, which a v4 project installs under the name `@expressots/core`. This project uses a name of v4, and its `@expressots/core` is v5.
+
+```text
+bootstrap() is ExpressoTS v4's, and this is @expressots/core 5.
+  Fix: To stay on v4, set "@expressots/core": "npm:@expressots/compat@^5.0.0" in package.json, "@expressots/adapter-express" and "@expressots/shared" to "^5.0.0", and install (with npm: npm install @expressots/core@npm:@expressots/compat@5). To move to v5, run npx expressots upgrade.
+  Code: EXP1012
+```
+
+`CreateModule()`, `loadEnvSync()` and `new AppContainer()` say the same. The compiler shows this fix too, as the type of `this` that the call would need.
+
+`@expressots/adapter-express` belongs to v4. Beside core 5, it stops the start as well:
+
+```text
+@expressots/adapter-express is ExpressoTS v4's, and @expressots/core here is not @expressots/compat 5.
+```
+
+In an ES module, Node may stop first, because core 5 has no export named `EXP1012_core_is_not_v4`. The fix is the same.
+
+## Example
+
+A v4 application, with this in its `package.json`:
+
+```json title="package.json"
+{
+    "dependencies": {
+        "@expressots/adapter-express": "^5.0.0",
+        "@expressots/core": "^5.0.0",
+        "@expressots/shared": "^5.0.0"
+    }
+}
+```
+
+```typescript title="src/main.ts"
+import { bootstrap } from "@expressots/core";
+import { App } from "./app";
+
+void bootstrap(App); // EXP1012
+```
+
+## Fix
+
+**To stay on the v4 API**, install `@expressots/compat` under core's name. Your imports stay as they are:
+
+```json title="package.json"
+{
+    "dependencies": {
+        "@expressots/adapter-express": "^5.0.0",
+        "@expressots/core": "npm:@expressots/compat@^5.0.0",
+        "@expressots/shared": "^5.0.0"
+    }
+}
+```
+
+Then install. With npm, use this command, because a plain `npm install` keeps the installed `@expressots/core` 5:
+
+```bash
+npm install @expressots/core@npm:@expressots/compat@5
+```
+
+**To move to the v5 API**, use `@expressots/cli` 5. `npx expressots` runs the version your project has, and only version 5 writes for 5.0, so install that first:
+
+```bash
+npm install --save-dev "@expressots/cli@^5.0.0"
+npx expressots upgrade           # reports what would change; writes nothing
+```
+
+[Upgrade from 4.x to 5.0](../../prologue/upgrade_to_v5.mdx) compares the two.
+
+[`expressots check`](../../cli/check.mdx) fails with this code too, before the application is started.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

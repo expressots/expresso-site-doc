@@ -1,0 +1,39 @@
+---
+sidebar_position: 12
+title: Templates
+description: The starter of v5, the templates of v4, and where the CLI takes them from.
+---
+
+# Templates
+
+`expressots new` and `expressots create` copy a template. v5 has one starter.
+
+| Template | Command | What it is |
+| --- | --- | --- |
+| v5 starter | `expressots new my-api` | An application on the v5 API, with guards, an event, tests and Studio. |
+| `application` | `expressots new my-api -p npm --compat` | v4's API on Express, with a [middleware preset](./new.mdx#presets). |
+| `application` with events | `expressots new my-api -p npm --compat -e` | The same, with an event and its handler. |
+| `micro` | `expressots new my-svc -p npm --compat -t micro` | One file and no DI container, on Node.js or [Cloudflare Workers](./new.mdx#deployment-targets). |
+| `provider` | `expressots create my-provider` | A [provider package](./providers.mdx#create) to publish on npm. |
+
+[`new`](./new.mdx) describes the files and the options.
+
+## Where they come from
+
+The templates are developed in the folder [`templates/`](https://github.com/expressots/expressots/tree/main/templates) of the framework's repository. Each release copies them to [`expressots/templates`](https://github.com/expressots/templates) and gives them the tag of its version. The CLI downloads the tag of its own version, so a project gets the packages its template was tested with.
+
+To use a template of your own, copy a project, or a folder with [degit](https://github.com/Rich-Harris/degit):
+
+```bash
+npx degit your-org/your-template my-api
+```
+
+## Other files the CLI writes
+
+[`generate`](./generate.mdx), [`containerize`](./containerize.mdx), [`cicd`](./cicd.mdx) and [`migrate`](./migrate.mdx) write their files themselves, without a template and without the network. Edit what they write: it is your own.
+
+The command `expressots templates` is gone. Remove it from your scripts.
+
+## Change a template
+
+See [Contributing](./contributing.mdx#templates).

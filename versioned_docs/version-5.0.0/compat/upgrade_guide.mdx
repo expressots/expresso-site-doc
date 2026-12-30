@@ -1,0 +1,705 @@
+---
+sidebar_position: 4
+title: Upgrade guide (v3 to v4)
+description: Migrating from ExpressoTS 3.x to 4.x - what was removed, what replaced it, and the steps to upgrade.
+keywords: [migration, migrate, upgrade, v3, v4, AppFactory, bootstrap, breaking changes]
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+# Upgrade Guide: v3 to v4
+
+On 4.x already, and moving to 5.0? Go to [Upgrade from 4.x to 5.0](../prologue/upgrade_to_v5.mdx).
+
+Migrate an ExpressoTS 3.x application to the 4.x line (4.0.0 and later). Already on 4.5? Go to [Upgrading from 4.5 to 4.6](#upgrading-from-45-to-46). On 4.6.0? Go to [Upgrading from 4.6.0 to 4.6.1](#upgrading-from-460-to-461). On 4.6.1? Go to [Upgrading from 4.6.1 to 4.6.2](#upgrading-from-461-to-462). On 4.6.2? Go to [Upgrading from 4.6.2 to 4.6.3](#upgrading-from-462-to-463). On 4.6.3? Go to [Upgrading from 4.6.3 to 4.6.4](#upgrading-from-463-to-464).
+
+:::info
+Install the latest 4.x packages: `npm install @expressots/core@^4.6.4 @expressots/adapter-express@^4.6.4`. Without a version, npm installs 5.0.
+:::
+
+## Prerequisites
+
+| Requirement | Version |
+|-------------|---------|
+| Node.js | 20.19.0+ |
+| Current app | ExpressoTS 3.x |
+
+## Breaking changes summary
+
+Two things break when moving a v3 app to v4: a handful of public names were removed, and `.env` loading became explicit. Everything else is additive or opt-in.
+
+### Removed APIs and their replacements
+
+| Removed in v4 | Use instead |
+|---------------|-------------|
+| `AppFactory` / `AppFactory.create(App)` | `await bootstrap(App)` from `@expressots/core` |
+| `InMemoryDataProvider`, `InMemoryDataTable` | `InMemoryDBProvider` |
+| `LazyServiceIdentifer` (typo alias) | `LazyServiceIdentifier` |
+| `AppContainer#viewContainerBindings()` | `AppContainer#introspect()` or `getFormattedBindingsView()` |
+| `Logger#formatMessage()` (legacy) | The logger formats through transports; nothing to call |
+
+`AppFactory` is the one most code, and most AI coding assistants, still reach for. Since 4.3.0 the name exists again only as a compile-time tombstone: `AppFactory.create(...)` fails to compile with an error that names the replacement, and throws the same message at runtime. Projects scaffolded by the CLI ship an `AGENTS.md` with these rules, and `expressots llms` prints them for the installed version.
+
+**v3:**
+
+```ts
+import { AppFactory } from "@expressots/core";
+import { App } from "./app";
+
+AppFactory.create(App).then((app) => app.listen(3000));
+```
+
+**v4:**
+
+```ts
+import { bootstrap } from "@expressots/core";
+import { App } from "./app";
+
+void bootstrap(App); // App extends AppExpress; port from PORT or 3000
+```
+
+### `.env` files are now opt-in (ADR-001)
+
+In v3.x the framework called `dotenv.config()` automatically. In v4 you opt in by passing `envFileConfig` to `bootstrap()`. This was changed because containerised deployments (Docker, Kubernetes, serverless) inject env vars via `process.env` and a missing `.env` file used to trip alarms in production.
+
+**v3.x (implicit):**
+
+```ts
+import { AppFactory } from "@expressots/core";
+import { App } from "./app";
+
+AppFactory.create(App).then((app) => app.listen(3000));
+// .env was always loaded
+```
+
+**v4 (explicit):**
+
+```ts
+import { bootstrap } from "@expressots/core";
+import { App } from "./app";
+
+await bootstrap(App, {
+  envFileConfig: {
+    files: { development: ".env", production: ".env.prod" },
+    autoCreateTemplate: true,
+  },
+});
+```
+
+If you do **nothing**, v4 will silently skip `.env` loading and rely on `process.env` only. CI environments are auto-detected (GitHub Actions, GitLab CI, Jenkins, generic `CI=true`).
+
+> **Recommended alternative:** call `loadEnvSync()` (also from `@expressots/core`) in a file of its own, `src/env.ts`, and import that file first in `src/main.ts`. This is what the `application` and `application-with-events` templates do. It loads `.env`, `.env.local`, `.env.${NODE_ENV}.local` and `.env.${NODE_ENV}` (the last file that sets a variable wins) before any other file runs, with no extra `bootstrap()` config to remember:
+>
+> ```typescript title="src/env.ts"
+> import { loadEnvSync } from "@expressots/core";
+>
+> loadEnvSync();
+> ```
+>
+> ```typescript title="src/main.ts"
+> import "./env"; // stays first, with the empty line
+>
+> import { bootstrap } from "@expressots/core";
+> import { App } from "./app";
+>
+> void bootstrap(App);
+> ```
+>
+> Use `envFileConfig` only when you need bootstrap-time validation (`required`, `validateValues`) or `autoCreateTemplate`.
+
+For the full rationale see ADR-001 in [`expressots/packages/core/src/application/.docs/decision-log.md`](https://github.com/expressots/expressots/blob/4.x/packages/core/src/application/.docs/decision-log.md).
+
+## New in v4.0.0 (non-breaking)
+
+Nothing in this section requires code changes. These are additive features you can adopt incrementally after the upgrade.
+
+### Studio is part of v4.0.0
+
+`@expressots/studio` and `@expressots/studio-agent` ship alongside `@expressots/core` in the v4.0.0 release. Install both as **dev dependencies**:
+
+```bash
+npm install -D @expressots/studio@^4.6.4 @expressots/studio-agent@^4.6.4
+```
+
+The agent auto-activates when `NODE_ENV=development` and the package is installed; no `app.ts` changes are needed. Production deployments pay zero runtime cost. See the [Studio section](../studio/overview.mdx) for the full tour, including supply-chain and runtime posture security analysis.
+
+### Interceptors, events, lazy loading, content negotiation, advanced authorization
+
+These are all new in v4.0.0. None of them require changes to a v3 app; you opt in when you want them. See the dedicated pages under **Features** and **Guides**.
+
+## Step 1: Update Dependencies
+
+Update your `package.json` dependencies to the latest 4.x versions:
+
+```json
+{
+    "dependencies": {
+        "@expressots/core": "^4.3.0",
+        "@expressots/adapter-express": "^4.3.0",
+        "@expressots/shared": "^4.3.0"
+    },
+    "devDependencies": {
+        "@expressots/cli": "^4.3.0"
+    }
+}
+```
+
+Then run:
+
+<Tabs>
+<TabItem value="npm" label="npm">
+
+```bash
+npm install
+```
+
+</TabItem>
+<TabItem value="yarn" label="yarn">
+
+```bash
+yarn install
+```
+
+</TabItem>
+<TabItem value="pnpm" label="pnpm">
+
+```bash
+pnpm install
+```
+
+</TabItem>
+</Tabs>
+
+## Step 2: Update Node.js Version
+
+Ensure your Node.js version is 20.19.0 or higher:
+
+```bash
+node --version
+```
+
+## Step 3: Application Changes
+
+### Bootstrap (required)
+
+Replace `AppFactory.create()` with `bootstrap()`. It builds the container, runs the `AppExpress` lifecycle hooks, starts the server, and wires graceful shutdown; there is no separate `listen()` call.
+
+**Before (v3):**
+
+```ts
+import { AppFactory } from "@expressots/core";
+import { App } from "./app";
+
+AppFactory.create(App).then((app) => app.listen(3000));
+```
+
+**After (v4):**
+
+```ts
+import { bootstrap } from "@expressots/core";
+import { App } from "./app";
+
+await bootstrap(App);
+
+// Or with options
+await bootstrap(App, {
+    port: 4000,
+    appName: "My API",
+    appVersion: "1.0.0",
+});
+```
+
+### Application class (no changes)
+
+The `AppExpress` lifecycle keeps its v3 shape: `configContainer()`, `globalConfiguration()`, `configureServices()`, `postServerInitialization()`, `serverShutdown()`. Controllers, providers, modules and decorators are unchanged.
+
+## Step 4: New Features (Optional)
+
+### Interceptors
+
+Register the built-in interceptors you use in `configureServices()`, and add them to your routes. These two measure a route without guards. See [Built-in interceptors](./features/interceptors.mdx#built-in-interceptors).
+
+```ts
+// app.ts
+setupInterceptorsForExpress(this.container.Container, {
+    builtIn: { performance: true, logging: true }
+});
+```
+
+```ts
+import { UseInterceptors, PerformanceInterceptor, LoggingInterceptor } from "@expressots/core";
+
+@controller("/users")
+export class UserController {
+    @Get("/")
+    @UseInterceptors(PerformanceInterceptor, LoggingInterceptor)
+    getUsers() {
+        return this.userService.findAll();
+    }
+}
+```
+
+### Event System
+
+Create type-safe events:
+
+```ts
+// events/user.events.ts
+export class UserCreatedEvent {
+    constructor(
+        public readonly userId: string,
+        public readonly email: string
+    ) {}
+}
+
+// handlers/user-created.handler.ts
+import { provide, OnEvent, IEventHandler } from "@expressots/core";
+import { UserCreatedEvent } from "../events/user.events";
+
+@provide(UserCreatedHandler)
+@OnEvent(UserCreatedEvent)
+export class UserCreatedHandler implements IEventHandler<UserCreatedEvent> {
+    handle(event: UserCreatedEvent) {
+        console.log(`User created: ${event.userId}`);
+    }
+}
+```
+
+### Testing Module
+
+Use the new testing utilities:
+
+```ts
+import { createTestApp, request } from "@expressots/core/testing";
+import { App } from "../src/app";
+
+describe("UserController", () => {
+    let testApp: Awaited<ReturnType<typeof createTestApp>>;
+
+    beforeAll(async () => {
+        testApp = await createTestApp(App, { autoCleanup: false, shutdown: true });
+    });
+
+    afterAll(() => testApp.cleanup());
+
+    test("GET /users", async () => {
+        await request(testApp)
+            .get("/users")
+            .expectStatus(200)
+            .execute();
+    });
+});
+```
+
+### Enhanced Configuration
+
+Use type-safe configuration:
+
+```ts
+import { defineConfig, Env } from "@expressots/core";
+
+export default defineConfig({
+    database: {
+        url: Env.string("DATABASE_URL", { required: true }),
+        pool: Env.number("DB_POOL_SIZE", { default: 10 }),
+    },
+});
+```
+
+## Step 5: Testing
+
+After upgrading, run your tests to ensure everything works:
+
+<Tabs>
+<TabItem value="npm" label="npm">
+
+```bash
+npm test
+```
+
+</TabItem>
+<TabItem value="yarn" label="yarn">
+
+```bash
+yarn test
+```
+
+</TabItem>
+<TabItem value="pnpm" label="pnpm">
+
+```bash
+pnpm test
+```
+
+</TabItem>
+</Tabs>
+
+## Upgrading from 4.6.3 to 4.6.4
+
+4.6.4 comes with [one security advisory](#security-advisories-for-464). Read it: for one point, updating is not enough.
+
+In `package.json`, set every one of these packages that your project has to `4.6.4`, all together, and install again: `@expressots/core`, `@expressots/adapter-express`, `@expressots/shared`, `@expressots/micro`, `@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent`. Projects pin exact versions, so `npm update` changes nothing.
+
+Before you update, start the application with the version you have and search its log for `already exists. Skipping...`. Then look at what your application uses:
+
+- **Skipped middleware runs now.** What the log names was left out until now. If you do not want it, remove the line that adds it. Three things [still run only once](./features/middleware.mdx#order-and-repeats): the very same function or instance for the same path, a second `parse()`, `security()`, `compress()`, `session()`, `logger()` or `static()`, and a second upload handler for the same path.
+- **`createProxy()` and `ServiceProxy`, paths:** a path with a `.` or `..` segment, or one that cannot be decoded, gets 400. Check that your `pathRewrite` returns a path that starts with a single `/`. [The rules](./guides/micro-api.mdx#gateway).
+- **`createProxy()` and `ServiceProxy`, redirects:** a redirect to another origin reaches the caller as the 3xx it is, also one from `http` to `https`. Set `target` to the address the service redirects to.
+- **`ServiceClient`, addresses:** it refuses an absolute URL to another origin than that of its `baseUrl`. Create a client with that `baseUrl`. Put each value into a path with `encodeURIComponent()`.
+- **`ServiceClient`, redirects:** one to another origin is followed without your headers. If the service needs them, set `baseUrl` to the address it redirects to.
+- **`ServiceClient`, failures:** a 4xx other than 408 and 429 is thrown at once. So is an answer that is not JSON, or is empty. [What is tried again](./guides/micro-api.mdx#service-client).
+- **`addValidation()` and a handler with several parameters:** when one names a schema, the others are [checked by the class-validator rules of their type](./features/validation.mdx#a-type-beside-a-named-schema). A value that breaks them gets 400; any other arrives as it was sent. This needs `class-transformer`: if the start logs [`EXP3002`](../errors/codes/exp3002.mdx), install it. `autoDetection: false` turns the check off.
+- **`createMicroAPI()`:** an `ExpressoMiddleware` given to `Middleware.add()` [runs now](./guides/micro-api.mdx#middleware-of-createmicroapi).
+- **Programs that read your XML:** a name that is not valid in XML is changed. The key `unit price` is sent as `<unit_price>`, and `2nd` as `<_2nd>`. [The rules](./features/content-negotiation.mdx#xmlformatoptions).
+- **Tests in the development container:** a new `Dockerfile.development` may come with a [`Dockerfile.development.dockerignore`](../cli/containerize.mdx#the-development-image). Then a command with another `NODE_ENV`, such as tests that read `.env.test`, does not find its file there. Give it the variables in the compose file, or remove the line. A project that has a `Dockerfile.development` gets the new file only with `--force`, which writes the other container files again too.
+
+### Security advisories for 4.6.4
+
+- v4 applications with `@expressots/core`, `@expressots/adapter-express` or `@expressots/cli` 4.0.0 to 4.6.3: update all `@expressots` packages to 4.6.4 together. **Updating is not enough for one point:** if your application uses `envFileConfig` and `expressots containerize` wrote its development image, run `expressots containerize docker development --force` and build the image again. The advisory has the steps. [GHSA-qgr8-m535-fwr2](https://github.com/expressots/expressots/security/advisories/GHSA-qgr8-m535-fwr2)
+
+## Upgrading from 4.6.2 to 4.6.3
+
+4.6.3 comes with [two security advisories](#security-advisories-for-463).
+
+In `package.json`, set every one of these packages that your project has to `4.6.3`, all together, and install again: `@expressots/core`, `@expressots/adapter-express`, `@expressots/shared`, `@expressots/micro`, `@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent`. Projects pin exact versions, so `npm update` changes nothing.
+
+Most applications need no change. Two answers to a failed validation are different:
+
+- **Validators, in production:** when a validator throws an error that has a `code`, the 400 says `Validation failed unexpectedly`, and the error is in the log. If you have an error class of your own with a `code` and want its text sent, [throw an `AppError`](./features/validation.mdx#when-a-validator-throws). Development shows the same texts as before, so test this with `NODE_ENV=production`.
+- **v5 preview:** in each error, [`field` is cut to 200 characters and `message` to 500](../framework/routes.mdx#the-validation-error). Look here if a client or a test compares longer ones.
+
+### Security advisories for 4.6.3
+
+- v4 applications with `@expressots/core` 4.0.0 to 4.6.2: update to 4.6.3. [GHSA-49gp-q2mv-27vr](https://github.com/expressots/expressots/security/advisories/GHSA-49gp-q2mv-27vr)
+- Applications with `@expressots/micro` 4.5.0 to 4.6.2, or on the v5 preview from 4.6.0 to 4.6.2: update `@expressots/core` and `@expressots/micro` to 4.6.3. [GHSA-w5p3-9235-gj88](https://github.com/expressots/expressots/security/advisories/GHSA-w5p3-9235-gj88)
+
+## Upgrading from 4.6.1 to 4.6.2
+
+4.6.2 comes with [four security advisories](#security-advisories-for-462). Read them all: for one, updating is not enough.
+
+Most applications need no change. Look here if your v4 application is an ES module, or if a test or a client compares exact answers.
+
+- **A v4 application that is an ES module** (`"type": "module"` in its `package.json`) now loads the optional packages it has installed, so `security()`, its presets and file uploads work, and so do cookies in `parse()`, `compress()`, `session()`, `logger()` and `render()`. Up to 4.6.1 they were taken for missing. If yours calls `security()` or uses a preset, it gets helmet, CORS and the rate limit for the first time with this update. [Check three things](./features/middleware.mdx#security-in-an-es-module-application) afterwards: the Content-Security-Policy, the allowed CORS origins and the rate limit.
+- **The content type of an error answer is always a JSON type**, whatever the handler had set for the answer that was not sent. In an exception filter of your own, [`sendErrorResponse()`](./features/exception-filters.mdx#anatomy-of-a-filter) keeps a JSON type you set, and replaces any other with `application/json`.
+- **On Cloudflare Workers and AWS Lambda, [the content type a handler sets](./guides/micro-api.mdx#content-type-of-an-answer) is kept.**
+- **When `listen()` cannot open its port, [the start ends there](./core/bootstrap.mdx#bootstrap-option-errors)**: `postServerInitialization()` and the providers' `bootstrap()` no longer run.
+- **Tests:** requests to `baseUrl` come from [one client address](./features/testing.mdx#the-clients-address), so a rate limit counts them together.
+- **Yarn 4:** a project with two copies of `@expressots/core` needs [`"express": "^5.1.0"`](../cli/new.mdx#yarn).
+- **Files of [`containerize`](../cli/containerize.mdx#files-that-exist-already) and [`cicd`](../cli/cicd.mdx)** that you generated earlier stay as they are. Run the command with `--force` to write them again, and lose your changes in them. CircleCI then needs [`KUBE_CONFIG`](../cli/cicd.mdx#deployment) to deploy to Kubernetes.
+- **Studio:** if you call the agent by a name other than `localhost`, [allow that name or set a token](../studio/installation.mdx#network-access-and-recorded-data). `expressots-studio clean` [removes only Studio's files](../studio/installation.mdx#cli-commands).
+- **v5 preview, errors in production:** the message of an error with a 4xx status [is sent only when it is meant for the client](../framework/routes.mdx#what-a-handler-returns). The same holds for [`@expressots/micro`](../guides/micro-runtime.mdx#errors).
+- **`@expressots/micro` on Node, also under the v5 preview,** answers 400 to a request whose URL or `Host` header is not valid. When the `Content-Length` you set is not the length of the body, the client gets a 500, or the connection closes, and the error is logged. [The rules](../guides/micro-runtime.mdx#requests-and-answers-on-node).
+- **v5 preview, guards:** two guards that are equal but not the same object [both run](../framework/guards.mdx#where-guards-go-and-their-order).
+- **v5 preview, validation:** an answer lists [at most 100 errors](../framework/routes.mdx#the-validation-error).
+- **`expressots upgrade`** names more changes: [the order of guards and interceptors](../prologue/migrate-to-v5.mdx#the-order-of-guards-and-interceptors) and [`setTrustProxy()`](../prologue/migrate-to-v5.mdx#behind-a-proxy).
+
+### Security advisories for 4.6.2
+
+- v5 preview and `@expressots/micro` (from 4.5.0): a guard could be skipped, and further faults in how requests are handled. Update `@expressots/core` and `@expressots/micro`. An application that uses only v4's API needs no action. [GHSA-hj89-5pmf-7fjh](https://github.com/expressots/expressots/security/advisories/GHSA-hj89-5pmf-7fjh)
+- The Studio agent did not check by which host name it was called. This concerns the developer's computer, not production. Update `@expressots/studio` together with `@expressots/studio-agent`. If somebody may have used this, change the secrets in your `.env`. [GHSA-8hqj-3g5v-mq5c](https://github.com/expressots/expressots/security/advisories/GHSA-8hqj-3g5v-mq5c)
+- Answers of v4 could be sent as HTML instead of their own content type. Update `@expressots/core` and `@expressots/adapter-express`. [GHSA-5r9w-g3r3-8rhw](https://github.com/expressots/expressots/security/advisories/GHSA-5r9w-g3r3-8rhw)
+- Images from `containerize` can contain the registry token of the project, if it is written as plain text in `.npmrc`, `.yarnrc.yml` or `bunfig.toml`. **Updating to a 4.6 version does not fix this one.** With the CLI 5.0.0, [write the files again](../cli/containerize.mdx#registry-tokens) with `expressots containerize --force` and rebuild. Replace the token at your registry, and follow the steps in the advisory. [GHSA-j6rq-5rpc-jv6c](https://github.com/expressots/expressots/security/advisories/GHSA-j6rq-5rpc-jv6c)
+
+Each advisory has the affected versions and what to do.
+
+### Newer Express and router
+
+New installs also get newer versions of Express and its router, whatever the version of ExpressoTS.
+
+### Express 5.3.0: what a v4 application sees differently
+
+New installs get Express 5.3.0. Most applications need no change.
+
+| Handler | 5.2.1 | 5.3.0 |
+| --- | --- | --- |
+| Sets `text/csv; header=present;` and returns a string | 500 | 200 |
+| Sets `text/plain; b=2; a=1` and returns a string | parameters sorted | order kept |
+| Sets `Transfer-Encoding: chunked` and returns a string | invalid response | valid response |
+| `res.attachment("plan.txt")` | `filename="plan.txt"` | `filename=plan.txt` |
+| `res.attachment("ü.txt")` | raw byte in the header | `filename="?.txt"; filename*=UTF-8''%C3%BC.txt` |
+
+- Update tests that compare these headers exactly.
+- Set the content type as a string, not a list: `res.setHeader("Content-Type", "text/plain")`. For a value your handler returns, the adapter sends the first entry of a list, from 4.6.2. For a response you send yourself with `res.send()` or `res.json()`, Express 5.3.0 replaces a list with `text/html`.
+- From 4.6.2, an empty content type on a returned value gives Express's default: `application/json` for an object, `text/html` for a string.
+- Express's own last error handler now logs the whole error object, not only the stack. Set an error handler in production: `this.Middleware.setErrorHandler({ problemJson: true })`.
+
+### `router` 2.3.0
+
+New installs of Express 5 use `router` 2.3.0. Most applications need no change. You can notice these differences:
+
+- **Rewriting `req.url` in mounted middleware.** If middleware mounted at `/app` sets `req.url = "/index.html"` on a request for exactly `/app`, later handlers now see `/app/index.html`. Before, they saw `/appindex.html`. Middleware and routes under `/app` that come later now match such a request. Always start the new URL with `/`: `"b"` gives `/appb`.
+- **Malformed path parameters.** For a path such as `/users/%zz`, the error now has `statusCode: 400` as well as `status: 400`. The answer ExpressoTS sends is the same.
+- **Nested path lists.** A regular expression inside a nested list, such as `["/s", [/^\/re/]]`, now works. Before, it threw when the route was registered.
+- **Router internals.** `layer.path`, `layer.params` and `layer.keys` are gone. Use `req.params` and `req.route` instead.
+- **OpenTelemetry.** With `@opentelemetry/instrumentation-express` 0.75, handler spans are named `request handler` instead of `request handler - /users/:id`. The `http.route` and `express.name` attributes still hold the route, so filter on those.
+
+## Upgrading from 4.6.0 to 4.6.1
+
+4.6.1 comes with [six security advisories](#security-advisories-for-461). Read them all: for some, updating is not enough.
+
+- **[`EXP4010`](../errors/codes/exp4010.mdx), [`EXP4011`](../errors/codes/exp4011.mdx), [`EXP4012`](../errors/codes/exp4012.mdx), [`EXP4013`](../errors/codes/exp4013.mdx) and [`EXP4017`](../errors/codes/exp4017.mdx) are logged at every start**, in every environment. The application starts all the same. Each page has the fix.
+- **A middleware given with a [path](./features/middleware.mdx#middleware-for-a-path) runs for that path with every way of writing the prefix and the slashes**, and an entry with an empty or missing path, which was skipped before, runs for everything below the prefix. A middleware may therefore run that did not run before: look at the paths you gave to `this.Middleware.add()`, and at any [`EXP4014`](../errors/codes/exp4014.mdx) at the start.
+- **The `limits` of `this.Middleware.upload()` count for every `@FileUpload()`.** An upload above them gets 400. To allow more on one route, [set the limit in its decorator](./guides/file-upload.mdx#limits-for-every-upload). A limit that multer refuses, such as `"10mb"`, answers every upload with 400 and is logged.
+- **With `problemJson: true`, four more refusals are problem documents**: see [the table](../errors/index.mdx#refusals-that-follow-problemjson). The 429 was plain text, and the `errorCode` of `ValidateDTO` is `"EXP3003"` instead of 400.
+- **With exception filters and `problemJson: true`, a request that middleware refuses keeps its 4xx**, such as 400 for broken JSON or 413 for a body over the limit. It was a 500.
+- **With exception filters, a path parameter that cannot be decoded**, as in `/users/%zz`, gets 400. It was a 500.
+- **`throw null`, `throw undefined`, `throw "route"` and `throw "router"` give a 500**, like any unexpected error. They were a 404, or went on to the next route, as `next("route")` still does.
+- **Without an error handler, some applications answer an error with a problem document** instead of Express's HTML page: `createMicroAPI()` in development, and a function deployed without `NODE_ENV` that runs a server of its own. See [the default](../errors/index.mdx#with-no-error-handler-registered).
+- **An application started with `listen()` and without `bootstrap()` runs as production with `NODE_ENV=production`.** It ran as development before. See [how the environment is determined](./core/bootstrap.mdx#how-environment-is-determined).
+- **The `detail` for broken JSON, an unknown charset or an unknown `Content-Encoding`** is a fixed text, no longer the parser's. Compare the status.
+- **More failures are answered with a fixed sentence**, and the log has the cause: a [storage of `@FileUpload()`](./guides/file-upload.mdx#errors) that fails, a [lazy module](./features/lazy-loading.mdx) that does not load, and [`/__views`](./features/render.mdx). The `message` of a [health check](./features/health-monitoring.mdx) that throws is fixed too.
+- **The 400 of validation no longer repeats the value** that was sent (`received`). [`onValidationError`](./features/validation.mdx) still gets it. A message of yup or zod 3 that ended with the value stops before it, and a transform that fails with a `SyntaxError` or a `TypeError` says `Validation failed unexpectedly`.
+- **A 401 has `WWW-Authenticate`, and a 401 or 403 has `Cache-Control: no-store`.** See [Headers of a 401 and a 403](./features/authorization.mdx#headers-of-a-401-and-a-403).
+- **A 403 of the role and permission guards says "Access denied"**, without the name of the role or permission. The log has it.
+- **The error answers of `createProxy()` no longer name the service.** The log has [the address and the cause](./guides/micro-api.mdx#gateway).
+- **A `@postConstruct()` hook that fails stops the start**, whatever it throws. The original is in `error.cause`.
+- **The metrics of `PerformanceInterceptor` stand under the route's pattern.** Read `getMetrics()["GET /items/:id"]`: see [the keys](./features/interceptors.mdx#performance-interceptor).
+- **Your own binding of a [built-in interceptor](./features/interceptors.mdx#replace-a-built-in-interceptor) replaces the one of `builtIn`**, also when you make it after `setupInterceptorsForExpress()`. It had no effect there before.
+- **Behind a proxy, call [`setTrustProxy()`](./core/app-provider.mdx#behind-a-proxy)**, new in 4.6.1. Without it, as before, a rate limit counts all clients as one.
+- **A `bootstrap()` that still runs after 10 seconds is [named in the log](./core/lifecycle.mdx#ready-before-the-port-opens)**, once. The start goes on waiting for it.
+- **A start without its `.env` file or a required variable** rejects with the code `EXP4008` and new texts. Compare [`error.code`](./core/bootstrap.mdx#when-the-environment-stops-the-start), not the message. With `validateFile: false`, `required` no longer needs a file: it is checked in `process.env`.
+- **`EXP1002` may be logged in development** for a class that extends one with `@unmanaged()`. Put `@inject()` on [the parameter it names](../errors/codes/exp1002.mdx#as-a-development-warning): 5.0 refuses the class.
+- **An `IGuardCache` of your own gets `clearScope()`** when a response closes: see [what to delete there](./features/guards.mdx#guard-caching).
+- **Tests:** `loadTest()` rejects a `concurrent` below 1, and its time assertions fail when no request succeeded. `stressTest()` gives `Infinity` when every step passed, which JSON writes as `null`. See [Load testing](./features/testing.mdx#load-testing). `skipModules` and `enableLogging` of `createTestApp()` log a warning: see [what to use instead](./features/testing.mdx#options).
+- **v5 preview, `authenticate()`:** a result other than an object, such as `true`, gets 401, and `roles` that are no array count as none. An object without `details`, or an error that is returned, is a 500 with [`EXP4016`](../errors/codes/exp4016.mdx) in the log. Return [`{ details, roles }`](../framework/guards.mdx).
+- **v5 preview, `app.stop()`** calls `shutdown()` only on providers that started. A `bootstrap()` that fails has to [close what it opened](../framework/application.mdx#appstop). Give one that can hang a time limit: after a signal, [the process ends](../framework/application.mdx#stopping) when `shutdown.timeout` runs out.
+- **v5 preview, `expressots openapi --fail-on-drift` reports a difference once**, such as `POST /users: responses, security changed`. It can also report a security scheme that it did not report before. Run `expressots openapi` again and commit the document. Then add again what [you had added by hand](../features/openapi.mdx#v5-preview-projects).
+- **v5 preview, interceptors:** return or await `next()` to see [the handler's error](../framework/interceptors-events.mdx).
+- **`expressots new MyApp` names the package `myapp`**, and `"My App"` gives `my-app`.
+- **`expressots check` in a project on v4 and v5 exits with 1 if either half fails**: see [both halves](../cli/check.mdx#a-project-on-v4-and-v5). It checked v5's alone.
+- **`expressots upgrade` exits with 2 when it finds no module**, and says [where it looked](../cli/upgrade.mdx#exit-status).
+- **Files that `containerize`, `cicd` and `migrate` wrote earlier stay as they are** until you run the command again with `--force`, which loses your changes in them. A database keeps the password its volume was first started with: see [how to change it](../cli/containerize.mdx#variables-and-the-database). A new Compose file for production or staging starts only when the variables your application requires are set, and with a database `POSTGRES_PASSWORD` too.
+- **A production image that `containerize` writes anew has no npm.** `docker run <image> npm run …` does not work there: see [what to run instead](../cli/containerize.mdx#what-is-in-the-image).
+- **New images and pipelines use Node 24**, unless `engines.node` in `package.json` rules it out.
+- **Remove `- /app/node_modules` from an older `docker-compose.development.yml`**: with it, [a rebuild](../cli/running.mdx#dev-in-docker) runs the old packages.
+
+### Security advisories for 4.6.1
+
+- `when()` and `unless()` could skip a middleware or end the process. [GHSA-hcgm-2433-x23c](https://github.com/expressots/expressots/security/advisories/GHSA-hcgm-2433-x23c)
+- A class with a custom scope (`@provideInScope()`) is shared by all requests. **Updating does not fix this one:** 4.6.1 only names the classes at the start ([`EXP4013`](../errors/codes/exp4013.mdx)). Change their code. The alert stays open after the update. [GHSA-mxcr-q638-gpfh](https://github.com/expressots/expressots/security/advisories/GHSA-mxcr-q638-gpfh)
+- A middleware with a path might never run. [GHSA-3f7g-x93c-7wjp](https://github.com/expressots/expressots/security/advisories/GHSA-3f7g-x93c-7wjp)
+- v5 preview and `@expressots/micro`: a request without a caller could pass `requireAuth()`, and one request could end the process. [GHSA-3pp8-4ghm-mph6](https://github.com/expressots/expressots/security/advisories/GHSA-3pp8-4ghm-mph6)
+- The Compose files of `containerize` published the database with a known password. **Change the files written before by hand**, with the steps in the advisory. [GHSA-99rg-95p2-wpq2](https://github.com/expressots/expressots/security/advisories/GHSA-99rg-95p2-wpq2)
+- `PerformanceInterceptor` kept an entry for every address. [GHSA-gww3-82hw-pw46](https://github.com/expressots/expressots/security/advisories/GHSA-gww3-82hw-pw46)
+
+Each advisory has the affected versions and what to do.
+
+## Upgrading from 4.5 to 4.6
+
+Upgrade soon if you use guards, `@FileUpload()` or the `api` preset with v4: 4.6.0 has [six security fixes](#security-fixes-in-460). An application may now refuse to start where it used to start with a hole in it. The error names the place and the fix.
+
+Update every `@expressots/*` package of the project to 4.6.0. Then run [`npx expressots check`](../cli/check.mdx): it finds what stops the start, without opening a port.
+
+### What can stop the start
+
+| You see | Why | What to change |
+| --- | --- | --- |
+| [`EXP4004`](../errors/codes/exp4004.mdx) | A route declares a guard, and authorization is not set up. Until now such a route was served without the guard. | Call [`setupAuthorizationForExpress()`](./features/authorization.mdx#quick-start) in `configureServices()`. If you bind an `IScopeExtractor` of your own, [bind it before that call](./features/authorization.mdx#your-own-tenant-and-session). |
+| [`EXP4005`](../errors/codes/exp4005.mdx) | CORS allows credentials for every origin. | List your origins: `cors: { origin: ["https://app.example.com"], credentials: true }`. Inside the `security` of `applyPreset()`, name the rate limit too: see [Overriding a preset](./features/middleware.mdx#overriding-a-preset). |
+| [`EXP4009`](../errors/codes/exp4009.mdx) | Two decorators register one class, such as `@provide(X)` beside `@controller()`. This stopped the start before too. | Remove the decorator the error names. |
+
+### What changes in an answer
+
+**A front end on another origin no longer gets its cookies through the `api` preset.** The preset does not allow credentials any more. List the origin:
+
+```typescript
+this.Middleware.applyPreset("api", {
+    security: {
+        cors: { origin: ["https://app.example.com"], credentials: true },
+        rateLimit: { windowMs: 60_000, max: 100 },
+    },
+});
+```
+
+Your `security` takes the place of the preset's, so name the rate limit too. See [Overriding a preset](./features/middleware.mdx#overriding-a-preset).
+
+**Your own filter for all errors is asked before the framework's.** With `@Catch()` or `@Catch(AppError)` it now also gets a guard's 401 and 403. Send `exception.statusCode`, not always 500.
+
+:::caution If you copied `FallbackFilter` from these docs
+Change it before you upgrade: it turns a guard's 401 and 403 into 500. Put this line first in its `catch()`:
+
+```typescript
+if (exception instanceof AppError) return;
+```
+
+The whole filter is under [Answer unexpected errors yourself](./features/exception-filters.mdx#answer-unexpected-errors-yourself).
+:::
+
+**A filter in `@UseFilters()` answers only what its `@Catch(...)` names.** Other errors of the route now go to the next filter. To answer every error, write `@Catch()` on it. See [Scoping filters](./features/exception-filters.mdx#scoping-filters-with-usefilters).
+
+**Input that was never checked can now get a 400.** A schema is applied to the value its parameter reads, also on a route inherited from a parent class. If a caller you want to serve gets a 400, correct the schema. See [Validation](./features/validation.mdx#validating-query--params--headers).
+
+**A request may stay unanswered behind `combine()` or `sequence()`.** Each middleware in them must call `next()` for the request to go on. Add the call where it is missing. See [Middleware composition](./features/middleware.mdx#middleware-composition).
+
+**An application runs as in production where it ran as in development.** The `NODE_ENV` of the process wins over the one in `.env`, and `expressots prod` sets `NODE_ENV=production`. To run it under another name, set `NODE_ENV` in the shell, such as `NODE_ENV=staging`. See [`NODE_ENV`](../cli/running.mdx#node_env).
+
+### What changes in commands
+
+| Command | You see | What to change |
+| --- | --- | --- |
+| [`expressots containerize`](../cli/containerize.mdx#files-that-exist-already) | It replaces no file. With `--env development` it writes the development files alone. | Add `--force` to write existing files again. For the production files, run it with `--env production` or `--env all`. |
+| [`expressots openapi`](../features/openapi.mdx#1-from-the-cli-headless-ci-friendly) | It exits with 1 where there is no application. It wrote an empty document before. | Run it in the folder of the application, or name the source folder with `--src`. |
+| [`container-dev`](../cli/running.mdx#container-dev) and [`dev -c`](../cli/running.mdx#dev-in-docker) | They exit with Docker Compose's exit code. They reported success before. | A script or CI job that runs them can now fail. Correct what Compose reports. |
+
+### New projects only
+
+The starters load `.env` before every other file, so a constant at the top of a file sees it. There too, `.env` wins over a variable of the shell or the server, except for `NODE_ENV`. Keep `.env` off production servers. To do the same in your project, add [`src/env.ts`](./core/bootstrap.mdx#zero-config-default-convention).
+
+### Security fixes in 4.6.0
+
+- Routes with guards were served without them when authorization was not set up, or when setting it up failed. [GHSA-4mjr-5xcr-v2rf](https://github.com/expressots/expressots/security/advisories/GHSA-4mjr-5xcr-v2rf)
+- The `api` preset allowed credentials from every origin. [GHSA-wcvg-qgh9-4xp9](https://github.com/expressots/expressots/security/advisories/GHSA-wcvg-qgh9-4xp9)
+- `@FileUpload()` answered twice, which could end the server process. [GHSA-wwfq-3h8g-58wc](https://github.com/expressots/expressots/security/advisories/GHSA-wwfq-3h8g-58wc)
+- A guard's cached answer could be reused for another caller where the application takes the request id from a header. [GHSA-hvjg-rp63-x3f4](https://github.com/expressots/expressots/security/advisories/GHSA-hvjg-rp63-x3f4)
+- With `addValidation()`, or `@Validate()` on the parameter, the request's body could replace the caller that `@principal()` gives a handler. [GHSA-jx47-43wj-jjqv](https://github.com/expressots/expressots/security/advisories/GHSA-jx47-43wj-jjqv)
+- A route inherited from a parent class was served without the validation the parent declares. [GHSA-2cj3-jw78-fp57](https://github.com/expressots/expressots/security/advisories/GHSA-2cj3-jw78-fp57)
+
+Each advisory has the affected versions and a workaround.
+
+### New in 4.6
+
+- The [v5 preview](../framework/overview.mdx): the next major version's API, from `@expressots/core/next`. It changes nothing for you until you import it.
+- [`expressots upgrade`](../cli/upgrade.mdx) shows what a v4 project becomes on it.
+- [`@expressots/micro`](../guides/micro-runtime.mdx) changes in three places: a returned string is sent [as `text/plain`](../guides/micro-runtime.mdx#what-a-handler-returns), `try` / `catch` around `next()` [no longer sees an error](../guides/micro-runtime.mdx#middleware), and `serve()` reports a port in use as [`EXP4001`](../errors/codes/exp4001.mdx).
+
+## Upgrading from 4.4 to 4.5
+
+4.5 removes and renames nothing, and `micro()`, `cloudflareAdapter`, `awsLambdaAdapter` and `vercelAdapter` work as before. One change alters what a deployed application sends, on two runtimes.
+
+### On Workers and Lambda, an unset `NODE_ENV` means production
+
+Cloudflare Workers and AWS Lambda do not set `NODE_ENV`, and an unset `NODE_ENV` counted as development. A deployed application on either runtime therefore answered errors as in development:
+
+| | 4.4, `NODE_ENV` unset | 4.5, `NODE_ENV` unset |
+| --- | --- | --- |
+| Unexpected error, no error handler | Problem document with the error's message and stack trace | As in production: no message, no stack |
+| Unexpected error, `setErrorHandler({ problemJson: true })` | `detail` is the error's message | `detail` is "An unexpected error occurred." |
+| Route that does not exist | `suggestions` lists close routes | No `suggestions` |
+
+The error still reaches your log. A `NODE_ENV` that is set is followed on every runtime, and on Node, Bun and Deno an unset `NODE_ENV` is still development. To keep the details in local runs, set `NODE_ENV=development`: in `.dev.vars` under `wrangler dev` (it is never deployed; `expressots new` writes it for new Worker projects), or in the local environment under `sam local` and similar tools.
+
+Separately, `awsLambdaAdapter`'s own answer to an error nothing else answered was `{ "error": "<the message>" }`. It is now `{ "error": "Internal Server Error" }`.
+
+### Moving a Worker to `@expressots/micro`
+
+Optional: a Worker on `micro()` from `@expressots/adapter-express` keeps working. Moving it to [`@expressots/micro`](../guides/micro-runtime.mdx) takes it from about 200 KiB to about 6 KiB gzipped and drops `nodejs_compat`. Handlers change shape, since there is no Express:
+
+| `micro()` from `@expressots/adapter-express` | `@expressots/micro` |
+| --- | --- |
+| `import { micro, cloudflareAdapter } from "@expressots/adapter-express"` | `import { micro } from "@expressots/micro"` |
+| `export default cloudflareAdapter(app.getApp())` | `export default { fetch: app.handler }` |
+| `(req, res) => ...` | `(request, ctx) => ...`, returning the response |
+| `req.params`, `req.query` | `ctx.params`, `ctx.query` (no bracket syntax) |
+| `req.body` | `await ctx.body()` |
+| `res.status(201).json(user)` | `Response.json(user, { status: 201 })` |
+| `req.cloudflare.env`, `req.services.get(token)` | `ctx.env`, `servicesOf(ctx.env).get(token)`, with tokens from `@expressots/micro/cloudflare` |
+| `app.setErrorHandler({ problemJson: true })` | the default |
+| `validateBody(schema)` | validate in the handler or a middleware, for example with `schema.parse(await ctx.body())` |
+| `compatibility_flags = ["nodejs_compat"]` and the `iconv-lite` alias | neither |
+
+Express middleware does not run on `@expressots/micro`; write it as `(request, ctx, next) => ...`.
+
+### New in 4.5
+
+- [`@expressots/micro`](../guides/micro-runtime.mdx): the fetch-native runtime, with `@expressots/micro/cloudflare` and `@expressots/micro/node`.
+- [`expressots new --target cloudflare`](../cli/new.mdx#deployment-targets) builds new Workers on it.
+
+## Upgrading from 4.3 to 4.4
+
+4.4 removes and renames nothing, and an application that lists its controllers in modules runs on it without edits. One change can stop an application from starting, and it comes first. The rest change what an application does in the places listed.
+
+### An application serves the controllers its modules list
+
+This is the one breaking change. Until 4.3 every class decorated with `@controller` was served as soon as its file was loaded, whether or not a module given to `configContainer()` listed it. In 4.4 an application serves the controllers its modules list, and only those.
+
+If a controller is loaded and no module lists it, **the application does not start**. The error, [`EXP4002`](../errors/codes/exp4002.mdx), names the controller. It is refused at start, and not just left out, so that its routes do not turn into 404s without a word.
+
+- An application created from a template, or with `expressots generate`, lists every controller already and is not affected.
+- Otherwise, add the controller to a module: `CreateModule([UserController])`, given to `configContainer()`.
+- A test file that builds two applications loads the controllers of both. Pass `{ controllers: "listed" }` as the second argument of `configContainer()` so each serves its own.
+- To keep what 4.3 did, pass `{ controllers: "discovered" }`.
+
+Run `expressots check` before deploying: it reports this error without starting the server.
+
+### Two defaults change, neither in production
+
+- **An uncaught error with no error handler registered** is answered with a JSON problem document, where it used to be Express's HTML page. Production answers as before. This applies to application classes and to `micro()` applications alike. To get the same answer in every environment, call `this.Middleware.setErrorHandler({ problemJson: true })`, or `app.setErrorHandler({ problemJson: true })` in a micro application. See [Error responses](../errors/index.mdx).
+- **In development, the full start banner prints only at a terminal.** When the output is piped or captured by a tool, and in test runs, the banner is compact. A style passed to `setBanner()` still wins. An application started under `createTestApp` is also named `test` in what it prints at start. Only the printed text changes.
+
+### The `type` of an error response has a new value
+
+Error responses name their kind of problem in `type`. Earlier releases sent `https://expressots.dev/errors/<name>`, a domain the project does not own. 4.4 sends `https://doc.expresso-ts.com/docs/errors/<name>`, and each one leads to a page.
+
+| Before                                             | 4.4                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| `https://expressots.dev/errors/not-found`          | `https://doc.expresso-ts.com/docs/errors/not-found`           |
+| `.../errors/validation` (the `rfc7807` format)     | `https://doc.expresso-ts.com/docs/errors/validation-failed`   |
+| `.../errors/<status>` for an `AppError` with a status that has no page | `about:blank`                             |
+
+A client that compares `type` against one of the old values needs the new one. A client that reads `status` is not affected.
+
+### Five fixes change what a request or a start gets
+
+Each one is a case where the application did less than its source says.
+
+- **Validation with a class-validator class runs.** With `addValidation()` on, a body typed with a class-validator class was not checked. It is now, and a body that breaks its rules is answered with 400.
+- **`@validatedBody(schema)` applies zod and yup schemas**, with or without `addValidation()`. A zod or yup object schema passed to a validated decorator was not applied; an invalid body is now answered with 400.
+- **A request whose rules cannot be applied is refused.** When a class declares class-validator rules and `class-validator` or `class-transformer` is not installed, the request is answered with 500 and the log names the missing package ([`EXP3002`](../errors/codes/exp3002.mdx)). Such a request used to be accepted unchecked. Install both packages.
+- **A start does not take over a port outside development.** When the port is in use, development still stops the process that holds it. Anywhere else the start fails and names that process ([`EXP4001`](../errors/codes/exp4001.mdx)), which keeps running.
+- **A path parameter reaches its handler in the type its method declares.** `@param("id") id: number` asks for a number. In a compiled build (`tsc`, so production and Jest runs), a route's path parameters were also converted with the parameter types of every route declared after it in the same controller. With a string, a number and a boolean route in one controller, `GET /items/by-name/abc` handed its handler `0`; only the route declared last was right. Each route now converts its own parameters and no others, matched by the name given to `@param`.
+
+If a route starts answering 400 or 500 after the upgrade, it was accepting input its own schema forbids. If a handler had code to cope with a wrong path parameter (a number where it declares a string, `NaN`, `0` or `false`), that code can go.
+
+### New in 4.4
+
+- [`expressots check`](../cli/check.mdx): find out whether the application's wiring holds, without opening a port.
+- [`expressots inspect`](../cli/inspect.mdx): routes, providers, middleware and dependencies in one call, as text or JSON.
+- [`validateBody(schema)`](./guides/micro-api.mdx#validating-the-body): body validation for the routes of a micro application.
+- `EXPRESSOTS_LOG=json`: one JSON object per log line, in any environment.
+- [Framework codes](../errors/index.mdx#framework-codes): errors and development warnings end with a stable code and say what to change.
+- A request to a controller costs less CPU: about 14% less on a route that returns a small JSON object. Nothing to change in an application.
+
+## Troubleshooting
+
+### Common Issues
+
+1. **Node.js Version Error**
+
+    If you see errors about unsupported Node.js features, ensure you're using Node.js 20.19.0 or higher.
+
+2. **TypeScript Errors**
+
+    Update your TypeScript to version 5.x or higher for best compatibility.
+
+3. **Dependency Conflicts**
+
+    Clear your `node_modules` and lock file, then reinstall:
+
+    ```bash
+    rm -rf node_modules package-lock.json
+    npm install
+    ```
+
+### Getting Help
+
+If you encounter issues during the upgrade:
+
+-   Check the [GitHub Issues](https://github.com/expressots/expressots/issues)
+-   Join our [Discord community](https://discord.com/invite/PyPJfGK)
+-   Read the [documentation](https://doc.expresso-ts.com)
+
+---
+
+## Summary
+
+| Step | Action |
+|------|--------|
+| 1 | Update dependencies to the 4.x line |
+| 2 | Ensure Node.js 20.19.0+ |
+| 3 | Replace `AppFactory.create()` with `bootstrap()` and rename any other removed API from the table above |
+| 4 | Decide how `.env` is loaded (`loadEnvSync()` or `envFileConfig`) |
+| 5 | Run tests |
+| 6 | Adopt new features (optional) |
+
+Beyond the removed names and explicit `.env` loading, v4 is compatible with v3 application code. New features are additive and can be adopted gradually.

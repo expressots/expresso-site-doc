@@ -1,0 +1,9 @@
+{
+    "label": "STUDIO",
+    "position": 5,
+    "link": {
+        "type": "generated-index",
+        "slug": "/category/studio",
+        "description": "ExpressoTS Studio shows requests, logs and the map of your application on your own machine."
+    }
+}

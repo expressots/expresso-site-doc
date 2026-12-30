@@ -1,0 +1,39 @@
+---
+sidebar_position: 0
+title: "v4's API (compat)"
+description: "Who needs @expressots/compat, the API of ExpressoTS 4.x on 5.0, and the one line in package.json that gives it."
+---
+
+# v4's API (compat)
+
+`@expressots/compat` is the API of ExpressoTS 4.x: `bootstrap`, `AppExpress`, `CreateModule`, `@inject` and all the rest.
+
+- **You need it** if your application was written for 4.x and moves to 5.0. Its code and its imports stay as they are.
+- **You do not need it** for a new project. Start with [the framework](../framework/overview.mdx).
+
+## One line in package.json
+
+Change the line of `@expressots/core`, and give the other ExpressoTS packages that you use version 5:
+
+```json title="package.json"
+{
+    "dependencies": {
+        "@expressots/core": "npm:@expressots/compat@^5.0.0",
+        "@expressots/adapter-express": "^5.0.0"
+    }
+}
+```
+
+`@expressots/cli`, `@expressots/studio` and `@expressots/studio-agent` go to `^5.0.0` with them, where the project has them.
+
+With npm, where `@expressots/core` 5 is already installed, run `npm install @expressots/core@npm:@expressots/compat@5`: a plain `npm install` keeps it.
+
+You need Node.js 22 or later, and 22.15 or later with Studio. The pages of this section write `@expressots/core`, because that is the name your code imports.
+
+## Where to go from here
+
+- [Upgrade from 4.x to 5.0](../prologue/upgrade_to_v5.mdx): the steps, and what can break.
+- [Migrate to v5](../prologue/migrate-to-v5.mdx): move to the v5 API one module at a time, with `expressots upgrade`.
+- [Upgrade guide (v3 to v4)](./upgrade_guide.mdx): if you come from 3.x, start there.
+
+[Status codes](../features/status-code.mdx), [OpenAPI](../features/openapi.mdx), the [configuration file](../features/expressots-config.mdx), [deployment](../guides/deployment.mdx) and the [CLI](../cli/overview.mdx) are the same for both APIs, so they are outside this section.

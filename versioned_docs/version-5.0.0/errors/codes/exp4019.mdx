@@ -1,0 +1,74 @@
+---
+title: "EXP4019: A class extends GuardCache"
+description: "ExpressoTS framework code EXP4019: a class extends GuardCache. What it means and how to fix it."
+---
+
+# EXP4019: A class extends GuardCache
+
+Raised as an error, in every environment. The application does not start. New in 5.0.
+
+The class you bound as `"IGuardCache"` extends the framework's `GuardCache` and overrides `get()`, `set()` or `clearScope()`. The framework takes such a class for its own cache and never calls these methods. Until 5.0 the application started, and they did nothing.
+
+```text
+AuditedCache extends GuardCache and overrides get(), which nothing calls.
+  Requested by: AuditedCache
+  Why: a class that extends GuardCache is taken for the built-in cache, whose results are kept with each request.
+  Fix: implement IGuardCache; do not extend GuardCache.
+  Code: EXP4019
+```
+
+## Example
+
+```typescript title="audited-cache.ts"
+import { GuardCache } from "@expressots/core";
+
+export class AuditedCache extends GuardCache {
+    override get(scope: string, key: string) { // EXP4019
+        console.log("read", key);
+        return super.get(scope, key);
+    }
+}
+```
+
+## Fix
+
+Implement `IGuardCache`, and do not extend `GuardCache`:
+
+```typescript title="audited-cache.ts"
+import { injectable, type GuardResult, type IGuardCache } from "@expressots/core";
+
+@injectable()
+export class AuditedCache implements IGuardCache {
+    private readonly scopes = new Map<string, Map<string, GuardResult>>();
+
+    get(scope: string, key: string): GuardResult | null {
+        console.log("read", key);
+        return this.scopes.get(scope)?.get(key) ?? null;
+    }
+
+    set(scope: string, key: string, result: GuardResult): void {
+        const results = this.scopes.get(scope) ?? new Map<string, GuardResult>();
+        this.scopes.set(scope, results.set(key, result));
+    }
+
+    // Called once when the response of a request closes: its results go
+    clearScope(scope: string): void {
+        this.scopes.delete(scope);
+    }
+
+    clear(): void {
+        this.scopes.clear();
+    }
+}
+```
+
+Bind it in `configureServices()`, before the authorization is set up:
+
+```typescript title="app.ts"
+this.container.Container.bind<IGuardCache>("IGuardCache").to(AuditedCache).inSingletonScope();
+setupAuthorizationForExpress(this.container.Container, {}, this.Middleware, MyAuthProvider);
+```
+
+If you need no cache of your own, remove the class and its binding. See [Guard caching](../../compat/features/guards.mdx#guard-caching).
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

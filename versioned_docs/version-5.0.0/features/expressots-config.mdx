@@ -1,0 +1,78 @@
+---
+sidebar_position: 15
+title: ExpressoTS config
+description: ExpressoTS configuration file.
+---
+
+# Global config file
+
+The ExpressoTS configuration file is located in the root folder of the project and it's called `expressots.config.ts`.
+This file is used to configure the CLI and the project behavior.
+
+A new v5 project has this file:
+
+```typescript title="expressots.config.ts"
+const config = {
+    entryPoint: "main",
+    sourceRoot: "src",
+    scaffoldPattern: "kebab-case",
+    opinionated: true,
+} as const;
+
+export default config;
+```
+
+The CLI knows a v5 project by its `package.json`, which has no `@expressots/adapter-express`. A project that has both APIs, as while [some modules stay on v4](../cli/upgrade.mdx#while-a-module-stays-on-v4), also has the line `preview: "v5"`.
+
+A v4 project has all the options:
+
+```typescript title="expressots.config.ts"
+import { ExpressoConfig, Pattern } from "@expressots/shared";
+
+const config: ExpressoConfig = {
+    entryPoint: "main",
+    sourceRoot: "src",
+    scaffoldPattern: Pattern.KEBAB_CASE,
+    opinionated: true,
+    scaffoldSchematics: {
+        controller: "useCases",
+        usecase: "useCases",
+        dto: "useCases",
+        module: "useCases",
+        provider: "providers",
+        entity: "entities",
+        middleware: "middleware",
+        interceptor: "interceptors",
+        event: "events",
+        handler: "events",
+        guard: "guards",
+        config: "config",
+    },
+};
+
+export default config;
+```
+
+## Configuration options
+
+-   **entryPoint**: the entry point of the application to be executed by the CLI. Default: `main`
+
+-   **sourceRoot**: the root folder that will be used by the CLI to create the resources. Default: `src`
+
+-   **scaffoldPattern**: the pattern that will be used to create the resources. Default: `Pattern.KEBAB_CASE`. Example: `user-create`
+
+-   **opinionated**: if true, the CLI will create the resources using the opinionated folder structure
+
+-   **scaffoldSchematics**: another name for the folder of a schematic. `provider: "lib"` writes `src/lib/stripe.provider.ts`. With `opinionated: false` in a v4 project, it is the ending of the file instead: `src/stripe.lib.ts`. The defaults are in [Generate](../cli/generate.mdx).
+
+-   **preview**: `"v5"` for a project that has both APIs, see above. `expressots upgrade` adds it.
+
+## Recommendations
+
+Try to use as many different forms of creating resources as possible. This will help you to understand how the CLI works and how to use it in your favor. It also helps us improve the CLI to make it more robust.
+
+---
+
+## Support the Project
+
+ExpressoTS is MIT-licensed open source. See the **[support guide](../support-us.mdx)** to contribute.

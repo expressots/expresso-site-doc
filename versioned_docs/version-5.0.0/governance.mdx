@@ -1,0 +1,78 @@
+---
+sidebar_position: 9
+title: GOVERNANCE
+description: "How ExpressoTS is governed: how decisions are made, how to contribute, how releases work, and how to report security issues."
+---
+
+# Governance
+
+ExpressoTS is an independent, MIT-licensed open-source project maintained by a small core team with help from the community. This page explains how decisions are made, how to contribute, how releases work, and how to report security issues. Nothing more, nothing less.
+
+## What we optimise for
+
+1. **A small, focused core.** The framework keeps a tight kernel; optional behaviour lives in separate packages and in Studio.
+2. **Sensible defaults.** The common case should work with little or no configuration, with escape hatches when you need them.
+3. **An observable runtime.** What the framework does at runtime should be inspectable in [Studio](./studio/overview.mdx) without changing your code.
+
+## How decisions are made
+
+There is no heavy process. The path depends on the size of the change:
+
+| Change | What to do |
+| --- | --- |
+| Bug fix, docs, small refactor, additive helper | Open a pull request directly |
+| New feature in an existing package | Open an issue to discuss first, then a PR |
+| New package or a breaking change | Open an issue, agree on the approach, then a PR targeted at the next major |
+| Security issue | [Report privately](#security-disclosures); do not open a public issue |
+
+The core team reviews contributions and decides whether to merge, request changes, or discuss further. Significant architectural decisions are recorded as ADRs in the source tree (`packages/**/.docs/decision-log.md`).
+
+## Who maintains it
+
+| Role | What it means |
+| --- | --- |
+| **Contributor** | Anyone who opens an issue, files a PR, reviews code, or helps in Discord. No formal step; just start. |
+| **Core team** | A small group with merge rights who review PRs, cut releases, and maintain the packages. |
+
+We're actively looking to grow the core team. The path is concrete: deliver a few meaningful contributions (a feature, a significant improvement, or sustained quality work in one area), and you'll be invited to join.
+
+## How to contribute
+
+1. **Use it.** Create a project and exercise Core, Adapter-Express, the CLI, and Studio. Note what could be better.
+2. **Pick something.** Browse [open issues](https://github.com/expressots/expressots/issues) or propose your own.
+3. **Clone and explore:**
+
+```bash
+git clone https://github.com/expressots/expressots.git
+```
+
+   The **[monorepo contribution guide](./contributing.mdx)** covers the repository layout, building and testing, and how to try your changes in a real application.
+
+4. **Open a PR.** Use conventional commits. We'll review it and give feedback.
+5. **Join the conversation** on [Discord](https://discord.com/invite/PyPJfGK).
+
+Ready to start? **[Fix a bug or open a proposal](https://github.com/expressots/expressots/issues/new/choose)**
+
+## Releases
+
+ExpressoTS follows **Semantic Versioning** and ships as a **bundle**: every published package shares the same version on each release, so you never have to reconcile cross-package version drift.
+
+Releases are published to npm in dependency order (`shared` → `core` → `adapter-express` → `cli` → `templates` → `studio-agent` → `studio`), tagged on GitHub, and documented in the release notes.
+
+See [Release notes → Support policy](./prologue/release.mdx#support-policy) for the support window of each version.
+
+## Code of conduct
+
+We follow the [Contributor Covenant](https://www.contributor-covenant.org/). Report unacceptable behaviour privately via [Discord DM](https://discord.com/invite/PyPJfGK) or the security contact below. All reports are confidential.
+
+## Security disclosures
+
+Please **do not** open public issues for security vulnerabilities.
+
+- **Report privately** via [GitHub Security Advisories](https://github.com/expressots/expressots/security/advisories/new) on the relevant repo.
+- We aim to **acknowledge within 7 days**.
+- We agree on a fix window with the reporter, ship a patch on every [supported version](./prologue/release.mdx#support-policy), then publish the advisory.
+
+## Support the Project
+
+ExpressoTS is MIT-licensed open source. See the **[support guide](./support-us.mdx)** to contribute.

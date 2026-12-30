@@ -1,0 +1,34 @@
+---
+title: "Unsupported media type"
+description: "The unsupported-media-type problem type in an ExpressoTS error response: when it is sent and what to do about it."
+---
+
+# Unsupported media type
+
+| | |
+| --- | --- |
+| Type URI | `https://doc.expresso-ts.com/docs/errors/unsupported-media-type` |
+| HTTP status | 415 |
+
+The route does not accept the `Content-Type` the request was sent with.
+
+## When it is sent
+
+A route declares the types it accepts with `@Consumes()`, and the request's `Content-Type` is not one of them. The framework sends this itself, with the code [`EXP2004`](./codes/exp2004.mdx).
+
+```json
+{
+    "type": "https://doc.expresso-ts.com/docs/errors/unsupported-media-type",
+    "title": "Unsupported Media Type",
+    "status": 415,
+    "detail": "Content-Type \"text/plain\" is not supported by this route. Supported: application/json",
+    "instance": "/api/users",
+    "errorCode": "EXP2004"
+}
+```
+
+## What to do
+
+Send the body as one of the types named in `detail`, with the matching `Content-Type` header.
+
+See [Error responses](./index.mdx) for the shape of the document and how to turn it on.

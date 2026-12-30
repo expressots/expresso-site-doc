@@ -1,0 +1,112 @@
+---
+sidebar_position: 4
+title: Providers
+description: Install, uninstall, and scaffold ExpressoTS providers from the CLI.
+---
+
+# Providers
+
+ExpressoTS providers are npm packages that drop pluggable functionality into your app: auth strategies, database adapters, log transports, message queues, and more. The CLI gives you three commands to work with them:
+
+| Command   | Purpose                                                                       |
+| --------- | ----------------------------------------------------------------------------- |
+| `add`     | Install an existing provider into the current project.                        |
+| `remove`  | Uninstall a provider.                                                         |
+| `create`  | Scaffold a new provider package from the official `provider` template.        |
+
+## add
+
+Install an ExpressoTS provider (or any npm package) into the current project.
+
+```bash
+expressots add <provider> [version]
+```
+
+| Flag                | Alias | Default | Description                                                                       |
+| ------------------- | ----- | ------- | --------------------------------------------------------------------------------- |
+| `--version <range>` | `-v`  | `latest` | Explicit version range (e.g. `^4.1.0`, `4.0.0-beta.1`).                          |
+| `--dev`             | `-d`  | `false` | Install as a devDependency.                                                       |
+
+The CLI detects the active package manager from your project's lockfile:
+
+| Lockfile present            | Package manager used |
+| --------------------------- | -------------------- |
+| `package-lock.json`         | `npm`                |
+| `yarn.lock`                 | `yarn`               |
+| `pnpm-lock.yaml`            | `pnpm`               |
+| `bun.lock`, `bun.lockb`     | `bun`                |
+
+If no lockfile is present, `add` falls back to `npm`.
+
+### Examples
+
+```bash
+# Install the latest version
+expressots add @expressots/provider-jwt
+
+# Install a specific version range
+expressots add @expressots/provider-jwt --version "^5.0.0"
+
+# Install as a dev dependency
+expressots add @expressots/provider-fake-mailer --dev
+```
+
+:::tip Watch for the provider App Store
+The provider catalogue is curated at [`expressots/providers`](https://github.com/expressots/providers). `expressots add` works with any npm package, but ExpressoTS-aware providers ship with idiomatic `@provide()` bindings and DI tokens.
+:::
+
+## remove
+
+Uninstall a provider.
+
+```bash
+expressots remove <provider>
+```
+
+Like `add`, the CLI uses the package manager detected from your lockfile.
+
+```bash
+expressots remove @expressots/provider-jwt
+```
+
+## create
+
+Scaffold a brand-new provider package: a standalone npm-publishable library that follows the ExpressoTS provider conventions (dual CJS/ESM, `lib/` output, GitHub workflows, husky hooks, Jest test scaffold).
+
+```bash
+expressots create <provider-name>
+# or
+expressots create --provider <provider-name>
+```
+
+`create` copies the provider template of the CLI's own version into a folder named after the provider, and writes the name into `package.json`. Without a name, it asks for one. It **does not** run `npm install`. That's your call.
+
+### After `create`
+
+```bash
+expressots create expressots-provider-redis
+cd expressots-provider-redis
+npm install
+```
+
+The starter ships with:
+
+- `src/index.ts`: exports what the package offers.
+- `src/greeter.provider.ts`: an example provider, to replace by your own.
+- `test/greeter.provider.spec.ts`: its test, for Jest.
+- `tsconfig.json`, `tsconfig.cjs.json` and `tsconfig.esm.json`: the build for CommonJS and for ES modules.
+- `scripts/`: helpers of the build.
+- `.github/`: workflows.
+
+Build, test, and publish with the usual npm workflow:
+
+```bash
+npm run build
+npm test
+npm publish --access public
+```
+
+## See also
+
+- [Providers](../compat/core/providers.mdx): the runtime provider API your package will implement.
+- [Provider Ecosystem](../compat/guides/provider-ecosystem.mdx): discovery + publishing tips.

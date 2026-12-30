@@ -1,0 +1,66 @@
+---
+title: "EXP1016: Entry of a module does nothing"
+description: "ExpressoTS framework code EXP1016: entry of a module does nothing. What it means and how to fix it."
+---
+
+# EXP1016: Entry of a module does nothing
+
+Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 application. The start does not report it. New in 5.0.
+
+A module lists a provider or a controller that cannot do what it is there for. The message names the class or token, and the file:
+
+```text
+AppModule provides MAIL_URL without a class, a value or a factory.
+  Requested by: src/app.module.ts:12
+  Why: "useValu" is no key of a provider, so nothing says what inject(MAIL_URL) gives.
+  Fix: Write { provide: MAIL_URL, useValue: ... } in place of "useValu".
+  Code: EXP1016
+```
+
+| The check fails for | What happens without a fix |
+| --- | --- |
+| A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt | Nothing says what `inject()` gives |
+| A listed class with routes and no `@controller()` | It counts as a provider, and its routes answer 404 |
+| A handler that cannot be called: `static`, `#private`, a getter, or named by a symbol | The route answers 404 or 500 |
+
+| The check passes with a warning for | What happens without a fix |
+| --- | --- |
+| A provider with a key that does not exist, such as `scoped` or `inject` | The key does nothing |
+| A factory that gives a promise | `inject()` gives the promise too, because `createApp()` does not wait for it |
+| A controller without a route | It answers nothing. One that listens to events is left out |
+| A method with nearly the name of `bootstrap()` or `shutdown()`, such as `bootstap()`, or NestJS's name for it, such as `onModuleInit()` | Nothing calls it |
+
+## Example
+
+```typescript title="src/app.module.ts"
+export const AppModule = createModule([
+  UserController, // has @GET() and no @controller()
+  { provide: MAIL_URL, useValu: "smtp://localhost" }, // misspelt
+  { provide: DATABASE, useFactory: async () => connect() }, // gives a promise
+]);
+```
+
+## Fix
+
+Follow the `Fix:` line of the message.
+
+- **A provider** has the keys `provide`, `scope`, and one of `useClass`, `useValue` and `useFactory`.
+- **A factory that needs another provider** calls `inject()` itself: `useFactory: () => create(inject(MAIL_URL))`.
+- **A controller** needs `@controller("/path")` above the class and a route such as `@GET("/")` above a method.
+- **A handler** is a plain public method of the class.
+- **What runs at the start and at the stop** is named `bootstrap()` and `shutdown()`, in a class made once per application.
+- **Something that has to connect first** is a class with a `bootstrap()`, which the start waits for:
+
+```typescript title="src/database.ts"
+export class Database {
+  private connection?: Connection;
+
+  async bootstrap(): Promise<void> {
+    this.connection = await connect();
+  }
+}
+```
+
+If you want the promise itself, type the token as one, `token<Promise<Connection>>("DATABASE")`, and await it where you use it.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

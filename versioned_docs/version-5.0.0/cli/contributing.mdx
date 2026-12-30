@@ -1,0 +1,43 @@
+---
+sidebar_position: 14
+title: Contributing
+description: Change a template, a generated file or a price of the ExpressoTS CLI.
+---
+
+# Contributing to the CLI
+
+The CLI, its templates and the prices it knows are in the [framework's repository](https://github.com/expressots/expressots). Open your pull request there. The [contribution guide](../contributing.mdx) covers building, testing and commit messages.
+
+| To change | Look in |
+| --- | --- |
+| What `expressots new` and `create` write | `templates/` |
+| What `expressots generate` writes | `packages/cli/src/generate/` |
+| What `expressots containerize` writes | `packages/cli/src/containerize/generators/` |
+| What `expressots cicd` writes | `packages/cli/src/cicd/` |
+| What `expressots migrate` writes | `packages/cli/src/migrate/` |
+| The prices behind `expressots costs` | `packages/cli/src/costs/providers/` |
+
+## Templates
+
+Change the folder in `templates/` of the framework's repository, not the repository [`expressots/templates`](https://github.com/expressots/templates): each release writes that one again.
+
+Try the v5 starter with the packages of your checkout:
+
+```bash
+pnpm try-v5 ../my-v5-app
+```
+
+For another template, build the CLI and let it copy from your checkout:
+
+```bash
+pnpm --filter "@expressots/cli..." build
+
+export EXPRESSOTS_DEV=1 EXPRESSOTS_USE_LOCAL_TEMPLATES=1 EXPRESSOTS_SKIP_INSTALL=1
+node packages/cli/bin/cli.js new ../my-app -p npm --compat
+```
+
+## Prices
+
+Correct a price in `packages/cli/src/costs/providers/`. In the pull request, name the page of the provider that says so, and the day you read it. The page [Pricing Data](./pricing.mdx#pricing-data-fields) lists the fields.
+
+To see prices of your own in `expressots costs pricing`, see [Your own price list](./pricing.mdx#custom-pricing-file).

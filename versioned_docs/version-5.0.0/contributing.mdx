@@ -1,0 +1,122 @@
+---
+sidebar_position: 10
+title: CONTRIBUTING
+description: "How to work in the ExpressoTS monorepo: repository layout, building and testing your changes, trying them in a real application, and opening a pull request."
+---
+
+# Contributing to the Monorepo
+
+Since v4, the entire framework lives in a single repository: **[expressots/expressots](https://github.com/expressots/expressots)**. Core, the CLI, the Express adapter, shared libraries, Studio, the official templates, and the examples are all developed, versioned, and released together. The old per-package repositories are archived and read-only.
+
+This page is the practical guide to working in that repository. For how decisions are made and how releases are governed, see [Governance](./governance.mdx).
+
+## Repository layout
+
+| Path | What lives there |
+| --- | --- |
+| `packages/core` | `@expressots/core`: the v5 API (modules, routes, dependency injection, events, testing) |
+| `packages/micro` | `@expressots/micro`: the router, the middleware and the servers that v5 runs on |
+| `packages/compat` | `@expressots/compat`: the v4 API, which a v4 project installs under the name `@expressots/core` |
+| `packages/shared` | `@expressots/shared` — shared types and utilities used across packages |
+| `packages/adapter-express` | `@expressots/adapter-express`: the Express.js adapter of the v4 API |
+| `packages/auth` | `@expressots/auth`: sign-in for v5. Not on npm yet |
+| `packages/cli` | `@expressots/cli` — the `expressots` / `ex` command-line tool |
+| `packages/boost-ts` | `@expressots/boost-ts` — functional programming utilities |
+| `apps/studio` | ExpressoTS Studio — the developer experience platform |
+| `apps/studio-agent` | The Studio runtime agent |
+| `templates/` | Source of truth for project templates (synced to [expressots/templates](https://github.com/expressots/templates) on each release) |
+| `examples/` | Example applications |
+| `scripts/release` | The release pipeline (maintainers) |
+
+All publishable packages share one version: a release bumps every package together, so you never reconcile cross-package version drift.
+
+## Prerequisites
+
+- **Node.js 22 or later**
+- **pnpm 10** (`corepack enable` or `npm i -g pnpm`)
+
+## Getting started
+
+```bash
+git clone https://github.com/expressots/expressots.git
+cd expressots
+pnpm install
+pnpm build          # build every package (turbo-cached, dependency order)
+pnpm test           # run every test suite
+pnpm lint           # lint every package
+```
+
+The repository uses [Turborepo](https://turbo.build/): builds and tests run in dependency order and are cached, so repeat runs only rebuild what changed.
+
+To iterate on a single package **and everything that depends on it**:
+
+```bash
+pnpm turbo run build test --filter=@expressots/core...
+```
+
+## Testing your changes in a real application
+
+Unit tests catch most regressions, but before opening a PR you should verify your change works in an application installed the way users install it. For a v5 application, one command does it all: see [below](#a-v5-application-in-one-command). For one on the v4 API:
+
+**1. Scaffold a test app with your CLI and your templates,** from the folder of the monorepo:
+
+```bash
+pnpm build
+EXPRESSOTS_DEV=1 EXPRESSOTS_USE_LOCAL_TEMPLATES=1 EXPRESSOTS_SKIP_INSTALL=1 \
+  node packages/cli/bin/cli.js new ../my-app -p npm --compat
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `EXPRESSOTS_DEV=1` | Turns the other two on |
+| `EXPRESSOTS_USE_LOCAL_TEMPLATES=1` | Copy the template from your checkout, and not from a release |
+| `EXPRESSOTS_SKIP_INSTALL=1` | Skip the install: your version is not on npm |
+
+**2. Install the framework from your build.** This builds and packs every public package into `.local-packs/` as npm tarballs, and points the application at them:
+
+```bash
+pnpm pack:local --link ../my-app
+```
+
+**3. Build and run:**
+
+```bash
+cd ../my-app
+npm run build
+npm run dev
+curl http://localhost:3000/api/health
+```
+
+After editing framework code, repeat step 2. It is fast, because only changed packages are built again.
+
+:::tip Why tarballs instead of `npm link`?
+Symlink-based linking can load a second copy of a package, and with it a second registry of classes and routes. In a v4 application a second copy of reflect-metadata breaks the container without a message. Packed tarballs also exercise exactly what gets published — the `exports` map, dual CJS/ESM entry points, and the `files` whitelist.
+:::
+
+### A v5 application in one command
+
+```bash
+pnpm try-v5 ../my-v5-app              # --pm npm (default) | pnpm | yarn | bun
+cd ../my-v5-app && npm run dev        # then: curl http://localhost:3000/api/health
+```
+
+`try-v5` installs and builds the monorepo, scaffolds your checkout's `templates/starter` with your CLI, as `expressots new my-v5-app` does, and installs it from tarballs of your build. The folder must be new and outside the monorepo.
+
+After a change to the framework, `pnpm pack:local --link ../my-v5-app` rebuilds and reinstalls. It works for any application, and replaces the tarballs in `.local-packs/`: run it for an older application before you reinstall that one. To remove the application, delete its folder.
+
+## Working on templates and examples
+
+The `templates/` directory in the monorepo is the **source of truth**. On every release it is synced to the standalone [expressots/templates](https://github.com/expressots/templates) repository and tagged, which is where the CLI scaffolds from. Open template PRs against the monorepo — never against the templates repository directly.
+
+The same applies to `examples/`: change them in the monorepo.
+
+## Opening a pull request
+
+1. Fork and branch from `main`.
+2. Use **[conventional commits](https://www.conventionalcommits.org/)** (`feat:`, `fix:`, `chore:`, `docs:` …) — commit messages drive the suggested version bump at release time, and a hook lints them.
+3. Add or update tests for what you changed; make sure `pnpm build`, `pnpm test`, and `pnpm lint` pass locally.
+4. Open the PR against `main`. CI runs the build and test suite on Node 22 and 24 plus CodeQL analysis; all three checks and one review are required to merge.
+
+You do **not** need to create a changeset or bump any versions — releases are cut by the core team with a pipeline that scans the commit history, versions every package together, publishes to npm, and syncs the templates repository.
+
+Questions while working on something? Ask in [Discord](https://discord.com/invite/PyPJfGK) or on the [issue](https://github.com/expressots/expressots/issues) you're tackling.

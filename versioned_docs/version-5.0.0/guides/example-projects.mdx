@@ -1,0 +1,129 @@
+---
+sidebar_position: 1
+title: Example Projects
+description: Sixteen runnable ExpressoTS 5 examples on GitHub, each with the page that explains it.
+---
+
+# Example Projects
+
+The folder [`examples`](https://github.com/expressots/expressots/tree/main/examples) of the ExpressoTS repository has 16 small applications. Each runs on its own and has tests. All are written for ExpressoTS 5. None uses the v4 API.
+
+## Quick start
+
+You need Node.js 22.9 or later, and 22.15 or later for the example with Studio, `15-openapi-studio`.
+
+```bash
+git clone https://github.com/expressots/expressots.git
+cd expressots/examples/01-starter-api
+npm install
+cp .env.example .env
+npm run dev      # http://localhost:3000/api
+npm test
+```
+
+The README of each example has its commands and requests to try. `./scripts/test-all.sh`, in `examples`, runs the tests of all of them.
+
+## All 16 projects
+
+"v5" is the API of `@expressots/core`: controllers, modules and `createApp()`. `micro()` is the router of `@expressots/micro`.
+
+| Project | API | What it shows | Documentation |
+| --- | --- | --- | --- |
+| [01-starter-api](https://github.com/expressots/expressots/tree/main/examples/01-starter-api) | v5 | A small REST API with validation and a test | [Overview](../framework/overview.mdx), [Routes](../framework/routes.mdx) |
+| [02-jwt-authentication](https://github.com/expressots/expressots/tree/main/examples/02-jwt-authentication) | v5 | Sign up, sign in with a password, and a JWT that `authenticate` reads | [Guards](../framework/guards.mdx), [Environment](../framework/environment.mdx) |
+| [03-authorization-rbac](https://github.com/expressots/expressots/tree/main/examples/03-authorization-rbac) | v5 | Roles, and a guard of your own | [Guards](../framework/guards.mdx) |
+| [04-database-inmemory](https://github.com/expressots/expressots/tree/main/examples/04-database-inmemory) | v5 | A repository behind a class, with the data in memory | [Providers and tokens](../framework/application.mdx#providers-and-tokens) |
+| [05-database-postgres](https://github.com/expressots/expressots/tree/main/examples/05-database-postgres) | v5 | A PostgreSQL pool that opens at the start and closes at the end | [The life cycle](../framework/application.mdx#the-life-cycle) |
+| [06-database-prisma](https://github.com/expressots/expressots/tree/main/examples/06-database-prisma) | v5 | The same with Prisma and its migrations | [The life cycle](../framework/application.mdx#the-life-cycle) |
+| [07-file-upload](https://github.com/expressots/expressots/tree/main/examples/07-file-upload) | v5 | Uploads with a size limit | [Body size and uploads](../framework/routes.mdx#body-size-and-uploads) |
+| [08-events](https://github.com/expressots/expressots/tree/main/examples/08-events) | v5 | Typed events and their handlers | [Events](../framework/interceptors-events.mdx#events) |
+| [09-message-queue](https://github.com/expressots/expressots/tree/main/examples/09-message-queue) | v5 | Jobs in a BullMQ queue, or in memory without Redis | [The life cycle](../framework/application.mdx#the-life-cycle), [Environment](../framework/environment.mdx) |
+| [10-redis-cache](https://github.com/expressots/expressots/tree/main/examples/10-redis-cache) | v5 | A cache in Redis, or in memory without it | [The life cycle](../framework/application.mdx#the-life-cycle), [Environment](../framework/environment.mdx) |
+| [11-testing](https://github.com/expressots/expressots/tree/main/examples/11-testing) | v5 | Unit tests, and tests of the whole application | [Testing](../framework/testing.mdx) |
+| [12-docker-compose](https://github.com/expressots/expressots/tree/main/examples/12-docker-compose) | v5 | The application, PostgreSQL and Redis with Docker Compose | [Deployment](./deployment.mdx), [Container development](./container-development.mdx) |
+| [13-micro-api](https://github.com/expressots/expressots/tree/main/examples/13-micro-api) | `micro()` | A service on `@expressots/micro` alone, without controllers | [The micro runtime](./micro-runtime.mdx) |
+| [14-interceptors](https://github.com/expressots/expressots/tree/main/examples/14-interceptors) | v5 | Code around a handler: interceptors and middleware | [Interceptors and events](../framework/interceptors-events.mdx), [Middleware](../framework/middleware.mdx) |
+| [15-openapi-studio](https://github.com/expressots/expressots/tree/main/examples/15-openapi-studio) | v5 | An OpenAPI document from the routes, and Studio | [OpenAPI](../features/openapi.mdx), [Studio](../studio/overview.mdx) |
+| [16-oauth-sign-in](https://github.com/expressots/expressots/tree/main/examples/16-oauth-sign-in) | v5 | Sign in with Google and GitHub | [Sign-in](../framework/sign-in.mdx) |
+
+## What some of them need
+
+Run these in the folder of the example.
+
+**02-jwt-authentication, 03-authorization-rbac:** copy `.env.example` to `.env`, and set `JWT_SECRET` (at least 32 random characters) and `DEMO_PASSWORD`, the password of the demo accounts. Without `DEMO_PASSWORD` there are no demo accounts.
+
+**05-database-postgres** needs PostgreSQL:
+
+```bash
+cp .env.example .env                       # set DB_PASSWORD
+docker run --name expressots-05-postgres \
+  -e POSTGRES_PASSWORD="$(grep '^DB_PASSWORD=' .env | cut -d= -f2-)" \
+  -e POSTGRES_DB=expressots \
+  -p 127.0.0.1:5433:5432 \
+  -d postgres:16
+npm install
+npm run dev
+```
+
+**06-database-prisma** needs PostgreSQL, the generated client and the tables:
+
+```bash
+cp .env.example .env                       # set the password in DATABASE_URL
+docker run --name expressots-06-prisma \
+  -e POSTGRES_PASSWORD="$(sed -n 's|^DATABASE_URL=.*://postgres:\(.*\)@.*|\1|p' .env)" \
+  -e POSTGRES_DB=expressots \
+  -p 127.0.0.1:5434:5432 \
+  -d postgres:16
+npm install
+npx prisma generate
+npx prisma migrate deploy
+npm run dev
+```
+
+Without a database, run the tests of these two with `SKIP_DB=1 npm test`. The second needs `npx prisma generate` first.
+
+**09-message-queue, 10-redis-cache** run in memory. To use Redis, start one and set `REDIS_URL`:
+
+```bash
+docker run --name expressots-redis -p 127.0.0.1:6379:6379 -d redis:7-alpine
+REDIS_URL=redis://localhost:6379 npm run dev
+```
+
+**11-testing** needs a token to start. Its tests make their own:
+
+```bash
+echo "API_TOKEN=$(openssl rand -hex 32)" > .env
+npm run dev
+```
+
+**12-docker-compose** starts everything in Docker:
+
+```bash
+npm install      # writes package-lock.json, which the image needs
+echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env
+docker compose up --build --wait
+```
+
+**13-micro-api** answers at `http://localhost:3000`, without `/api`.
+
+**15-openapi-studio** has two more commands:
+
+```bash
+npm run openapi  # writes openapi.json; needs no running server
+npm run studio   # in a second terminal, beside npm run dev: http://localhost:3333
+```
+
+**16-oauth-sign-in** uses `@expressots/auth`, which is not on npm yet, so `npm install` does not work in its folder. Run it from a checkout, with pnpm, in the root of the repository:
+
+```bash
+pnpm install
+cp -r examples/16-oauth-sign-in ../oauth-sign-in
+pnpm pack:local --link ../oauth-sign-in
+cd ../oauth-sign-in
+cp .env.example .env      # fill it in: the README says how
+npm run dev
+```
+
+## Examples for the v4 API
+
+The branch [`4.x`](https://github.com/expressots/expressots/tree/4.x/examples) has the same examples on the v4 API. The pages about [`@expressots/compat`](../compat/core/first-steps.mdx) link to them.

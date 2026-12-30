@@ -1,0 +1,294 @@
+---
+sidebar_position: 5.5
+title: The micro runtime
+description: "@expressots/micro, the fetch-native runtime: one application for Node, Cloudflare Workers, Vercel Edge, Deno and Bun."
+---
+
+# The micro runtime
+
+`@expressots/micro` is a router built on the Fetch API. A handler takes a `Request` and returns a `Response` or a value, so the same application runs on Node, Cloudflare Workers, Bun and Deno, where its test suite runs, and is written for any runtime with the Fetch API, such as Vercel Edge. The package imports nothing from Node outside its Node adapter: a Worker built with it needs no `nodejs_compat` flag and is about 8 KiB gzipped.
+
+It is what `expressots new <name> -p npm --compat --template micro --target cloudflare` builds on. `micro()` from `@expressots/adapter-express`, described in the [Micro API](../compat/guides/micro-api.mdx) guide, stays the way to run a micro application on Node with Express middleware.
+
+```bash
+npm install @expressots/micro
+```
+
+## An application
+
+```typescript
+import { HttpError, micro } from "@expressots/micro";
+
+const app = micro({ globalPrefix: "/api" });
+
+app.get("/users/:id", (request, ctx) => {
+    const user = users.get(ctx.params.id);
+    if (!user) throw new HttpError(404, `User ${ctx.params.id} not found`);
+    return user;
+});
+
+app.post("/users", async (request, ctx) => {
+    const body = await ctx.body<{ name: string }>();
+    return Response.json(users.create(body.name), { status: 201 });
+});
+
+export default { fetch: app.handler };
+```
+
+## What a handler returns
+
+What a handler returns is the response. The status does not depend on the method.
+
+| Returned | Response |
+| --- | --- |
+| a `Response` | sent as it is, so a status, headers or a stream are yours to set. On Node, [a few headers are checked](#requests-and-answers-on-node) |
+| a string | `text/plain; charset=utf-8` |
+| `undefined` | 204 No Content |
+| a `ReadableStream`, `ArrayBuffer` or typed array | the body, as `application/octet-stream` |
+| a `Blob` or `File` | the body, with its own type, or `application/octet-stream` without one |
+| anything else | JSON |
+
+A string is text, so one made from what a caller sent cannot run a script in a browser. To send HTML, return a `Response` with its own content type:
+
+```typescript
+app.get("/", () => new Response("<h1>Hello</h1>", { headers: { "content-type": "text/html; charset=utf-8" } }));
+```
+
+## The context
+
+The second argument, `ctx`, holds what the request does not:
+
+| Member | What it is |
+| --- | --- |
+| `ctx.params` | The route's path parameters, decoded |
+| `ctx.query` | The query string as an object. A key given more than once is an array of its values; brackets have no meaning |
+| `ctx.url` | The request's URL, parsed |
+| `ctx.env` | The runtime's bindings: a Worker's `env`. Type it with `micro<Env>()` |
+| `ctx.waitUntil(promise)` | Keeps work running after the response, where the runtime allows it |
+| `ctx.body()` | Reads the body once and parses it by its `Content-Type`: JSON, a form (an object; a repeated field becomes an array; a file a `File`), text, or bytes (`Uint8Array`). `undefined` when there is no body. You can keep its promise and await something else first: a body that cannot be read is answered when you await it |
+| `ctx.state` | Values a middleware leaves for the handlers after it |
+| `ctx.clientAddress` | The caller's IP address where [`serve()`](#running-it) runs the application: on Node, Bun and Deno. `undefined` in an exported handler and on Workers. Behind a proxy, set [`trustProxy`](#behind-a-proxy) |
+
+Malformed JSON is answered with 400. A body over 1 MiB is answered with 413: from its declared length before a byte is read, and as it streams when it declares none. `micro({ maxBodySize })` changes the limit, and `0` turns it off.
+
+## Routes
+
+Paths match as Express matches them: in any case, with or without a trailing slash. `:name` is a parameter, also inside a segment (`/files/:name.:ext`), and `*name` as the last segment is the rest of the path, as a string. A GET route answers HEAD too, and OPTIONS is answered with the methods a path has. `app.routes()` lists the routes, prefix included.
+
+## Middleware
+
+```typescript
+app.use(async (request, ctx, next) => {
+    const started = Date.now();
+    const response = await next();
+    response.headers.set("server-timing", `total;dur=${Date.now() - started}`);
+    return response;
+});
+
+app.use("/admin", (request) => {
+    if (!request.headers.get("authorization")) return new Response(null, { status: 401 });
+});
+
+app.get("/orders/:id", loadOrder, showOrder);
+```
+
+A middleware answers by returning a value, as a handler does, or lets the request go on by returning `next()` (whose response it may change) or by returning nothing. It runs in the order it was added among the routes, as in Express: middleware added after a route does not run for requests that route answers. Middleware for one route goes before its handler.
+
+`next()` resolves with the response to an error thrown further in, and never rejects. What a middleware does to a response, it does to a 404 or a 500 too. A `try` / `catch` around `next()` sees no error: read `response.status`, or answer errors in [`setErrorHandler()`](#errors).
+
+Express middleware does not run here: `(req, res, next)` functions need `micro()` from `@expressots/adapter-express`.
+
+### CORS and security headers
+
+`@expressots/micro/middleware` has both. Add them first, before the routes and other middleware:
+
+```typescript
+import { cors, secureHeaders } from "@expressots/micro/middleware";
+
+app.use(secureHeaders(), cors({ origin: "https://app.example.com" }));
+```
+
+`origin` is required, and `cors()` answers preflight requests itself. `secureHeaders()` sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Cross-Origin-Resource-Policy`; HSTS and a content security policy are sent when you give them a value. A wrong option stops the start with [`EXP4006`](../errors/codes/exp4006.mdx). [Middleware](../framework/middleware.mdx) lists every option.
+
+### Rate limit
+
+`rateLimit()` from `@expressots/micro/node` answers a client past 100 requests a minute with 429 and `Retry-After`. Put it on the routes that need it, such as sign-in, not on the whole application:
+
+```typescript
+import { rateLimit } from "@expressots/micro/node";
+
+app.post("/sign-in", rateLimit({ windowMs: 60_000, max: 10 }), signIn);
+```
+
+For all routes under a path, `app.use("/auth", rateLimit())` matches as the routes do. Write the whole path: `globalPrefix` is not added. Each process counts for itself. Behind a proxy, set [`trustProxy`](#behind-a-proxy), or all clients share one limit. [Rate limit](../framework/middleware.mdx#rate-limit) has the details.
+
+It needs the client's address. Without one, all requests share one limit, and a warning says so:
+
+- **On Bun and Deno,** start the application with [`serve()`](#serve-on-bun-and-deno). An exported handler knows no address.
+- **On Workers,** use Cloudflare's own rate limiting. No address is known there, and a Worker's memory is not shared between its instances.
+
+### Request log
+
+`requestLog()` from `@expressots/micro/middleware` writes one line for each answered request: method, path, status, duration and the client's address. Add it first, so that it logs 404s, refusals and errors too:
+
+```typescript
+import { requestLog } from "@expressots/micro/middleware";
+
+app.use(requestLog());
+```
+
+It never logs the query string, headers, cookies or bodies. The client's address is personal data: `requestLog({ clientAddress: false })` leaves it out.
+
+## Errors
+
+Every error is answered with a problem document (RFC 9457, `application/problem+json`), with the same types and codes as the rest of ExpressoTS:
+
+- A route that does not exist: 404, [`EXP2003`](../errors/codes/exp2003.mdx). Outside production the document lists the closest routes in `suggestions`.
+- An `HttpError`, or an error with a status and `expose: true`: its status and message. This includes an error with a 5xx status.
+- Anything else: [`EXP2002`](../errors/codes/exp2002.mdx), and it is logged. This includes an error with a 4xx status and no `expose: true`. It keeps its `status` or `statusCode` from 400 to 599, and is a 500 without one. Its message is sent outside production only. To tell the caller more, throw an `HttpError` of your own. A thrown value that is not an error is never echoed back.
+
+A 401 or 403 that your code throws is sent with `Cache-Control: no-store`. A `Response` of your own keeps its headers.
+
+`app.setErrorHandler((error, request, ctx) => ...)` answers errors your way; when it returns nothing, the problem document is sent.
+
+The environment is `micro({ environment })` when given, else `NODE_ENV`. When neither is set, or `NODE_ENV` is empty, it is production on every runtime. Set `NODE_ENV=development` to see details while you develop; `node --test` and `deno test` do not set it either. `createApp()` in [v5](../framework/application.mdx#the-environment) follows the same rule.
+
+## Logs
+
+What the package logs in production is one line of JSON for each entry: unexpected errors, warnings, a start that failed, and the start and stop of `serve()`. Elsewhere it is text. [Logs in production](../framework/middleware.mdx#logs-in-production) lists the fields. In production `serve()` logs that it listens, so print your own "Listening on" in development only.
+
+## Running it
+
+**Cloudflare Workers, Deno, Bun, Vercel Edge:** export the handler. On Bun and Deno, start with [`serve()`](#serve-on-bun-and-deno) instead if you use `rateLimit()` or `ctx.clientAddress`.
+
+```typescript
+export default { fetch: app.handler };
+```
+
+On Workers, `@expressots/micro/cloudflare` gives typed tokens for KV, D1, R2 and Queue bindings, resolved from the env of the request being answered. A token names a binding of the right kind, or the code does not compile:
+
+```typescript
+import { cloudflareBindings, servicesOf } from "@expressots/micro/cloudflare";
+
+interface Env {
+    SETTINGS: KVNamespace;
+    CACHE?: KVNamespace;
+}
+
+const bindings = cloudflareBindings<Env>();
+const Settings = bindings.kv("SETTINGS");
+
+const app = micro<Env>();
+app.get("/theme", async (request, ctx) => ({
+    theme: await servicesOf(ctx.env).get(Settings).get("theme"),
+}));
+```
+
+**Node:**
+
+```typescript
+import { serve } from "@expressots/micro/node";
+
+await serve(app, { port: 3000 });
+```
+
+`toNodeHandler(app)` gives a `node:http` request listener for a server you create yourself. Request and response bodies stream in both directions, each `Set-Cookie` stays its own header, and a request's `signal` aborts when the client goes away.
+
+`serve()` handles SIGTERM and SIGINT. It stops accepting requests, finishes those in progress and their `waitUntil()` work, runs the application's `stop()` if it has one, stops a v4 application given as [`fallback`](#hand-requests-to-another-application), and ends the process. The exit status is 0, or 1 when something was cut off, failed or took too long.
+
+All of this takes 8 seconds at most, or the `shutdown.timeout` you set. Of the 8 seconds, requests have 6.4 before they are cut off: the rest is kept for `stop()` and the `fallback`. [Stopping](../framework/application.mdx#stopping) has the details, also about a second signal.
+
+```typescript
+await serve(app, { port: 3000, shutdown: { timeout: 20_000 } }); // milliseconds, for the whole stop
+await serve(app, { port: 3000, shutdown: false });               // your own code handles signals
+```
+
+Pass `shutdown: false` if your code already handles these signals, since `serve()` ends the process. Keep the timeout below what your platform waits before it kills the process: 30 seconds on Kubernetes, 10 for `docker stop`. The default suits both. Windows has no SIGTERM: there only Ctrl+C runs this.
+
+### Requests and answers on Node
+
+`serve()` and `toNodeHandler()` follow these rules.
+
+A request gets 400 before any middleware runs, and is not logged, when:
+
+- its URL is not valid,
+- its `Host` header is more than a host with an optional port,
+- its target is neither a path nor a full `http://` or `https://` address, such as the `*` of `OPTIONS *`.
+
+A target that is a full address, as in `GET http://host/orders`, is treated as its path. A [`fallback`](#hand-requests-to-another-application) gets `/orders`, too. An HTTP/1.0 request without a `Host` header is served.
+
+When the client closes the connection before its body was read, `ctx.body()`, `request.text()` and reading `request.body` reject, so the code after them runs. Put what must always run, such as releasing a connection, in a `finally`.
+
+**You need not read a request's body.** On Node, up to 256 KiB of it is dropped, and the connection is kept. With more left, also after a 413, the client gets its answer and the connection closes.
+
+**Requests of one connection take turns.** On Node, a connection starts up to 64 requests per turn of the event loop; the rest follow in order. It holds up to 16 MiB of answers that wait for the one before them to be sent. With more it is closed, and a warning says so once. The answer under way is sent first, but a client that is still sending may not get all of it. It asks again for what it did not get.
+
+**A stream you began to read is yours after the answer, too.** Cancel it when you need no more: with over 256 KiB left, it holds up the connection's next request.
+
+For an answer:
+
+- **The length is set for you** when you return a string or a value that becomes JSON.
+- **A `Content-Length` you set must be the length of the body.** A value that is no number, or less than the first chunk of the body, gives a 500. With any other wrong length the connection closes, and the client gets a part of the answer or nothing at all. The error is logged in every case.
+- **You can return the answer of `fetch()`.** Where `fetch()` unpacked the body, `Content-Encoding` and `Content-Length` are left out. So are the headers that belong to the other connection.
+- **When the client leaves,** the body you returned is cancelled.
+- **An answer that cannot be sent** becomes an empty 500 with `Cache-Control: no-store` and none of the headers you had set.
+
+### Behind a proxy
+
+`ctx.clientAddress` is the address at the other end of the socket, so behind a proxy it is the proxy's, for every client. Tell `serve()` which proxies are yours: their exact number, or their addresses.
+
+```typescript
+await serve(app, { port: 3000, trustProxy: 1 });
+await serve(app, { port: 3000, trustProxy: ["10.0.0.0/8"] });
+```
+
+With a number too high, a client can choose its address. [Behind a proxy](../framework/middleware.mdx#behind-a-proxy) has the details. On Workers, read `request.headers.get("cf-connecting-ip")`.
+
+### `serve()` on Bun and Deno
+
+micro's behaviour and middleware suites, and those of `serve()`, run on Bun 1.5.0 and Deno 2.9.9. Start the application the same way as on Node, instead of exporting the handler:
+
+```typescript
+import { serve } from "@expressots/micro/node";
+
+await serve(app, { port: 3000 });
+```
+
+On Node and Deno, pass `request.clone()` to `fetch()`, not the request a handler was given: `fetch()` refuses that one.
+
+### Hand requests to another application
+
+`fallback` hands every request no route matches to another Node request listener, such as an Express application, instead of answering 404:
+
+```typescript
+import express from "express";
+
+const legacy = express();
+legacy.use(express.json());
+legacy.post("/orders", (req, res) => res.status(201).json(req.body));
+
+await serve(app, { port: 3000, fallback: legacy });
+```
+
+The listener gets Node's own request with its body unread. This application's middleware runs first and must not read the body of a request it lets through. `toNodeHandler(app, { fallback })` takes it too.
+
+`serve()` stops a v4 application given as `fallback: await v4.getRequestListener()`. Any other listener is yours to stop, and `toNodeHandler()` stops nothing. [Move from v4 route by route](../prologue/beside-v4.mdx) has the details: the paths that are never handed over, errors, CORS and Studio.
+
+### Studio
+
+`serve()` starts the [Studio](../studio/overview.mdx) agent by itself only where the environment is `development` and `@expressots/studio-agent` is installed. [The environment](#errors) is `micro({ environment })`, else `NODE_ENV`, else production.
+
+`serve(app, { studio: true })` starts it in any environment. `serve(app, { studio: false })`, or `EXPRESSOTS_STUDIO=false`, keeps it off. An exported handler starts none.
+
+## Compared with `micro()` on Express
+
+| | `@expressots/micro` | `micro()` from `@expressots/adapter-express` |
+| --- | --- | --- |
+| Handler | `(request, ctx)`, returns the response | `(req, res, next)`, Express's objects |
+| Runs on | Node, Workers, Bun and Deno (tested); any runtime with the Fetch API | Node; Workers and Lambda through an adapter |
+| Worker | ~8 KiB gzip, no `nodejs_compat` | ~200 KiB gzip, `nodejs_compat` |
+| Streaming | yes | not on serverless adapters |
+| Express middleware | no | yes |
+| `validateBody(schema)` | no: validate in the handler or a middleware | yes |
+| Studio | with `serve()` | yes |
+| `expressots inspect` | yes | yes |

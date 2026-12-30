@@ -1,0 +1,47 @@
+---
+title: "EXP4008: Environment is not valid"
+description: "ExpressoTS framework code EXP4008: environment is not valid. What it means and how to fix it."
+---
+
+# EXP4008: Environment is not valid
+
+Raised as an error, in every environment. The application does not start. The message names every variable at once and shows no value.
+
+It comes from [`bootstrap()`](../../compat/core/bootstrap.mdx#when-the-environment-stops-the-start) in v4's API, and in [v5](../../framework/overview.mdx) from [`defineEnv()`](../../framework/environment.mdx).
+
+## From `bootstrap()`
+
+A required environment variable or its `.env` file is missing.
+
+```text
+Missing required environment file: .env.development
+  Requested by: bootstrap() (envFileConfig)
+  Why: The environment is "development", so the start needs .env.development. Required and without a value: DATABASE_URL.
+  Fix: create .env.development with one line for each of PORT=3000, NODE_ENV=development, DATABASE_URL=<value>. No file on purpose (container, platform variables)? Set validateFile: false in envFileConfig: `required` is then checked in process.env.
+  Code: EXP4008
+```
+
+Set the variables the message names, in the file or on the platform. An empty value counts as missing. No file on purpose: `validateFile: false` in `envFileConfig`.
+
+## From `defineEnv()`
+
+Variables are missing, or the schema refuses them, or `defineEnv()` cannot use the schema.
+
+```text
+The environment is not valid: DATABASE_URL is missing; PORT is not valid (too_big).
+  Requested by: defineEnv()
+  Why: An empty variable counts as missing. Values are not shown, nor the schema's messages, which can repeat them.
+  Fix: Set DATABASE_URL, PORT as the schema asks: in .env (read by expressots dev and Bun; node needs --env-file-if-exists=.env), the platform's settings, or a Worker's wrangler vars and secrets (.dev.vars locally).
+  Code: EXP4008
+```
+
+| The message says | Do this |
+| ---------------- | ------- |
+| A variable is missing | Set it, or give it a default in the schema. An empty one (`PORT=`) counts as missing: to accept it, write `.default("")` |
+| A variable is not valid | Set it as the schema asks. The word in brackets says what is wrong, such as `too_big` or `invalid_format` |
+| A variable is missing that is in `.env` | Start Node with `--env-file-if-exists=.env`. In a test, set it at the top of `jest.config.ts` |
+| `There is no process.env here` | On Workers, pass the bindings: `defineEnv(schema, env)`, with `env` from `cloudflare:workers` |
+| `the schema as a whole is not valid` | Use `z.object()`, not `z.strictObject()`: the environment always has other variables |
+| `defineEnv() got no result from its schema` | Pass one synchronous schema that reports a wrong value as an issue: `z.url()`, not a transform that calls `new URL()` |
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

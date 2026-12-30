@@ -1,0 +1,195 @@
+---
+sidebar_position: 0
+title: Error responses
+description: The shape of an ExpressoTS error response (an RFC 9457 problem document), the problem types the framework sends, and the codes it prints.
+---
+
+# Error responses
+
+Since 4.4.0 a failed request can be answered in one shape whatever caught the failure: an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem document, sent as `application/problem+json`.
+
+```json
+{
+    "type": "https://doc.expresso-ts.com/docs/errors/not-found",
+    "title": "Not Found",
+    "status": 404,
+    "detail": "User with id 42 not found",
+    "instance": "/api/users/42"
+}
+```
+
+| Member      | What it holds                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| `type`      | A URI that names the kind of problem. Each one the framework sends leads to a page listed below. |
+| `title`     | The HTTP status in words.                                                                       |
+| `status`    | The HTTP status code.                                                                           |
+| `detail`    | What went wrong in this request.                                                                |
+| `instance`  | The path of the request, without its query string.                                              |
+| `errorCode` | A [framework code](#framework-codes), present when the framework itself detected the failure.   |
+
+## Turning it on
+
+Call `setErrorHandler` with `problemJson` in `configureServices()`:
+
+```typescript
+async configureServices(): Promise<void> {
+    this.Middleware.parse();
+    this.Middleware.setErrorHandler({ problemJson: true });
+}
+```
+
+With it, these are all answered as a problem document, in every environment:
+
+- an error a handler or middleware throws,
+- a request for a route that does not exist (404),
+- a request whose `Content-Type` the route does not accept (415),
+- a request that fails validation (400, with the failures in `errors`),
+- since 4.6.1, the [four refusals below](#refusals-that-follow-problemjson).
+
+The document also keeps `code` and `error`, the two members of the response `setErrorHandler()` sent before 4.4.0, so a client that reads them keeps working. The examples on these pages leave them out.
+
+An application built with `micro()` has the same option on the application itself:
+
+```typescript
+const app = micro();
+app.setErrorHandler({ problemJson: true });
+```
+
+A v4 project from `expressots new <name> --compat` has this call already.
+
+### Refusals that follow `problemJson`
+
+With `setErrorHandler({ problemJson: true })`, these refusals are problem documents too, since 4.6.1. Without it they keep their own shape.
+
+| Refusal | Status | What to read | Members gone in 5.0 |
+| ------- | ------ | ------------ | ---------------------- |
+| [`@FileUpload()`](../compat/guides/file-upload.mdx) refuses an upload | 400 | `detail`, such as `File too large` | `error` |
+| [Content negotiation](../compat/features/content-negotiation.mdx) with `strictMode: true` | 406 | `availableTypes`, the formats the route offers | `error`, `message` |
+| [`ValidateDTO`](../compat/features/dto-validator.mdx) | 400 | `errors`, as for `@validatedBody()` | `DTO`, `errorMessage` |
+| The rate limit of [`security()`](../compat/features/middleware.mdx) or a preset | 429 | `detail`, and the header `Retry-After` | none: it was plain text |
+
+```json
+{
+    "type": "about:blank",
+    "title": "Not Acceptable",
+    "status": 406,
+    "detail": "The requested content type is not supported",
+    "instance": "/report",
+    "availableTypes": ["text/csv"]
+}
+```
+
+- `about:blank` means that the status says it all.
+- A rate limit with a `handler` or `message` of your own keeps your answer.
+- **5.0 drops the members of the last column.** 4.x sends them beside the new ones. Let clients read `detail` and `errors`.
+- **One member changes its value:** `errorCode` of `ValidateDTO` is `"EXP3003"` and no longer `400`. The number is in `status`.
+
+### With no error handler registered
+
+An application of either kind that never calls `setErrorHandler` answers an uncaught error with a problem document, in every environment. Until 5.0 it did so outside production only, and production sent Express's own HTML page. An error handler you set still wins.
+
+This applies to `createMicroAPI()` too. A function deployed without `NODE_ENV`, such as an AWS Lambda function that runs a server of its own, answers with a problem document without a `stack`. An unexpected error has a fixed `detail`.
+
+## What reaches the client
+
+- Throw `new AppError(message, status)` for a failure you expect. The 4.x API also has helpers, such as `AppError.notFound("User", id)`. Its message is sent as `detail`.
+- Any other error without a 4xx status is answered with 500 and written to the log. Its message is sent as `detail` outside production only; in production `detail` is `An unexpected error occurred.`
+- An error that is no `AppError` and carries a 4xx status keeps that status. Since 5.0, production sends its message only when the error has `expose: true`, as the errors of `http-errors` with a 4xx status have. Otherwise `detail` is the general text above, `details`, `errorCode` and `validationErrors` are left out, and the log has the whole error. For a body or a path that cannot be read, `detail` is a text of the framework.
+
+### A request that could not be read
+
+A body that the parser refuses is answered with its 4xx status and a fixed text of the framework, whichever error handler of the framework you use. Since 5.0, `setErrorHandler()` without `problemJson` does so too; in 4.x it answered 500.
+
+| The request | Status | The text begins with |
+| --- | --- | --- |
+| Its body is not valid for its `Content-Type`, such as broken JSON | 400 | `The request body could not be parsed.` |
+| Its body cannot be decompressed | 400 | `The request body could not be decompressed.` |
+| Its body is too large | 413 | `The request body is too large.` |
+| Its body did not pass the `verify` function of [`parse()`](../compat/features/middleware.mdx#parse---unified-body-parsing) | The one of the error, or 403 | `The request body did not pass the application's check.` |
+| A parameter in its path cannot be decoded, as in `/users/%zz` | 400 | `The path could not be decoded.` |
+
+Compare the status in a client, not the text. To choose the text that a failed `verify` answers with, throw an `AppError` there: only that keeps its message, `errorCode` and `details`.
+
+The log has one line for each, a warning without a stack. For a body that cannot be parsed, production logs only `entity.parse.failed`:
+
+```text
+Refused POST /orders with 403: entity.verify.failed: No signature
+```
+
+## Problem types
+
+| Type | Status | Meaning |
+| ---- | ------ | ------- |
+| [`bad-request`](./bad-request.mdx) | 400 | The request could not be understood as sent. |
+| [`unauthorized`](./unauthorized.mdx) | 401 | The request carries no valid credentials. |
+| [`forbidden`](./forbidden.mdx) | 403 | The caller is known and is not allowed to do this. |
+| [`not-found`](./not-found.mdx) | 404 | No route, or no resource, matches the request. |
+| [`conflict`](./conflict.mdx) | 409 | The request conflicts with the current state of a resource. |
+| [`unsupported-media-type`](./unsupported-media-type.mdx) | 415 | The route does not accept the request's `Content-Type`. |
+| [`validation-failed`](./validation-failed.mdx) | 400 or 422 | A value in the request broke a rule of its schema. |
+| [`internal-server-error`](./internal-server-error.mdx) | 500 | The application failed in a way it did not expect. |
+
+An `AppError` with any other status has the type `about:blank`, which RFC 9457 defines as a problem with no meaning beyond its status code.
+
+The type URIs changed in 4.4.0. Earlier releases sent `https://expressots.dev/errors/...`, a domain the project does not own. A client that compares `type` against the old value needs the new one; see the [upgrade guide](../compat/upgrade_guide.mdx#upgrading-from-43-to-44).
+
+## Framework codes
+
+An error or development warning that the framework raises ends with a line `Code: EXPnnnn`. With JSON logs (`EXPRESSOTS_LOG=json`) the code is the field `code`. Every code below is stable: the wording of a message can change between releases, its code does not.
+
+| Code | Failure | Area |
+| ---- | ------- | ---- |
+| [`EXP1001`](./codes/exp1001.mdx) | Dependency is not bound | Dependency injection |
+| [`EXP1002`](./codes/exp1002.mdx) | Dependencies of a class cannot be read | Dependency injection |
+| [`EXP1003`](./codes/exp1003.mdx) | Singleton injects a request-scoped provider (v5) | Dependency injection |
+| [`EXP1004`](./codes/exp1004.mdx) | Dependency cycle (v5) | Dependency injection |
+| [`EXP1005`](./codes/exp1005.mdx) | `inject()` called outside the application (v5) | Dependency injection |
+| [`EXP1006`](./codes/exp1006.mdx) | Provider listed twice (v5) | Dependency injection |
+| [`EXP1007`](./codes/exp1007.mdx) | Guarded route, and no `authenticate` that `createApp()` can use (v5) | Dependency injection |
+| [`EXP1008`](./codes/exp1008.mdx) | Event handler made per request (v5) | Dependency injection |
+| [`EXP1009`](./codes/exp1009.mdx) | Route that can never answer (v5) | Routing |
+| [`EXP1010`](./codes/exp1010.mdx) | Controller field shared between requests (v5) | Dependency injection |
+| [`EXP1011`](./codes/exp1011.mdx) | Sign-in is not configured (v5) | Configuration and boot |
+| [`EXP1012`](./codes/exp1012.mdx) | A v4 name without v4's package (from 5.0) | Configuration and boot |
+| [`EXP1013`](./codes/exp1013.mdx) | More than one binding matches (from 4.6.1) | Dependency injection |
+| [`EXP1014`](./codes/exp1014.mdx) | The application has no container (from 5.0) | Testing |
+| [`EXP1015`](./codes/exp1015.mdx) | Test request that was never sent (from 5.0) | Testing |
+| [`EXP1016`](./codes/exp1016.mdx) | Entry of a module does nothing (from 5.0) | Dependency injection |
+| [`EXP2001`](./codes/exp2001.mdx) | Request body was not parsed | HTTP and routing |
+| [`EXP2002`](./codes/exp2002.mdx) | Unhandled error in a request handler | HTTP and routing |
+| [`EXP2003`](./codes/exp2003.mdx) | Route not found | HTTP and routing |
+| [`EXP2004`](./codes/exp2004.mdx) | Unsupported media type | HTTP and routing |
+| [`EXP2005`](./codes/exp2005.mdx) | No authenticated caller (v5) | HTTP and routing |
+| [`EXP2006`](./codes/exp2006.mdx) | Caller not allowed (v5) | HTTP and routing |
+| [`EXP2007`](./codes/exp2007.mdx) | Sign-in refused (v5) | HTTP and routing |
+| [`EXP2008`](./codes/exp2008.mdx) | Sign-in provider failed (v5) | HTTP and routing |
+| [`EXP3001`](./codes/exp3001.mdx) | Parameter is not validated | Validation |
+| [`EXP3002`](./codes/exp3002.mdx) | Validation package is not available | Validation |
+| [`EXP3003`](./codes/exp3003.mdx) | Request failed validation | Validation |
+| [`EXP3004`](./codes/exp3004.mdx) | No validator can apply the schema | Validation |
+| [`EXP4001`](./codes/exp4001.mdx) | Port is in use | Configuration and boot |
+| [`EXP4002`](./codes/exp4002.mdx) | Controller is in no module | Configuration and boot |
+| [`EXP4003`](./codes/exp4003.mdx) | Application did not start (v5) | Configuration and boot |
+| [`EXP4004`](./codes/exp4004.mdx) | Guarded route without authorization set up (from 4.6.0) | Configuration and boot |
+| [`EXP4005`](./codes/exp4005.mdx) | CORS allows credentials for any origin (from 4.6.0) | Configuration and boot |
+| [`EXP4006`](./codes/exp4006.mdx) | Option or value is not valid | Configuration and boot |
+| [`EXP4007`](./codes/exp4007.mdx) | Not possible on a v5 test application | Testing |
+| [`EXP4008`](./codes/exp4008.mdx) | A required environment variable or its `.env` file is missing | Configuration and boot |
+| [`EXP4009`](./codes/exp4009.mdx) | Class registered twice (from 4.6.0) | Dependency injection |
+| [`EXP4010`](./codes/exp4010.mdx) | Preset overrides drop security settings (4.6.1 to 4.x only) | Configuration and boot |
+| [`EXP4011`](./codes/exp4011.mdx) | Package of a security middleware is not installed (from 4.6.1) | Configuration and boot |
+| [`EXP4012`](./codes/exp4012.mdx) | The `csrf` option does nothing (from 4.6.1) | Configuration and boot |
+| [`EXP4013`](./codes/exp4013.mdx) | Custom scopes are refused (from 4.6.1, a warning until 5.0) | Dependency injection |
+| [`EXP4014`](./codes/exp4014.mdx) | Middleware path fits no route (from 4.6.1) | Configuration and boot |
+| [`EXP4015`](./codes/exp4015.mdx) | `createTestApp()` cannot do what an option asks (from 4.6.1) | Testing |
+| [`EXP4016`](./codes/exp4016.mdx) | Authenticator gave an error or an object without details (v5) | HTTP and routing |
+| [`EXP4017`](./codes/exp4017.mdx) | Interceptor does not run as written (from 4.6.1) | Configuration and boot |
+| [`EXP4018`](./codes/exp4018.mdx) | Two versions of v4 in one application (from 5.0) | Configuration and boot |
+| [`EXP4019`](./codes/exp4019.mdx) | A class extends `GuardCache` (from 5.0) | Configuration and boot |
+| [`EXP4021`](./codes/exp4021.mdx) | No CORS origin is named (from 5.0) | Configuration and boot |
+| [`EXP4022`](./codes/exp4022.mdx) | Compat is installed under core's or micro's name (from 5.0) | Configuration and boot |
+| [`EXP4023`](./codes/exp4023.mdx) | Sessions have no secret | Configuration and boot |
+
+Development warnings are printed once each, outside production. `EXP3001` names each handler once at the start. Set `EXPRESSOTS_DEV_WARNINGS=off` to silence them.
+
+`EXP4011`, `EXP4012`, `EXP4014`, `EXP4021` and the warning of `EXP4017` are different: they are logged at every start, in every environment, and `EXPRESSOTS_DEV_WARNINGS=off` does not turn them off.

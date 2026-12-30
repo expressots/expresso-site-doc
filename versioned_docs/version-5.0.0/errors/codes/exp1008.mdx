@@ -1,0 +1,25 @@
+---
+title: "EXP1008: Event handler made per request"
+description: "ExpressoTS framework code EXP1008: event handler made per request. What it means and how to fix it."
+---
+
+# EXP1008: Event handler made per request
+
+Raised as an error by `createApp()`, in every environment, before anything starts. Raised only by the [v5 API](../../framework/overview.mdx).
+
+An event handler (`@onEvent`) is created per request or per injection, and a handler needs an instance that lives as long as the application.
+
+```text
+OrderAuditHandler handles events, but is created per request.
+  Requested by: OrderAuditHandler
+  Why: an event has no request.
+  Fix: Mark OrderAuditHandler with @provideSingleton(), or remove its decorator.
+  Code: EXP1008
+```
+
+## Fix
+
+- Remove `@provide()` (or `@provideTransient()`) from the handler: `@onEvent` alone makes it once per application.
+- If the handler needs something made per request, pass what it needs in the event instead.
+
+All codes are listed under [Error responses](../index.mdx#framework-codes).

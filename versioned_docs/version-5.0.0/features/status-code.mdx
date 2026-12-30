@@ -1,0 +1,184 @@
+---
+sidebar_position: 11
+title: Status code
+description: Use the StatusCode enum for the status of a route and of an error, in v5 and on the 4.x API.
+---
+
+# Status code
+
+`StatusCode` is the enum of HTTP status codes in ExpressoTS. In v5 you use it in a route's options and in `AppError`; on the 4.x API also in `@Http()`, `res.status()` and exception filters. It maps the standard [RFC 9110](https://httpwg.org/specs/rfc9110.html#overview.of.status.codes) status codes to typed numbers, eliminating the magic-number sprawl that creeps into Express apps.
+
+```typescript
+import { StatusCode } from "@expressots/core";
+
+StatusCode.OK;             // 200
+StatusCode.Created;        // 201
+StatusCode.NoContent;      // 204
+StatusCode.BadRequest;     // 400
+StatusCode.Unauthorized;   // 401
+StatusCode.Forbidden;      // 403
+StatusCode.NotFound;       // 404
+StatusCode.Conflict;       // 409
+StatusCode.UnprocessableEntity; // 422
+StatusCode.TooManyRequests;     // 429
+StatusCode.InternalServerError; // 500
+StatusCode.BadGateway;          // 502
+StatusCode.ServiceUnavailable;  // 503
+```
+
+Five families:
+
+- **1xx**: informational responses (rarely used directly)
+- **2xx**: successful responses
+- **3xx**: redirection
+- **4xx**: client errors
+- **5xx**: server errors
+
+See the [MDN status code reference](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) for the full meaning of each code.
+
+## Where to use it
+
+Put the status of a successful answer in the route's options, and that of an error in `AppError`:
+
+```ts
+import { AppError, controller, GET, inject, type Input, POST, StatusCode } from "@expressots/core";
+
+const Get = { params: UserParamsSchema };
+const Create = { body: CreateUserRequestSchema, status: StatusCode.Created };
+
+@controller("/users")
+export class UserController {
+  private readonly users = inject(UserRepository);
+
+  @GET("/:id", Get)
+  get({ params }: Input<typeof Get>): User {
+    const user = this.users.find(params.id);
+    if (!user) throw new AppError("No such user", StatusCode.NotFound);
+    return user;
+  }
+
+  @POST("/", Create)
+  create({ body }: Input<typeof Create>): User {
+    return this.users.create(body);
+  }
+}
+```
+
+Without `status`, a route answers 200, a `@POST` too, or 204 when the handler returns nothing. To choose the status while the handler runs, return a `Response`, which has its own: `Response.json(job, { status: StatusCode.Accepted })`.
+
+See [Route options](../framework/routes.mdx#route-options), [What a handler returns](../framework/routes.mdx#what-a-handler-returns) and [Error responses](../errors/index.mdx).
+
+## On the 4.x API
+
+This section is for an application on the 4.x API, which 5.0 has in [`@expressots/compat`](../compat/index.mdx).
+
+### `@Http(...)` decorator
+
+Declare the success status next to the route, return the body, and let the framework do the wiring.
+
+```typescript
+import { controller, Get, Http, Post, body, param } from "@expressots/adapter-express";
+import { StatusCode } from "@expressots/core";
+
+@controller("/users")
+export class UsersController {
+    @Post("/")
+    @Http(StatusCode.Created)
+    create(@body() dto: CreateUserDTO) {
+        return this.users.create(dto);
+    }
+
+    @Get("/:id")
+    @Http(StatusCode.OK)
+    getById(@param("id") id: string) {
+        return this.users.findById(id);
+    }
+}
+```
+
+### Direct `res.status(...)`
+
+When you need to choose the status at runtime (e.g. 200 vs 201 vs 304):
+
+```typescript
+import { controller, Get, param, response } from "@expressots/adapter-express";
+import { StatusCode } from "@expressots/core";
+import type { Response } from "express";
+
+@controller("/cache")
+export class CacheController {
+    @Get("/:key")
+    fetch(@response() res: Response, @param("key") key: string) {
+        const cached = this.cache.get(key);
+        if (cached === undefined) {
+            return res.status(StatusCode.NotFound).send();
+        }
+        if (cached.notModified) {
+            return res.status(StatusCode.NotModified).send();
+        }
+        return res.status(StatusCode.OK).json(cached.value);
+    }
+}
+```
+
+### Inside `AppError` and `report.error()`
+
+Errors thrown anywhere in the request pipeline carry a status code through to the response:
+
+```typescript
+import { AppError, NotFoundError, StatusCode } from "@expressots/core";
+
+if (!user) {
+    throw new NotFoundError("User", id); // "User with id <id> not found", 404
+}
+
+if (await this.users.findByEmail(email)) {
+    throw new AppError("Email already in use", StatusCode.Conflict, "users.create");
+}
+
+// Or with the Report helper:
+throw this.report.error("User already exists", StatusCode.BadRequest, "users.create");
+```
+
+The exception filter pipeline turns these into RFC 7807 problem-details responses with the right status code automatically. See **[Error handling](../compat/features/error-handling.mdx)**.
+
+### Inside use cases
+
+```typescript
+import { provide, Report, StatusCode } from "@expressots/core";
+
+@provide(CreateUserUseCase)
+export class CreateUserUseCase {
+    constructor(
+        private readonly users: UserRepository,
+        private readonly report: Report,
+    ) {}
+
+    async execute(data: ICreateUserRequestDTO): Promise<ICreateUserResponseDTO> {
+        const { name, email } = data;
+
+        if (await this.users.findByEmail(email)) {
+            throw this.report.error(
+                "User already exists",
+                StatusCode.BadRequest,
+                "users.create",
+            );
+        }
+
+        const user = await this.users.create(new User(name, email));
+        return { id: user.id, name: user.name, email: user.email, status: "success" };
+    }
+}
+```
+
+## Why use the enum?
+
+- **Refactor-safe**: your IDE rejects typos.
+- **Searchable**: `StatusCode.Conflict` is greppable; `409` is not.
+- **Consistent**: the framework also uses `StatusCode` in its built-in errors, so your code matches its output.
+
+## See also
+
+- **[Routes](../framework/routes.mdx)**: the options of a route, and what a handler returns.
+- **[Error handling](../compat/features/error-handling.mdx)** (4.x API): `AppError`, `report.error`, RFC 7807 responses.
+- **[Exception filters](../compat/features/exception-filters.mdx)** (4.x API): custom error → response mapping.

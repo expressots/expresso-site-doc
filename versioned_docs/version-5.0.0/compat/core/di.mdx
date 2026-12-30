@@ -1,0 +1,323 @@
+---
+sidebar_position: 8
+title: Injection
+description: Dependency Injection in ExpressoTS.
+---
+
+import diImg from "./img/di.png";
+
+# Dependency Injection
+
+Dependency Injection (DI) is a design pattern where an object receives the instances it depends on rather than constructing them itself. ExpressoTS uses [InversifyJS](https://inversify.io/) under the hood and layers its own decorator and scope system on top, giving you fine-grained control over how services are created, shared, and disposed.
+
+## Benefits
+
+- **Decoupling** — components depend on abstractions, not on concrete implementations. Dependencies can be swapped without touching the consumer.
+- **Testability** — injecting mock or stub implementations makes unit testing straightforward.
+- **Reusable code** — the same class can be used in different contexts with different injected dependencies.
+- **Easier maintenance** — object creation is centralized; when a class changes you typically update one place.
+- **Lifecycle management** — the container manages instance lifetimes through scopes (Request, Singleton, and Transient). See **[Lifecycle Hooks](./lifecycle.mdx)** for advanced lifecycle management.
+- **Concurrency safety** — the container handles service lifetimes in a concurrent environment automatically.
+
+## Architecture
+
+The diagram below shows how the DI container, modules, controllers, use cases, and providers relate to each other, each with its own scope.
+
+<div style={{ textAlign: "center" }}>
+    <img
+        src={diImg}
+        style={{ width: "100%", maxWidth: "960px" }}
+        alt="ExpressoTS v4 DI architecture: AppContainer with modules, controllers, use cases, and providers with scope annotations"
+    />
+</div>
+
+---
+
+- The container has a default scope, `Request`.
+- Each request makes a new controller. Neither the scope of a module nor `@scope()` changes that: see [Controller scope](#controller-scope).
+- Providers, use cases, entities, and other classes can have independent scopes via their decorator.
+
+## Components
+
+| Component | Description |
+| ---------- | --- |
+| **Container** | The root DI container (`AppContainer`) that holds all bindings. |
+| **Module** | Groups related controllers and their dependencies together with `CreateModule()`. |
+| **Controller** | Primary interface between client and server; handles incoming HTTP requests. |
+| **Use Case** | Business logic class injected into controllers. |
+| **Provider** | Reusable service (email, database, cache) injected into use cases or controllers. |
+
+## Scope decorators
+
+Scopes control how many instances of a class the container creates:
+
+| Decorator | Scope | Behavior |
+| --- | --- | --- |
+| `@provide(Class)` | Request | One instance per lookup in the container (default) |
+| `@provideSingleton(Class)` | Singleton | One instance for the entire application lifetime |
+| `@provideTransient(Class)` | Transient | New instance on every injection |
+| `@provideInScope(Class, "name")` | Custom | [Refused since 5.0](#custom-scope) |
+
+### Request scope (default)
+
+```typescript
+import { provide } from "@expressots/core";
+
+@provide(UserService)
+export class UserService {
+    // One instance for a controller and everything it injects
+}
+```
+
+Request scope means one instance per lookup in the container, not per HTTP request. A controller and everything it injects are one lookup, so they share the instance. A middleware or guard that looks the class up gets its own.
+
+### Singleton scope
+
+```typescript
+import { provideSingleton } from "@expressots/core";
+
+@provideSingleton(DatabasePool)
+export class DatabasePool {
+    // One instance shared across the entire application
+    // Created on first resolution, cached forever
+}
+```
+
+### Transient scope
+
+```typescript
+import { provideTransient } from "@expressots/core";
+
+@provideTransient(CorrelationId)
+export class CorrelationId {
+    readonly id = crypto.randomUUID();
+    // Brand new instance every time it is injected
+}
+```
+
+### Custom scope
+
+**Refused since 5.0** ([`EXP4013`](../../errors/codes/exp4013.mdx)). A custom scope, as in `inScope("tenant")` or `@provideInScope(Class, "tenant")`, would have one instance for the whole application, not one for each tenant.
+
+- **At the start:** an application with such a class does not start, and the error names every one.
+- **After the start:** `inScope()` throws at that line.
+- **In every container:** none gives an instance of such a class, not even a child container made for one request. In a child container that you make for each request, use `inSingletonScope()`.
+
+Use `@provideSingleton()`, and pass the tenant's id to its methods: see [the example](./providers.mdx#custom-scopes-with-provideinscope).
+
+## The `@Provider` decorator
+
+For providers that need rich metadata, use the `@Provider` decorator which combines scope, source tracking, and metadata in one:
+
+```typescript
+import { Provider, IProvider } from "@expressots/core";
+
+@Provider({
+    scope: "Singleton",
+    name: "Redis Cache",
+    version: "2.0.0",
+    description: "Redis caching provider",
+    author: "My Team",
+    source: "external",
+    dependencies: ["DatabaseProvider"],
+    priority: 10,
+})
+export class RedisCacheProvider implements IProvider {
+    readonly name = "Redis Cache";
+    readonly version = "2.0.0";
+}
+```
+
+See **[Providers](./providers.mdx)** for the full provider API.
+
+## Injecting dependencies
+
+### Constructor injection
+
+The most common pattern — dependencies are declared as constructor parameters with `@inject()`:
+
+```typescript
+import { provide, inject } from "@expressots/core";
+
+@provide(CreateUserUseCase)
+export class CreateUserUseCase {
+    constructor(
+        @inject(EmailProvider) private email: EmailProvider,
+        @inject(DatabaseProvider) private db: DatabaseProvider,
+    ) {}
+
+    async execute(dto: CreateUserDTO): Promise<UserResponseDTO> {
+        const user = await this.db.save(dto);
+        await this.email.sendWelcome(user.email);
+        return { id: user.id, status: "created" };
+    }
+}
+```
+
+### Multi-injection
+
+Inject all bindings for a given identifier with `@multiInject()`:
+
+```typescript
+import { provide, multiInject } from "@expressots/core";
+
+@provide(NotificationService)
+export class NotificationService {
+    constructor(
+        @multiInject("INotificationChannel")
+        private channels: INotificationChannel[],
+    ) {}
+
+    async notifyAll(message: string): Promise<void> {
+        await Promise.all(this.channels.map((ch) => ch.send(message)));
+    }
+}
+```
+
+### Extending a class
+
+The container reads the constructor of every class a provider extends, so each needs a decorator. Add `@injectable()` to your own base class, and `@unmanaged()` to each constructor parameter that `super()` fills:
+
+```typescript
+import { inject, injectable, provide, unmanaged } from "@expressots/core";
+import { DatabaseProvider } from "./database.provider";
+
+@injectable()
+export abstract class Repository {
+    constructor(@unmanaged() protected readonly table: string) {}
+}
+
+@provide(UserRepository)
+export class UserRepository extends Repository {
+    constructor(@inject(DatabaseProvider) private readonly db: DatabaseProvider) {
+        super("users");
+    }
+}
+```
+
+Do not extend a class from a library: hold it in a field, as `private readonly cache = new LRUCache({ max: 100 })`. Otherwise the application stops at startup with [`EXP1002`](../../errors/codes/exp1002.mdx).
+
+`@unmanaged()` counts for the constructor it is written in. In a derived class with its own constructor, write `@inject()` on each parameter, or `@unmanaged()` on one that is meant to be `undefined`. Since 5.0, a class stops the start with [`EXP1002`](../../errors/codes/exp1002.mdx) when its arguments would come in the wrong places: a parameter with neither below a base class that has `@unmanaged()`, or an `@unmanaged()` of its own before a parameter the container fills.
+
+## Controller scope
+
+Each request makes a new controller. `@scope()` on a controller and the scope of its module, as in `CreateModule([MetricsController], Scope.Singleton)`, have no effect on it. What must last between requests goes in a class of its own with `@provideSingleton()`:
+
+```typescript
+import { controller, Get } from "@expressots/adapter-express";
+import { inject, provideSingleton } from "@expressots/core";
+
+@provideSingleton(HitCounter)
+export class HitCounter {
+    count = 0; // one instance for the whole application
+}
+
+@controller("/metrics")
+export class MetricsController {
+    constructor(@inject(HitCounter) private readonly hits: HitCounter) {}
+
+    @Get("/")
+    read() {
+        return { hits: ++this.hits.count };
+    }
+}
+```
+
+:::info
+With `defaultScope: "Singleton"` in the [container](#container-configuration), one instance of each controller answers every request. So does one of each `@provide()` class. None of them may then keep the data of a request in a field.
+:::
+
+## Container configuration
+
+`AppContainer` wraps the InversifyJS container with ExpressoTS defaults:
+
+```typescript
+import { AppContainer, Scope } from "@expressots/core";
+
+const container = new AppContainer({
+    defaultScope: Scope.Request,      // default
+    autoBindInjectable: true,         // auto-bind @injectable classes
+    skipBaseClassChecks: false,
+});
+
+container.create([
+    new UserModule(),
+    new ProductModule(),
+]);
+```
+
+### Container introspection
+
+The container exposes a v4 introspection API for debugging and tooling:
+
+```typescript
+// Get all bindings
+const bindings = container.getBindingsInfo();
+
+// Summary statistics
+const summary = container.getBindingsSummary();
+console.log(`Total: ${summary.total}`);
+console.log(`Singletons: ${summary.byScope["Singleton"] || 0}`);
+
+// Filter bindings
+const singletons = container.filterBindings({ scope: "Singleton" });
+const controllers = container.filterBindings({ identifier: "Controller" });
+
+// Formatted view for debugging
+console.log(container.getFormattedBindingsView());
+
+// Full introspection (for Studio)
+const data = container.introspect();
+```
+
+## Circular dependencies
+
+Circular dependencies occur when two or more classes depend on each other, creating a resolution loop.
+
+### Lazy injection
+
+Use `LazyServiceIdentifier` to defer resolution until the dependency is actually used:
+
+```typescript
+import { provide, inject, LazyServiceIdentifier } from "@expressots/core";
+
+@provide(ServiceA)
+class ServiceA {
+    constructor(
+        @inject(new LazyServiceIdentifier(() => ServiceB))
+        private serviceB: ServiceB,
+    ) {}
+}
+
+@provide(ServiceB)
+class ServiceB {
+    constructor(@inject(ServiceA) private serviceA: ServiceA) {}
+}
+```
+
+`ServiceB` is injected into `ServiceA` lazily, breaking the circular dependency at construction time.
+
+### Other strategies
+
+- **Factory injection** — use factory functions to create instances on demand, avoiding circular references at construction time.
+- **Proxies** — employ proxies to delay resolution, giving more control over when and how the dependency is resolved.
+
+## Scope registry
+
+`ScopeRegistry` and `globalScopeRegistry` are deprecated. The container no longer uses them, because [custom scopes are refused](#custom-scope): `clearScope()` has no effect on it. Remove them from your code.
+
+## Best practices
+
+1. **Prefer Request scope** for most services — it is stateless and scales naturally with concurrent requests.
+2. **Use Singleton** for shared infrastructure — database pools, caches, configuration, and providers with `IBootstrap` / `IShutdown`.
+3. **Use Transient sparingly** — every injection creates a new instance, which has a performance cost.
+4. **Do not use `@provideInScope()`**: it stops the start. Use `@provideSingleton()`, and pass the tenant's id to its methods.
+5. **Inject by class** rather than string tokens when possible for type safety.
+6. **Use `LazyServiceIdentifier`** to break circular dependencies rather than restructuring your entire architecture.
+7. **Inspect bindings** during development with `container.getFormattedBindingsView()` or `container.introspect()` to verify scopes are correct.
+
+---
+
+## Support the Project
+
+ExpressoTS is MIT-licensed open source. See the **[support guide](../../support-us.mdx)** to contribute.

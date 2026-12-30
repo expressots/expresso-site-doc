@@ -1,0 +1,1020 @@
+---
+sidebar_position: 6
+title: Testing Module
+description: Comprehensive testing utilities for unit, integration, and E2E testing.
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+# Testing Module
+
+ExpressoTS v4 includes a powerful testing module that provides comprehensive utilities for unit, integration, and end-to-end testing with zero-config setup.
+
+## Overview
+
+The testing module provides:
+
+-   **Zero-Config Setup**: Create fully functional test apps with one function call
+-   **Smart Mocks**: Auto-suggestion of dependencies with full TypeScript support
+-   **Fluent HTTP Testing**: Chainable, readable API better than supertest
+-   **Snapshot Testing**: API snapshot testing with diff output
+-   **Load Testing**: Built-in performance testing utilities
+-   **Database Testing**: Fixtures and test database management
+
+## Getting Started
+
+### Installation
+
+The testing module is included in `@expressots/core`:
+
+```typescript
+import { createTestApp, request, mockProvider } from "@expressots/core";
+```
+
+### Zero-Config Test Setup
+
+Create a fully functional test application with a single function call:
+
+```typescript
+import { createTestApp } from "@expressots/core";
+import { App } from "./app";
+
+describe("UserController", () => {
+    let testApp: Awaited<ReturnType<typeof createTestApp>>;
+
+    beforeAll(async () => {
+        testApp = await createTestApp(App, { autoCleanup: false });
+    });
+
+    afterAll(async () => {
+        await testApp.cleanup();
+    });
+
+    test("GET /users returns user list", async () => {
+        const response = await testApp.request.get("/users").execute();
+        expect(response.status).toBe(200);
+    });
+});
+```
+
+### createTestApp Return Value
+
+The `createTestApp` function returns:
+
+```typescript
+const {
+    app,        // Test app wrapper (get services, override providers, close)
+    container,  // The DI container for resolving services
+    request,    // Fluent HTTP testing client
+    port,       // The actual port the test server listens on
+    baseUrl,    // http://localhost:{port}
+    cleanup,    // Cleanup function: closes the server and restores env vars
+} = await createTestApp(App);
+```
+
+### Options
+
+- `mockProviders`: replaces providers before the application starts. The real provider is not made and its `bootstrap()` does not run. This is how to keep a database out of a test.
+- `env`: environment variables for the test. `NODE_ENV` is always `test`.
+- `port`: 0 by default, which takes a free port.
+- `autoCleanup`: set it to `false` when you call `createTestApp()` inside `beforeAll()`, and call `cleanup()` in `afterAll()`.
+- `shutdown`: on by default since 5.0: `cleanup()` also stops [what the providers opened](#closing-what-the-application-opened). With `false` it only closes the server.
+
+Since 5.0, a mock without a value is refused ([EXP4015](../../errors/codes/exp4015.mdx)). So is an application whose class has no container, because mocks and overrides could not reach it ([EXP1014](../../errors/codes/exp1014.mdx)).
+
+**Deprecated: `skipModules` and `enableLogging`**
+
+They have no effect, and setting one logs a warning ([EXP4015](../../errors/codes/exp4015.mdx)).
+
+- Instead of `skipModules`, replace what the module's providers open with `mockProviders`.
+- Instead of `enableLogging`, call `this.Middleware.logger({ disableInTest: false })` in `configureServices()`. In v5, put `requestLog()` from `@expressots/micro/middleware` in the `middleware` of `createApp()`.
+
+### The client's address
+
+From 4.6.2, requests to `baseUrl` always come from the same client address within an application, so a rate limit counts them together. Which loopback address it is depends on the machine, so do not expect a certain one. To test with two clients, write `127.0.0.1` and `[::1]` in the URL, with `port`.
+
+### Closing what the application opened
+
+`cleanup()` stops the application as a signal does, so no database pool, timer or queue connection of a provider stays open:
+
+```typescript
+let testApp: Awaited<ReturnType<typeof createTestApp>>;
+
+beforeAll(async () => {
+    testApp = await createTestApp(App, { autoCleanup: false });
+});
+
+afterAll(() => testApp.cleanup());
+```
+
+It runs every provider's `shutdown()` and the application's `serverShutdown()`, closes the server, removes its signal handlers and puts back all of `process.env`. An error in a `shutdown()` is logged with the provider's name. If the start fails, what had started is shut down before `createTestApp()` rejects.
+
+Until 5.0 this needed `shutdown: true`. If a test of yours must not run these hooks, pass `shutdown: false`. `shutdown: true` for an application without `stop()` is refused with [EXP4015](../../errors/codes/exp4015.mdx).
+
+:::tip v5
+`createTestApp()` also takes a v5 application: `createTestApp(app)`, answered in process with no port. `autoCleanup` is off there, so call `cleanup()` in `afterAll`. [Testing in v5](../../framework/testing.mdx) says what differs.
+:::
+
+## Fluent HTTP Testing
+
+The fluent request API provides a chainable, readable interface for HTTP testing:
+
+### Basic Requests
+
+```typescript
+import { createTestApp, request } from "@expressots/core";
+
+const testApp = await createTestApp(App);
+
+// GET request
+await request(testApp).get("/users").expectStatus(200).execute();
+
+// POST request
+await request(testApp)
+    .post("/users")
+    .send({ name: "John", email: "john@test.com" })
+    .expectStatus(201)
+    .execute();
+
+// PUT request
+await request(testApp)
+    .put("/users/123")
+    .send({ name: "Jane" })
+    .expectStatus(200)
+    .execute();
+
+// DELETE request
+await request(testApp).delete("/users/123").expectStatus(204).execute();
+```
+
+`request()`, `snapshotRequest()`, `loadTest()` and `stressTest()` take the result of `createTestApp()`, not its `app`.
+
+:::caution `.execute()` sends the request
+Without `.execute()`, or its alias `.end()`, nothing is sent and no `expect…` is checked, also when you `await` the chain. The test then passes without testing anything.
+
+In the test of a [v5 application](../../framework/testing.mdx), `cleanup()` from `@expressots/core/testing` throws [EXP1015](../../errors/codes/exp1015.mdx) when a request that expects something was never sent. For a v4 `App` class nothing says so.
+:::
+
+### Response Assertions
+
+```typescript
+await request(testApp)
+    .get("/users/123")
+    .expectStatus(200)
+    .expectBody<User>({
+        id: 123,
+        name: "John",
+        email: "john@test.com",
+    })
+    .expectHeaders({ "content-type": "application/json" })
+    .execute();
+```
+
+### Reading the parsed response
+
+Most assertions are chainable, but you often need to drill into the response body or headers after the chain has run. Two terminal methods return a `FluentResponse<T>`:
+
+| Method | When to use it |
+| --- | --- |
+| `.execute()` | The standard finisher. Runs the request, validates every chained `expect…` matcher, and resolves to a `FluentResponse<T>`. |
+| `.end()` | Alias kept for ergonomic parity with `supertest`. Identical behaviour to `.execute()`. |
+
+```typescript
+import { request, FluentResponse } from "@expressots/core";
+
+const response: FluentResponse<{ status: string; uptime: number }> = await request(testApp)
+    .get("/api/health")
+    .expectStatus(200)
+    .execute();
+
+expect(response.body.status).toBe("ok");
+expect(typeof response.body.uptime).toBe("number");
+expect(response.headers["content-type"]).toMatch(/application\/json/);
+```
+
+The `FluentResponse<T>` body type defaults to `any`, so this works without any explicit generic at all (matches the templates' default style):
+
+```typescript
+const response = await testApp.request.get("/api/health").execute();
+
+expect(response.body.status).toBe("ok");        // no generic needed
+expect(typeof response.body.uptime).toBe("number");
+```
+
+Pass an explicit generic when you want the body to be **strictly typed** (and protected by TypeScript) instead of `any`:
+
+```typescript
+interface HealthResponse {
+    status: "ok" | "degraded";
+    uptime: number;
+}
+
+const response = await testApp.request
+    .get("/api/health")
+    .expectStatus(200)
+    .execute<HealthResponse>();
+
+response.body.status;   // "ok" | "degraded"
+response.body.uptime;   // number
+response.body.foo;      // ❌ Type error: Property 'foo' does not exist
+```
+
+### Performance Assertions
+
+```typescript
+// Assert response time
+await request(testApp)
+    .get("/users")
+    .expectStatus(200)
+    .expectTime({ lessThan: 100 }) // Response under 100ms
+    .execute();
+```
+
+### Custom Assertions
+
+```typescript
+await request(testApp)
+    .get("/users/123")
+    .expectStatus(200)
+    .expect<User>((response) => {
+        // Custom assertions receive the full FluentResponse
+        expect(response.body.email).toContain("@");
+        expect(response.body.createdAt).toBeDefined();
+    })
+    .execute();
+```
+
+### Predicate Assertions
+
+```typescript
+await request(testApp)
+    .get("/users")
+    .expectStatus(200)
+    .expectBody<User[]>((users) => users.length > 0)
+    .execute();
+```
+
+### Regex Matching
+
+```typescript
+await request(testApp)
+    .post("/users")
+    .send({ name: "John" })
+    .expectStatus(201)
+    .expectHeader("location", /\/users\/\d+/)
+    .execute();
+```
+
+## Smart Mocks
+
+The `mockProvider` function provides intelligent mocking with TypeScript auto-completion:
+
+```typescript
+import { mockProvider } from "@expressots/core";
+
+describe("UserService", () => {
+    test("createUser calls repository", async () => {
+        const { service, mocks } = mockProvider(UserService, {
+            mocks: {
+                UserRepository: {
+                    findById: jest.fn().mockResolvedValue(mockUser),
+                    create: jest.fn().mockResolvedValue(mockUser),
+                },
+                EmailService: {
+                    sendWelcomeEmail: jest.fn().mockResolvedValue(true),
+                },
+            },
+        });
+
+        await service.createUser({ email: "test@test.com" });
+
+        // Verify mock calls
+        expect(mocks.UserRepository.create).toHaveBeenCalled();
+        expect(mocks.EmailService.sendWelcomeEmail).toHaveBeenCalled();
+    });
+});
+```
+
+### Mock Overrides
+
+Override specific methods per test:
+
+```typescript
+test("handles repository error", async () => {
+    const { service, mocks } = mockProvider(UserService, {
+        mocks: {
+            UserRepository: {
+                create: jest.fn().mockRejectedValue(new Error("DB Error")),
+            },
+        },
+    });
+
+    await expect(service.createUser(dto)).rejects.toThrow("DB Error");
+});
+```
+
+## Snapshot Testing
+
+Test API response structures with snapshots:
+
+```typescript
+import { snapshotRequest } from "@expressots/core";
+
+describe("API Snapshots", () => {
+    test("GET /users matches snapshot", async () => {
+        await snapshotRequest(testApp).get("/users").expectSnapshot();
+        // Creates the snapshot on the first run, compares on later runs.
+        // Where CI is set, a missing snapshot fails: commit it.
+    });
+
+    test("POST /users response structure", async () => {
+        await snapshotRequest(testApp)
+            .post("/users")
+            .send({ name: "Test" })
+            .expectSnapshot({
+                // Ignore dynamic fields
+                ignore: ["id", "createdAt", "updatedAt"],
+            });
+    });
+});
+```
+
+### Snapshot Benefits
+
+-   **Detect Breaking Changes**: Automatically detect API structure changes
+-   **Ignore Dynamic Fields**: Exclude timestamps, IDs, etc.
+-   **Visual Diffs**: Clear diff output showing exactly what changed
+
+## Load Testing
+
+Built-in load testing utilities for performance testing:
+
+```typescript
+import { loadTest } from "@expressots/core";
+
+describe("Performance Tests", () => {
+    test("handles concurrent requests", async () => {
+        const results = await loadTest(testApp, {
+            endpoint: "/users",
+            method: "GET",
+            concurrent: 100,
+            duration: "10s",
+            rampUp: "2s", // Gradually increase load
+        });
+
+        // Comprehensive metrics
+        expect(results.totalRequests).toBeGreaterThan(100);
+        expect(results.averageResponseTime).toBeLessThan(100);
+        expect(results.maxResponseTime).toBeLessThan(500);
+        expect(results.errors).toBe(0);
+        expect(results.throughput).toBeGreaterThan(50); // requests/second
+    });
+});
+```
+
+Every worker whose ramp-up delay ends within `duration` sends at least one request, and the first worker always sends one, so a result always stands for real requests. `concurrent` must be 1 or more; `loadTest()` rejects anything lower.
+
+Response times are those of successful requests. When no request succeeded they are 0, and `maxP95`, `maxP99` and `maxAverage` fail with `actual: "no successful request"`.
+
+`stressTest()` returns the first load that failed as `breakingPoint`, or `Infinity` when every step passed.
+
+### Percentile Metrics
+
+```typescript
+test("response time percentiles", async () => {
+    const results = await loadTest(testApp, {
+        endpoint: "/api/data",
+        concurrent: 50,
+        duration: "30s",
+    });
+
+    // Percentile assertions
+    expect(results.medianResponseTime).toBeLessThan(50); // 50th percentile
+    expect(results.p95ResponseTime).toBeLessThan(200);   // 95th percentile
+    expect(results.p99ResponseTime).toBeLessThan(500);   // 99th percentile
+});
+```
+
+### Real-Time Assertions
+
+```typescript
+test("maintains performance under load", async () => {
+    const results = await loadTest(testApp, {
+        endpoint: "/api/data",
+        concurrent: 100,
+        duration: "60s",
+        assertions: {
+            maxErrorRate: 0.01,  // Max 1% error rate
+            minThroughput: 50,   // Min 50 req/s
+            maxP95: 200,         // Max 200ms p95
+        },
+    });
+
+    // loadTest() does not throw when one fails
+    expect(results.assertionsPassed).toBe(true);
+});
+```
+
+## Database Testing
+
+Utilities for testing with databases:
+
+```typescript
+import { createTestDatabase } from "@expressots/core";
+
+describe("Database Tests", () => {
+    const db = createTestDatabase({
+        type: "in-memory", // or "postgres", "mysql"
+        fixtures: [userFixtures, postFixtures],
+    });
+
+    beforeEach(async () => {
+        await db.reset(); // Reset to fixtures between tests
+    });
+
+    test("user repository creates user", async () => {
+        const user = await userRepository.create({ name: "Test" });
+
+        // Query test database directly
+        const dbUser = await db.query(
+            "SELECT * FROM users WHERE id = $1",
+            [user.id]
+        );
+        expect(dbUser).toMatchObject({ name: "Test" });
+    });
+});
+```
+
+## Request Context Mocking
+
+Mock the entire request context for testing guards and middleware:
+
+```typescript
+import { mockContext, GuardContext } from "@expressots/core";
+
+describe("Guards", () => {
+    test("admin guard allows admin users", async () => {
+        const context = mockContext({
+            user: { id: 123, role: "admin" },
+            headers: { authorization: "Bearer token" },
+            params: { id: "456" },
+        });
+
+        const guard = container.get(AdminGuard);
+        const result = await guard.canActivate(
+            context as unknown as GuardContext,
+        );
+
+        expect(result).toBe(true);
+    });
+
+    test("admin guard rejects non-admin users", async () => {
+        const context = mockContext({
+            user: { id: 123, role: "user" },
+        });
+
+        const guard = container.get(AdminGuard);
+        const result = await guard.canActivate(
+            context as unknown as GuardContext,
+        );
+
+        expect(result).toBe(false);
+    });
+});
+```
+
+## Integration with Jest
+
+The testing module integrates seamlessly with Jest:
+
+### Custom Matchers
+
+Call `setupExpressoTSMatchers()` once in your test setup file (or at the top of every spec) to extend Jest with the ExpressoTS-specific matchers shipped by `@expressots/core`:
+
+```typescript
+// jest.setup.ts (referenced from jest.config.ts: setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"])
+import { setupExpressoTSMatchers } from "@expressots/core";
+
+setupExpressoTSMatchers();
+```
+
+Or, equivalently, at the top of a spec:
+
+```typescript
+import { setupExpressoTSMatchers } from "@expressots/core";
+
+setupExpressoTSMatchers();
+
+describe("AppController", () => {
+    // ...
+});
+```
+
+Once registered, you can use the matchers anywhere in your specs:
+
+```typescript
+expect(response).toHaveStatus(200);
+expect(response).toHaveHeader("content-type", "application/json");
+expect(response).toBeValidUser();
+```
+
+### Lifecycle Hooks
+
+```typescript
+import { createTestApp } from "@expressots/core";
+
+describe("API Tests", () => {
+    let testApp: Awaited<ReturnType<typeof createTestApp>>;
+
+    beforeAll(async () => {
+        testApp = await createTestApp(App, { autoCleanup: false });
+    });
+
+    afterAll(async () => {
+        await testApp.cleanup(); // Cleanup
+    });
+
+    beforeEach(async () => {
+        // Reset state between tests if needed
+    });
+});
+```
+
+## Best Practices
+
+1. **Use createTestApp**: Avoid manual test setup when possible
+2. **Isolate tests**: Reset state between tests
+3. **Mock external services**: Use mockProvider for dependencies
+4. **Test edge cases**: Use fluent API for comprehensive assertions
+5. **Performance baselines**: Use load testing to establish baselines
+6. **Snapshot judiciously**: Snapshot critical API structures
+
+## Advanced Patterns
+
+### Testing with Guards and Interceptors
+
+This test uses the `AdminController` of [Guards](./guards.mdx) with `@UseInterceptors(TimingInterceptor)`, the interceptor of [Response headers](./interceptors.mdx#response-headers):
+
+```typescript
+import { bootstrap } from "@expressots/core";
+import { App } from "./app";
+
+describe("Full Stack Testing", () => {
+    let app: Awaited<ReturnType<typeof bootstrap>>;
+    let port: number;
+    let authToken: string;
+
+    beforeAll(async () => {
+        app = await bootstrap(App, { port: 0 });
+        port = await app.getPort();
+
+        // Get test authentication token
+        authToken = await getTestAuthToken({ roles: ["admin"] });
+    });
+
+    afterAll(async () => {
+        const httpServer = await app.getHttpServer();
+        await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    });
+
+    it("should answer a caller with the admin role", async () => {
+        const response = await fetch(
+            `http://localhost:${port}/api/admin/dashboard`,
+            {
+                headers: { Authorization: `Bearer ${authToken}` }
+            }
+        );
+
+        expect(response.status).toBe(200);
+
+        // Set by the TimingInterceptor when the answer is sent
+        expect(response.headers.get("X-Response-Time")).toMatch(/^\d+ms$/);
+
+        // What the handler returned, unchanged by the interceptor
+        expect(await response.json()).toHaveProperty("message");
+    });
+
+    it("should refuse a caller without the admin role", async () => {
+        const response = await fetch(
+            `http://localhost:${port}/api/admin/dashboard`
+        );
+
+        // 403 from @RequireRoles("admin"). It is 401 with @RequireAuthentication() as well
+        expect(response.status).toBe(403);
+
+        // Interceptors run before the guards, so a refused request has the header too
+        expect(response.headers.get("X-Response-Time")).toMatch(/^\d+ms$/);
+    });
+});
+```
+
+### Integration Testing Patterns
+
+Test multiple components working together:
+
+```typescript
+describe("User Workflow Integration", () => {
+    let app: Awaited<ReturnType<typeof bootstrap>>;
+    let port: number;
+
+    beforeAll(async () => {
+        app = await bootstrap(App, { port: 0 });
+        port = await app.getPort();
+    });
+
+    afterAll(async () => {
+        const httpServer = await app.getHttpServer();
+        await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    });
+
+    it("should complete full user registration flow", async () => {
+        // Step 1: Register user
+        const registerResponse = await fetch(
+            `http://localhost:${port}/auth/register`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "newuser@test.com",
+                    password: "SecurePass123!",
+                    name: "New User"
+                })
+            }
+        );
+
+        expect(registerResponse.status).toBe(201);
+        const registerData = await registerResponse.json();
+        expect(registerData).toHaveProperty("token");
+
+        // Step 2: Login with credentials
+        const loginResponse = await fetch(
+            `http://localhost:${port}/auth/login`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "newuser@test.com",
+                    password: "SecurePass123!"
+                })
+            }
+        );
+
+        expect(loginResponse.status).toBe(200);
+        const loginData = await loginResponse.json();
+        expect(loginData).toHaveProperty("token");
+
+        // Step 3: Access protected resource
+        const profileResponse = await fetch(
+            `http://localhost:${port}/users/profile`,
+            {
+                headers: { 
+                    Authorization: `Bearer ${loginData.token}`
+                }
+            }
+        );
+
+        expect(profileResponse.status).toBe(200);
+        const profile = await profileResponse.json();
+        expect(profile.email).toBe("newuser@test.com");
+    });
+});
+```
+
+### Load Testing Integration
+
+Test performance under load:
+
+```typescript
+describe("Load Testing", () => {
+    let app: Awaited<ReturnType<typeof bootstrap>>;
+    let port: number;
+
+    beforeAll(async () => {
+        app = await bootstrap(App, { port: 0 });
+        port = await app.getPort();
+    });
+
+    afterAll(async () => {
+        const httpServer = await app.getHttpServer();
+        await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    });
+
+    it("should handle 100 concurrent requests", async () => {
+        const promises = Array.from({ length: 100 }, () => 
+            fetch(`http://localhost:${port}/users`)
+        );
+
+        const responses = await Promise.all(promises);
+
+        // All requests should succeed
+        responses.forEach(response => {
+            expect(response.status).toBe(200);
+        });
+    });
+
+    it("should maintain response times under load", async () => {
+        const times: number[] = [];
+
+        for (let i = 0; i < 50; i++) {
+            const start = Date.now();
+            await fetch(`http://localhost:${port}/users`);
+            times.push(Date.now() - start);
+        }
+
+        // Calculate percentiles
+        times.sort((a, b) => a - b);
+        const p50 = times[Math.floor(times.length * 0.5)];
+        const p95 = times[Math.floor(times.length * 0.95)];
+        const p99 = times[Math.floor(times.length * 0.99)];
+
+        expect(p50).toBeLessThan(50);   // 50th percentile < 50ms
+        expect(p95).toBeLessThan(200);  // 95th percentile < 200ms
+        expect(p99).toBeLessThan(500);  // 99th percentile < 500ms
+    });
+
+    it("should not leak memory under sustained load", async () => {
+        const initialMemory = process.memoryUsage().heapUsed;
+
+        // Make 1000 requests
+        for (let i = 0; i < 1000; i++) {
+            await fetch(`http://localhost:${port}/users`);
+            
+            if (i % 100 === 0) {
+                global.gc?.(); // Force garbage collection if available
+            }
+        }
+
+        const finalMemory = process.memoryUsage().heapUsed;
+        const memoryIncrease = (finalMemory - initialMemory) / 1024 / 1024;
+
+        // Memory increase should be reasonable (< 50MB)
+        expect(memoryIncrease).toBeLessThan(50);
+    });
+});
+```
+
+### Database Testing Patterns
+
+Test with database fixtures:
+
+```typescript
+import { bootstrap, createTestDatabase, ITestDatabase } from "@expressots/core";
+
+describe("Database Integration", () => {
+    let app: Awaited<ReturnType<typeof bootstrap>>;
+    let port: number;
+    let db: ITestDatabase;
+
+    beforeAll(async () => {
+        // Set up test database with fixtures
+        db = createTestDatabase({
+            type: "postgres",
+            connectionString: process.env.TEST_DATABASE_URL,
+            fixtures: [
+                { table: "users", data: testUsers },
+                { table: "posts", data: testPosts }
+            ],
+        });
+
+        app = await bootstrap(App, { port: 0 });
+        port = await app.getPort();
+    });
+
+    beforeEach(async () => {
+        // Reset database state (re-applies fixtures) between tests
+        await db.reset();
+    });
+
+    afterAll(async () => {
+        await db.close();
+        const httpServer = await app.getHttpServer();
+        await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    });
+
+    it("should create user and persist to database", async () => {
+        const response = await fetch(
+            `http://localhost:${port}/users`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "test@example.com",
+                    name: "Test User"
+                })
+            }
+        );
+
+        expect(response.status).toBe(201);
+        const user = await response.json();
+
+        // Verify in database
+        const dbUser = await db.query(
+            "SELECT * FROM users WHERE id = $1",
+            [user.id]
+        );
+
+        expect(dbUser).toMatchObject({
+            email: "test@example.com",
+            name: "Test User"
+        });
+    });
+});
+```
+
+`createTestDatabase()` keeps its records in memory. Its `query()` knows simple `SELECT`, `INSERT` and `DELETE` statements. Since 5.0, an `UPDATE` throws [EXP4006](../../errors/codes/exp4006.mdx), and so does `attach()` on a test request. To test an upload, call `fetch()` with a `FormData` body on `baseUrl`.
+
+## Testing Troubleshooting
+
+### Tests Timing Out
+
+**Problem:** Tests hang and timeout
+
+**Solutions:**
+
+1. **Always close servers in afterAll:**
+```typescript
+afterAll(async () => {
+    // createTestApp: use the returned cleanup function
+    await testApp.cleanup();
+
+    // bootstrap: close the underlying HTTP server
+    const httpServer = await app.getHttpServer();
+    await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+});
+```
+
+2. **Use dynamic ports (port 0):**
+```typescript
+const server = await bootstrap(App, { port: 0 });
+```
+
+3. **Increase timeout for slow operations:**
+```typescript
+beforeAll(async () => {
+    app = await bootstrap(App, { port: 0 });
+}, 30000); // 30 second timeout
+```
+
+### Port Already in Use
+
+**Problem:** `Error: EADDRINUSE: address already in use`
+
+**Solution:**
+```typescript
+// Always use port 0 for dynamic allocation
+const server = await bootstrap(App, { port: 0 });
+const port = await server.getPort();
+```
+
+### Memory Leaks in Tests
+
+**Problem:** Tests consume increasing memory
+
+**Solutions:**
+
+1. **Clean up properly:**
+```typescript
+afterEach(async () => {
+    await clearCache();
+    await closeConnections();
+});
+
+afterAll(async () => {
+    await testApp.cleanup();
+    await database.disconnect();
+});
+```
+
+2. **Use Jest's detectOpenHandles:**
+```bash
+npm test -- --detectOpenHandles
+```
+
+3. **Force garbage collection:**
+```typescript
+afterEach(() => {
+    global.gc?.(); // Requires --expose-gc flag
+});
+```
+
+### Flaky Tests
+
+**Problem:** Tests pass sometimes, fail other times
+
+**Solutions:**
+
+1. **Add delays for async operations:**
+```typescript
+await createUser();
+await new Promise(resolve => setTimeout(resolve, 100)); // Wait for events
+const result = await checkResult();
+```
+
+2. **Use retry logic:**
+```typescript
+async function fetchWithRetry(url: string, retries = 3): Promise<Response> {
+    for (let i = 0; i < retries; i++) {
+        try {
+            return await fetch(url);
+        } catch (error) {
+            if (i === retries - 1) throw error;
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+    }
+}
+```
+
+3. **Isolate test state:**
+```typescript
+beforeEach(async () => {
+    await resetDatabase();
+    await clearCache();
+});
+```
+
+### Mock Service Issues
+
+**Problem:** Mocks not working as expected
+
+**Solution:**
+```typescript
+// ✅ Good: Create fresh mocks for each test
+beforeEach(() => {
+    mockService = {
+        method: jest.fn().mockResolvedValue(result)
+    } as any;
+});
+
+// ❌ Bad: Reuse mocks across tests
+const mockService = { method: jest.fn() }; // Declared once
+```
+
+---
+
+6. **Snapshot judiciously**: Snapshot critical API structures
+
+## Example: Complete Test Suite
+
+```typescript
+import { createTestApp } from "@expressots/core";
+import { App } from "./app";
+
+describe("User API", () => {
+    let testApp: Awaited<ReturnType<typeof createTestApp>>;
+
+    beforeAll(async () => {
+        testApp = await createTestApp(App, { autoCleanup: false });
+    });
+
+    afterAll(async () => {
+        await testApp.cleanup();
+    });
+
+    describe("GET /users", () => {
+        test("returns user list", async () => {
+            await testApp.request
+                .get("/users")
+                .expectStatus(200)
+                .expectBody<User[]>((users) => users.length >= 0)
+                .execute();
+        });
+
+        test("responds within 100ms", async () => {
+            await testApp.request
+                .get("/users")
+                .expectStatus(200)
+                .expectTime({ lessThan: 100 })
+                .execute();
+        });
+    });
+
+    describe("POST /users", () => {
+        test("creates a new user", async () => {
+            await testApp.request
+                .post("/users")
+                .send({ name: "John", email: "john@test.com" })
+                .expectStatus(201)
+                .expect<User>((response) => {
+                    expect(response.body.id).toBeDefined();
+                    expect(response.body.name).toBe("John");
+                })
+                .execute();
+        });
+
+        test("validates required fields", async () => {
+            await testApp.request
+                .post("/users")
+                .send({})
+                .expectStatus(400)
+                .execute();
+        });
+    });
+});
+```
+
+---
+
+## Support the Project
+
+ExpressoTS is MIT-licensed open source. See the **[support guide](../../support-us.mdx)** to contribute.
