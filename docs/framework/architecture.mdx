@@ -1,0 +1,73 @@
+---
+sidebar_position: 1.5
+title: Architecture
+description: How an application is built, the way of one request through it, a feature as a file tree, and which parts are required.
+---
+
+# Architecture
+
+This is the structure of the project that `expressots new` writes. Below: what each part is for, the way of a request, one feature as files, and [what of it you have to follow](#what-is-required).
+
+## The parts
+
+![main.ts calls serve(), which opens the port, for the application of app.ts. There createApp() lists three modules: AppModule, UserModule and AuditModule. Each module leads to a controller. The controller of UserModule calls a use case, CreateUserUseCase, which calls a repository, UserRepository. The controller also calls the repository directly. The repository uses a provider, a database for example. The use case, the repository and the provider are drawn dashed: they are recommended. The other parts are the base.](./img/architecture.svg)
+
+| Part | What it is for | What does not belong in it |
+| ---- | -------------- | -------------------------- |
+| `main.ts` | [`serve(app)`](./application.mdx#the-life-cycle) starts the providers and opens the port | Modules and options: tests and Workers load `app.ts` without `main.ts` |
+| `app.ts` | [`createApp()`](./application.mdx#createapp) lists the modules, and what holds for every route: prefix, guards, middleware | `serve()`, and the rules of one feature |
+| [Module](./application.mdx#modules) | Lists the controllers and event handlers of one feature | Use cases and repositories: `@provideSingleton()` is enough |
+| [Controller](./routes.mdx) | The routes: their schemas and guards, whom they call, what they answer | Business rules, access to data, and state: one instance answers all requests |
+| Use case | One action of more than one step. `CreateUserUseCase` stores a user, then publishes [an event](./interceptors-events.mdx#events) | The request and the response: it takes plain values and returns plain values |
+| Repository | Reads and writes one kind of data | HTTP: it returns `undefined`, and the controller makes that a 404 |
+| [Provider](./application.mdx#providers-and-tokens) | What several features share: a database connection, mail, metrics. It [opens and closes](./application.mdx#the-life-cycle) with the application | What only one feature needs |
+
+A route that only reads needs no use case: in the starter, `UserController` asks `UserRepository` itself.
+
+To the container, use cases and repositories are providers too: classes that `inject()` finds.
+
+## The way of a request
+
+![A request goes down through middleware, guards, schemas, interceptors, the handler, the use case and the repository. The answer goes back up through the use case, the handler, the interceptors and the middleware. Four steps can end the way early: middleware with 404 when there is no route, guards with 401 or 403, schemas with 400 or 413, and the handler with an AppError, such as 404 or 409.](./img/request.svg)
+
+1. **[Middleware](./middleware.mdx)** of the application. If no route matches, the answer is 404. Then the middleware of the route.
+2. **[Guards](./guards.mdx).** `authenticate()` says who is calling. Then the guards of the application, the controller and the route run. The first refusal answers: 401 without a caller, 403 with one.
+3. **[Schemas](./routes.mdx#the-validation-error)** of the route: `params`, `query` and `headers`, then the body, which is read only now. Input that does not fit is a 400, a body that is too large a 413.
+4. **[Interceptors](./interceptors-events.mdx#interceptors)** of the application, the controller and the route, the application's outermost.
+5. **The handler**, which calls the use case, which calls the repository. What the handler returns goes back through the interceptors, gets the route's `status`, and passes the middleware.
+
+An error leaves this way where it is thrown:
+
+- **From the handler or below,** it passes the interceptors, which may catch it. An [`AppError`](./routes.mdx#what-a-handler-returns) is sent with its status and message. Any other error is, as a rule, a 500.
+- **From a guard or a schema,** it never reaches the interceptors.
+- **Every error becomes a problem document,** and the middleware around it sees it as a response. So a 401 has the CORS headers too.
+
+## A feature as files
+
+The starter keeps one feature in one folder:
+
+```text
+src/users/
+├── user.module.ts          createModule([UserController])
+├── user.controller.ts      the routes under /users
+├── user.dto.ts             the schemas of params and body, and their types
+├── create-user.usecase.ts  stores a user, then publishes UserCreated
+├── user.repository.ts      the users, in memory
+└── user-created.event.ts   the event, which src/audit handles
+```
+
+`UserModule` lists only the controller. The controller injects the use case and the repository:
+
+```ts title="src/users/user.controller.ts"
+@controller("/users")
+export class UserController {
+    private readonly users = inject(UserRepository);
+    private readonly createUser = inject(CreateUserUseCase);
+```
+
+## What is required
+
+- **An application, a module and a controller.** `createApp()` takes modules only, and routes are in controllers. Without a module or a controller the application starts, and answers every request with 404.
+- **The rest is a recommendation.** Use cases, repositories and providers are plain classes that you inject. v5 does not know these kinds, and does not check who calls whom. File names and folders are free too. [A small application](./overview.mdx#a-complete-application) fits in one file.
+
+Split a controller when a route does more than one thing, or when two routes need the same step.

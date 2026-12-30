@@ -102,15 +102,39 @@ v4's API goes on in 5.0 as [`@expressots/compat`](../compat/index.mdx). If you k
 
 [`expressots upgrade`](../cli/upgrade.mdx) shows what a v4 project becomes and what blocks it, and with `--write` moves the modules that are ready. See [Migrate to v5](../prologue/migrate-to-v5.mdx).
 
-v5 has no counterpart yet for v4's permission, attribute-based and conditional guards.
+## What v5 does not have yet
+
+First what is missing, then what v5 does another way. The last column is what to use on v5.
+
+| v4 | In v5 | Use instead |
+| -- | ----- | ----------- |
+| `@Render`, view engines | No | Return a `Response` with your HTML and `content-type: text/html` |
+| Sessions: `session()` | No | A [cookie](./routes.mdx#cookies) with a random id. Keep the data on the server, and look it up in your [`Authenticator`](./guards.mdx#who-is-calling) |
+| `@Produces`, `@Consumes`, `@Accept`: XML, CSV, YAML | No | Return a `Response` with your own text and `content-type`. Objects are sent as JSON, whatever `Accept` says |
+| Permission, attribute-based and conditional guards: `@RequirePermissions`, `RequirePolicy`, `whenGuard` | No | [Your own guard](./guards.mdx#writing-a-guard), with the condition in its `check()` |
+| `ETag`, and 304 | No | Set `etag` and answer 304 in the handler, or leave it to a proxy or CDN |
+| Request bodies with `Content-Encoding` | No | Send them uncompressed. Compressed ones answer 400 |
+| Compressed answers and static files: `compress()`, `static()` | No | A proxy or CDN |
+| Lazy modules, `CreateLazyModule` | No | [`createModule()`](./application.mdx#modules) |
+| Custom scopes, `@provideInScope` | No | `@provideSingleton()`, with the id of the tenant or user in each call |
+| Built-in interceptors, such as `TimeoutInterceptor` | No | [`requestLog()`](./middleware.mdx#request-log), or [your own interceptor](./interceptors-events.mdx#interceptors) |
+| `@injectHttpContext`, `getHttpContext()` | No | Pass what a service needs from the handler |
+| `@RequireOwnership` | Another way | [Compare the owner](./guards.mdx#ownership) in the use case |
+| `@Version` | Another way | The version in the path: `@controller("/v1/users")` |
+| `@FileUpload` | Another way | A file is a [field of the body](./routes.mdx#body-size-and-uploads), checked with `z.file()` |
+| `@StreamResponse` | Another way | Return a `ReadableStream`, or a `Response` with one |
+| `@Catch`, `@UseFilters`: exception filters | Another way | `throw new AppError(message, status)`, or catch in an [interceptor](./interceptors-events.mdx#interceptors) |
+| `@multiInject`, `@named`, `@tagged` | Another way | A class for each, or one class that holds the list |
+
+A v4 application keeps these with [`@expressots/compat`](../compat/index.mdx), v4's API on 5.0. The exception is custom scopes, which [stop the start](../prologue/upgrade_to_v5.mdx#custom-scopes-stop-the-start) there too. You can also [run v4 beside v5](../prologue/beside-v4.mdx) and move route by route.
 
 ## Read on
 
+- [Architecture](./architecture.mdx): the parts of an application, and the way of a request.
 - [The application](./application.mdx): modules, providers, the container and the life cycle.
 - [Environment variables](./environment.mdx): checked and typed when the application loads.
 - [Routes](./routes.mdx): controllers, schemas, the handler's object and the validation error.
 - [Guards and the principal](./guards.mdx).
-- [Sign in with Google, GitHub and OpenID Connect](./sign-in.mdx).
 - [Interceptors and events](./interceptors-events.mdx).
 - [Middleware](./middleware.mdx): CORS, security headers, a rate limit, a request log, and the logs in production.
 - [Testing](./testing.mdx).

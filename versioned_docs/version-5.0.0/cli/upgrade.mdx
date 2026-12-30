@@ -164,6 +164,8 @@ Some answers change in every project, and no finding names them: see [What chang
 - **`ETag`:** a client gets the whole answer again, not 304.
 - **Request bodies sent with `Content-Encoding`,** such as `gzip`: they answer 400.
 
+These two change without a finding. What else v5 lacks, and what to use instead, is in [What v5 does not have yet](../framework/overview.mdx#what-v5-does-not-have-yet).
+
 Where v4 had CORS, `OPTIONS` that is no preflight answers 200 with `Allow`, not 204, once no module is on v4. Without `cors()`, a preflight does too.
 
 ### Interceptors

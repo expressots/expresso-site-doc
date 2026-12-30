@@ -173,6 +173,7 @@ function collect(dir, rel = "") {
       title,
       description: data.description ?? "",
       position: Number(data.sidebar_position ?? 999),
+      unlisted: data.unlisted === "true",
       url: `${SITE}/docs/${V5_IS_OUT ? id.replace(/\/index$/, "") : id}`,
       markdown: toMarkdown(body),
     });
@@ -186,7 +187,8 @@ function collect(dir, rel = "") {
 
 function renderIndex(node, depth = 2) {
   let out = "";
-  for (const doc of node.docs) {
+  // An unlisted page is not in the menu, so not in the index; llms-full.txt has it.
+  for (const doc of node.docs.filter((doc) => !doc.unlisted)) {
     out += `- [${doc.title}](${doc.url})${doc.description ? `: ${doc.description}` : ""}\n`;
   }
   for (const category of node.categories) {
@@ -225,4 +227,4 @@ const full =
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(path.join(OUT_DIR, "llms.txt"), index);
 fs.writeFileSync(path.join(OUT_DIR, "llms-full.txt"), full);
-console.log(`[llms] wrote static/llms.txt (${all.length} pages indexed) and static/llms-full.txt (${(full.length / 1024).toFixed(0)} KiB)`);
+console.log(`[llms] wrote static/llms.txt (${all.filter((doc) => !doc.unlisted).length} pages indexed) and static/llms-full.txt (${(full.length / 1024).toFixed(0)} KiB)`);
