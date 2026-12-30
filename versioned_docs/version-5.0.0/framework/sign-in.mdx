@@ -1,16 +1,17 @@
 ---
 sidebar_position: 4
+unlisted: true
 title: Sign in with Google, GitHub and OpenID Connect
-description: "@expressots/auth: setup, the routes and the callback URL to register, onSignIn, sessions, Workers and the errors."
+description: "@expressots/auth, not on npm yet: setup, the routes and the callback URL to register, onSignIn, sessions, Workers and the errors."
 ---
 
 # Sign in with Google, GitHub and OpenID Connect
 
-`@expressots/auth` signs users in with Google, GitHub or any OpenID Connect provider, in a [v5](./overview.mdx) application. It adds the routes, checks the provider's answer and keeps the session in a signed cookie. It runs on Node and on Workers, and has no dependency of its own.
-
 :::caution Not on npm yet
 `@expressots/auth` does not come out with 5.0: `npm install @expressots/auth` fails until its first release, and it can still change until then. It works with `createApp()` from `@expressots/core`, not with a v4 application.
 :::
+
+`@expressots/auth` signs users in with Google, GitHub or any OpenID Connect provider, in a [v5](./overview.mdx) application. It adds the routes, checks the provider's answer and keeps the session in a signed cookie. It runs on Node and on Workers, and has no dependency of its own.
 
 :::danger Read this before you deploy
 - **Without `onSignIn`, every account of the provider is accepted.** Anyone with a Google account can sign in. [Refuse the others in `onSignIn`](#your-own-users-and-roles).

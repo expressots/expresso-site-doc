@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 518" width="450" height="647.5" font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>The way of one request</title>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#7b8089"/></marker><marker id="r" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#d96a6a"/></marker></defs>
+<rect x="2" y="2" width="84" height="36" rx="6" fill="#14241b" stroke="#6fd39a" stroke-width="1.25"/>
+<text x="44" y="25" font-size="14" font-weight="600" fill="#f4f5f7" text-anchor="middle">Answer</text>
+<rect x="100" y="2" width="130" height="36" rx="6" fill="#1b1d21" stroke="#7b8089" stroke-width="1.25"/>
+<text x="165" y="25" font-size="14" font-weight="600" fill="#f4f5f7" text-anchor="middle">Request</text>
+<path d="M165 38V58" fill="none" stroke="#7b8089" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="46" y="60" width="184" height="48" rx="6" fill="#1b1d21" stroke="#7b8089" stroke-width="1.25"/>
+<text x="138" y="81" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">Middleware</text>
+<text x="138" y="98" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">application, then route</text>
+<path d="M230 84H262" fill="none" stroke="#d96a6a" stroke-width="1.5" marker-end="url(#r)"/>
+<rect x="264" y="60" width="94" height="48" rx="6" fill="#2b1719" stroke="#f08a8a" stroke-width="1.25"/>
+<text x="311" y="81" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">404</text>
+<text x="311" y="98" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">no route</text>
+<path d="M138 108V126" fill="none" stroke="#7b8089" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="46" y="128" width="184" height="48" rx="6" fill="#1b1d21" stroke="#7b8089" stroke-width="1.25"/>
+<text x="138" y="149" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">Guards</text>
+<text x="138" y="166" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">who calls, and may they?</text>
+<path d="M230 152H262" fill="none" stroke="#d96a6a" stroke-width="1.5" marker-end="url(#r)"/>
+<rect x="264" y="128" width="94" height="48" rx="6" fill="#2b1719" stroke="#f08a8a" stroke-width="1.25"/>
+<text x="311" y="149" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">401, 403</text>
+<text x="311" y="166" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">refused</text>
+<path d="M138 176V194" fill="none" stroke="#7b8089" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="46" y="196" width="184" height="48" rx="6" fill="#1b1d21" stroke="#7b8089" stroke-width="1.25"/>
+<text x="138" y="217" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">Schemas</text>
+<text x="138" y="234" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">params, query, body</text>
+<path d="M230 220H262" fill="none" stroke="#d96a6a" stroke-width="1.5" marker-end="url(#r)"/>
+<rect x="264" y="196" width="94" height="48" rx="6" fill="#2b1719" stroke="#f08a8a" stroke-width="1.25"/>
+<text x="311" y="217" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">400, 413</text>
+<text x="311" y="234" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">bad input</text>
+<path d="M138 244V262" fill="none" stroke="#7b8089" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="46" y="264" width="184" height="48" rx="6" fill="#1b1d21" stroke="#7b8089" stroke-width="1.25"/>
+<text x="138" y="285" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">Interceptors</text>
+<text x="138" y="302" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">around the handler</text>
+<path d="M138 312V330" fill="none" stroke="#7b8089" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="46" y="332" width="184" height="48" rx="6" fill="#1b1d21" stroke="#7b8089" stroke-width="1.25"/>
+<text x="138" y="353" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">Handler</text>
+<text x="138" y="370" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">in the controller</text>
+<path d="M230 356H262" fill="none" stroke="#d96a6a" stroke-width="1.5" marker-end="url(#r)"/>
+<rect x="264" y="332" width="94" height="48" rx="6" fill="#2b1719" stroke="#f08a8a" stroke-width="1.25"/>
+<text x="311" y="353" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">AppError</text>
+<text x="311" y="370" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">404, 409 …</text>
+<path d="M138 380V398" fill="none" stroke="#7b8089" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="46" y="400" width="184" height="48" rx="6" fill="#13242a" stroke="#67cfe3" stroke-width="1.25" stroke-dasharray="5 4"/>
+<text x="138" y="421" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">Use case</text>
+<text x="138" y="438" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">the steps</text>
+<path d="M138 448V466" fill="none" stroke="#7b8089" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="46" y="468" width="184" height="48" rx="6" fill="#262214" stroke="#e3c567" stroke-width="1.25" stroke-dasharray="5 4"/>
+<text x="138" y="489" font-size="14.5" font-weight="600" fill="#f4f5f7" text-anchor="middle">Repository</text>
+<text x="138" y="506" font-size="12" font-weight="400" fill="#c3c7cf" text-anchor="middle">the data</text>
+<path d="M46 492H22V40" fill="none" stroke="#7b8089" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M46 84H22" stroke="#7b8089" stroke-width="1.5"/><circle cx="22" cy="84" r="4" fill="#7b8089"/>
+<path d="M46 288H22" stroke="#7b8089" stroke-width="1.5"/><circle cx="22" cy="288" r="4" fill="#7b8089"/>
+<path d="M46 356H22" stroke="#7b8089" stroke-width="1.5"/><circle cx="22" cy="356" r="4" fill="#7b8089"/>
+<path d="M46 424H22" stroke="#7b8089" stroke-width="1.5"/><circle cx="22" cy="424" r="4" fill="#7b8089"/>
+</svg>

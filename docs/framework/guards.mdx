@@ -71,7 +71,7 @@ A request with no key, or a wrong one, gets 401 and `WWW-Authenticate: ApiKey`. 
 - A guarded route in an application with no `authenticate` stops the start with [EXP1007](../errors/codes/exp1007.mdx). So does an `authenticate` that is no class with the method `authenticate()`, such as a function or an instance, also when no route has guards.
 - A class lives once per application: `@provide()`, which is per request, stops the start with [EXP1003](../errors/codes/exp1003.mdx).
 
-To sign users in with Google, GitHub or an OpenID Connect provider, use the authenticator of [`@expressots/auth`](./sign-in.mdx) instead of writing one, once that package is on npm.
+Today you write this class yourself, also for users who sign in with Google, GitHub or an OpenID Connect provider. A package with a ready one, [`@expressots/auth`](./sign-in.mdx), is not on npm yet.
 
 :::note Coming from v4
 v4's `AuthProvider.getUser()` returns an anonymous principal for a caller who is not signed in. v5 would take any returned value for a caller, so the v5 interface has another name, `Authenticator`, and an anonymous caller is `undefined`.
