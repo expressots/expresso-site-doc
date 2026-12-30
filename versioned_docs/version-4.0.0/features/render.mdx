@@ -63,7 +63,7 @@ await this.Middleware.render({
     engine: 'react',
     
     // Directories
-    viewsDir: 'src/views',
+    viewsDir: 'src/views',   // Or a list of folders: see below
     layoutsDir: 'src/views/layouts',
     partialsDir: 'src/views/partials',
     
@@ -73,7 +73,7 @@ await this.Middleware.render({
     
     // Development
     watch: 'auto',      // Hot reload in development
-    debug: true,        // Enable /__views debug endpoint
+    debug: true,        // The view debugger at /__views: see below
     
     // SSR configuration (for React/Vue/Svelte)
     ssr: {
@@ -86,6 +86,16 @@ await this.Middleware.render({
     clientBundleDir: 'public/assets',
 });
 ```
+
+### Views in more than one folder {#views-folders}
+
+`viewsDir` can be a list:
+
+```typescript
+await this.Middleware.render({ engine: "ejs", viewsDir: ["views", "../shared/views"] });
+```
+
+Since 4.6.5, every folder of the list is searched, for EJS, Pug, Handlebars and React. The first folder that has the view wins. A path may be relative.
 
 ## Traditional engines
 
@@ -233,17 +243,42 @@ export default function Home({ title, user, items }: HomeProps) {
 }
 ```
 
+In a CommonJS project, write `export = Home;` in place of `export default`. A component behind `export default` is not found there: `Element type is invalid`.
+
 ### Render in controllers
 
+React views are rendered by the render service. `@Render()` and `res.render()` do not find them. Bind the service in `app.ts`, after `render()`:
+
+```typescript title="app.ts"
+import { RenderService } from "@expressots/core";
+
+export class App extends AppExpress {
+    private readonly container = this.configContainer([HomeModule]);
+
+    async configureServices(): Promise<void> {
+        await this.Middleware.render({ engine: "react", viewsDir: "src/views" });
+
+        this.container.Container.bind(RenderService).toConstantValue(this.Middleware.getRenderService()!);
+    }
+}
+```
+
+A controller injects it, and returns the HTML:
+
 ```typescript
+import { inject, RenderService } from "@expressots/core";
+import { controller, Get } from "@expressots/adapter-express";
+
 @controller("/")
 export class HomeController {
+    constructor(@inject(RenderService) private readonly views: RenderService) {}
+
     @Get("/")
-    async home(@response() res: Response): Promise<void> {
-        res.render('pages/Home', {
-            title: 'Welcome',
-            user: { name: 'John' },
-            items: ['Item 1', 'Item 2', 'Item 3']
+    async home(): Promise<string> {
+        return this.views.render("pages/Home", {
+            title: "Welcome",
+            user: { name: "John" },
+            items: ["Item 1", "Item 2", "Item 3"]
         });
     }
 }
@@ -251,23 +286,9 @@ export class HomeController {
 
 ## Rendering views
 
-### Using res.render()
-
-The standard Express way to render views:
-
-```typescript
-@Get("/")
-async home(@response() res: Response): Promise<void> {
-    res.render('index', { 
-        title: 'Home',
-        user: { name: 'John' }
-    });
-}
-```
-
 ### Using @Render() decorator
 
-A cleaner approach with decorators:
+The simplest way. The handler returns the data of the view:
 
 ```typescript
 @Get("/")
@@ -285,24 +306,39 @@ async home(): Promise<object> {
 async about(): Promise<void> {}
 ```
 
-### Using RenderService directly
+### Using res.render()
 
-For advanced use cases:
+The way of Express. In a GET handler, wait until the view is ready, and then send it:
 
 ```typescript
-import { controller, Get, param, response } from "@expressots/adapter-express";
-import type { Response } from "express";
+@Get("/")
+async home(@response() res: Response): Promise<void> {
+    const html = await new Promise<string>((resolve, reject) => {
+        res.render("index", { title: "Home" }, (error, page) => (error ? reject(error) : resolve(page)));
+    });
+    res.send(html);
+}
+```
+
+:::caution `res.render()` alone is not enough
+`res.render()` without a callback returns nothing, before the view is ready. `return res.render(...)` and `await res.render(...)` do not wait for it. A GET handler that ends before the answer is sent gets a 404, and the view that comes later causes an error. This happens above all at the first request. Use `@Render()`, or wait as above.
+:::
+
+### Using RenderService directly
+
+Bind the service in `app.ts`, as [for React](#render-in-controllers), and inject it:
+
+```typescript
+import { inject, RenderService } from "@expressots/core";
+import { controller, Get, param } from "@expressots/adapter-express";
 
 @controller("/api")
-export class ApiController {
+export class PreviewController {
+    constructor(@inject(RenderService) private readonly views: RenderService) {}
+
     @Get("/preview/:template")
-    async preview(
-        @param("template") template: string,
-        @response() res: Response
-    ): Promise<void> {
-        const renderService = (this.Middleware as any).getRenderService();
-        const html = await renderService.render(template, { preview: true });
-        res.send(html);
+    async preview(@param("template") template: string): Promise<string> {
+        return this.views.render(template, { preview: true });
     }
 }
 ```
@@ -342,15 +378,19 @@ await this.Middleware.render({
 
 ### View debugger
 
-Enable the debug endpoint in development:
+The view debugger is at `/__views`. Who gets an answer depends on `debug` and `NODE_ENV`, since 4.6.5:
 
-```typescript
-await this.Middleware.render({
-    debug: true,
-});
-```
+| Setting | `/__views` answers |
+| ------- | ------------------ |
+| `debug: false` | No request |
+| `render({ debug: true })`, or after `enableViewDebugger()` | Every request |
+| Without `debug`: `NODE_ENV=production` | No request |
+| Without `debug`: `NODE_ENV=development` or `test` | Every request |
+| Without `debug`: no `NODE_ENV`, or another value such as `staging` | Only requests made on the same machine, such as `http://localhost:3000/__views`. A line at the start says so |
 
-Access `/__views` to see:
+**Set `NODE_ENV=production` on every server.**
+
+It shows:
 - Registered engines
 - Available views
 - Configuration
@@ -432,7 +472,9 @@ describe("HomeController", () => {
 
     beforeEach(() => {
         mockResponse = {
-            render: jest.fn(),
+            // Calls back, as Express does when the view is ready
+            render: jest.fn((_view, _data, done) => done(null, "<h1>Hello</h1>")),
+            send: jest.fn(),
         } as any;
 
         controller = new HomeController();
@@ -446,8 +488,10 @@ describe("HomeController", () => {
             expect.objectContaining({
                 title: "Home",
                 user: expect.objectContaining({ name: "John" })
-            })
+            }),
+            expect.any(Function)
         );
+        expect(mockResponse.send).toHaveBeenCalledWith("<h1>Hello</h1>");
     });
 
     it("should pass all required variables to template", async () => {
@@ -459,7 +503,8 @@ describe("HomeController", () => {
                 user: expect.any(Object),
                 stats: expect.any(Object),
                 activity: expect.any(Array)
-            })
+            }),
+            expect.any(Function)
         );
     });
 });
@@ -766,11 +811,12 @@ export default function Home({ title, user, posts }: HomeProps) {
 @controller("/")
 export class HomeController {
     @Get("/")
-    async home(@response() res: Response): Promise<void> {
+    async home(): Promise<string> {
         const user = await this.userService.getCurrentUser();
         const posts = await this.postService.getRecent(10);
 
-        res.render("pages/Home", {
+        // this.views is the injected RenderService
+        return this.views.render("pages/Home", {
             title: "Home - ExpressoTS",
             user: {
                 name: user.name,
@@ -903,11 +949,14 @@ await this.Middleware.render({
 **Solution:**
 1. Check file extension matches engine (`.ejs` for EJS)
 2. Verify engine is configured correctly
-3. Check variable is passed to `res.render()`:
+3. Check that the handler returns the variable:
 
 ```typescript
-res.render("index", { user: { name: "John" } }); // ✅ Correct
-res.render("index"); // ❌ Missing data
+@Get("/")
+@Render("index")
+home() {
+    return { user: { name: "John" } }; // The data of the view
+}
 ```
 
 ### Partials Not Loading

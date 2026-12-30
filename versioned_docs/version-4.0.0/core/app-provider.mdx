@@ -503,10 +503,10 @@ render(config?: RenderConfig | PresetName): Promise<void>
 **Configuration Options:**
 
 -   `engine`: Engine type - `'ejs'`, `'pug'`, `'hbs'`, `'react'`, or `'auto'`
--   `viewsDir`: Path to view templates
+-   `viewsDir`: Path to view templates, or a list of paths. Since 4.6.5, [every folder of the list is searched](../features/render.mdx#views-folders)
 -   `cache`: Enable caching - `true`, `false`, or `'auto'`
 -   `watch`: Enable hot reload - `true`, `false`, or `'auto'`
--   `debug`: Enable debug endpoint at `/__views`
+-   `debug`: The [view debugger](../features/render.mdx#view-debugger) at `/__views` - `true` or `false`. Left out, `NODE_ENV` decides: `production` turns it off, and without `NODE_ENV` it answers only requests from the same machine (since 4.6.5)
 -   `ssr`: SSR options for React/Vue/Svelte
 
 **Examples:**

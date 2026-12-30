@@ -11,7 +11,7 @@ description: "@expressots/micro, the fetch-native runtime: one application for N
 It is new in 4.5, and it is what `expressots new --target cloudflare` builds on. `micro()` from `@expressots/adapter-express`, described in the [Micro API](./micro-api.mdx) guide, is unchanged and stays the way to run a micro application on Node with Express middleware and Studio.
 
 ```bash
-npm install @expressots/micro
+npm install @expressots/micro@latest-4
 ```
 
 ## An application
@@ -216,6 +216,17 @@ For an answer:
 - **You can return the answer of `fetch()`.** Where `fetch()` unpacked the body, `Content-Encoding` and `Content-Length` are left out. So are the headers that belong to the other connection.
 - **When the client leaves,** the body you returned is cancelled.
 - **An answer that cannot be sent** becomes an empty 500 with `Cache-Control: no-store` and none of the headers you had set.
+
+### Limits of a connection {#limits-of-a-connection}
+
+Since 4.6.5, one connection cannot take up the whole server. A client may send its next requests before the first is answered:
+
+- **At most 64 requests** of a connection start in one turn of the event loop. The next ones start in the turns after it, and other connections are served in between. The answers come in order, and the connection stays open.
+- **At most 16 MiB of finished answers** wait on a connection to be sent. Beyond that it is closed, and a warning says so once. The answer under way is sent first; a client that is still sending may not get all of it.
+
+This holds for `serve()`, `toNodeHandler()`, `AppExpress`, `micro()` and `createMicroAPI()` on Node.
+
+A server that your application opens itself, with `getRequestListener()` or `getApp()`, does not have the limit of 64. Use the application's `listen()`, or give the listener to `serve()` as [`fallback`](#hand-requests-to-another-application).
 
 ### Behind a proxy
 

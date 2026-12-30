@@ -64,6 +64,7 @@ ExpressoTS v4 introduces a unified, intuitive middleware API:
 | `security()`        | Unified security (CORS, Helmet, rate limiting) with presets    |
 | `compress()`        | Auto-detect compression (shrink-ray or compression)            |
 | `static()`          | Enhanced static file serving with SPA support                  |
+| `session()`         | Sessions in a signed cookie or in a store                      |
 | `logger()`          | Pluggable logging (auto-detects pino, winston, morgan)         |
 | `register()`        | Middleware registry for route-level use                        |
 | `when()`            | Conditional middleware execution                               |
@@ -167,6 +168,26 @@ this.Middleware.static({
 });
 ```
 
+#### Headers of static files {#static-headers}
+
+Since 4.6.5, `headers` and `cacheControl` have an effect. Up to 4.6.4 they had none, so look at yours after the update and remove those you do not want.
+
+```typescript
+this.Middleware.static({
+    path: "./public",
+    prefix: "/static",
+    cacheControl: "public, max-age=31536000, immutable",
+    headers: { "X-Robots-Tag": "noindex" },
+});
+```
+
+- **`headers`** are sent with every file, and with the page of SPA mode.
+- **`cacheControl`** is sent with every file, in place of the value that `maxAge` gives. The page that SPA mode sends for other routes keeps its own value. To set it there too, put `Cache-Control` in `headers`.
+- **A header that cannot be sent** is left out, and a warning at the start names it ([`EXP4006`](../errors/codes/exp4006.mdx#a-header-of-static)). This is so for a header without a value, for example from an environment variable that is not set.
+- **`directoryListing`** has no effect.
+
+#### SPA mode {#spa-mode}
+
 With `spa: true`, every request that no file matches gets the index file, also one for a route of your controllers, and also when you set `prefix`. Use it only in an application without routes of its own.
 
 Beside controllers, serve the files without `spa`, and give the single-page application a path of its own:
@@ -189,6 +210,48 @@ export class PagesController {
 ```
 
 Build the single-page application with `/app/` as its base path. To have it at `/`, let the web server in front answer its paths.
+
+### session() - Sessions {#session}
+
+`session()` keeps data between the requests of one visitor. Handlers read and write it as `req.session`.
+
+| `type` | Where the data is | Package |
+| ------ | ----------------- | ------- |
+| `cookie` | In a signed cookie. The visitor can read it | `cookie-session` |
+| `store` | In `store`; the cookie has only the id. Without `store`, in the memory of the process: for development | `express-session` |
+
+```typescript
+this.Middleware.session({
+    type: "cookie",
+    secret: process.env.SESSION_SECRET!,
+});
+```
+
+Make a secret with `node -p "crypto.randomBytes(32).toString('hex')"`, and give it to the application as an environment variable.
+
+Since 4.6.5, the start checks the secret ([`EXP4023`](../errors/codes/exp4023.mdx)):
+
+| `secret` | `cookie` | `store` |
+| -------- | -------- | ------- |
+| Blank, an empty list, or a list with a blank first entry | Does not start | Does not start |
+| Left out | Does not start, unless `keys` is given | Starts, with a warning at every start |
+| A list with a blank entry further on | Starts without that entry, and a warning names it | The same |
+
+- **Type `store` without `secret`:** express-session signs with the secret of cookie-parser. Without that one too, it answers every request with an error. Set `secret` in `session()`. To keep existing sessions, give it the secret that cookie-parser has.
+- **Type `cookie` with `keys`:** they take the place of `secret`: a list, or a Keygrip. The type of the options asks for `secret` all the same, so TypeScript needs a cast.
+
+#### Change the secret {#change-the-session-secret}
+
+To change a secret and keep the sessions, give a list. The first secret signs, all are accepted:
+
+```typescript
+this.Middleware.session({
+    type: "cookie",
+    secret: [process.env.SESSION_SECRET!, process.env.OLD_SESSION_SECRET!],
+});
+```
+
+For the type `cookie`, a list works since 4.6.5. Remove the old secret when its cookies have expired.
 
 ### logger() - Pluggable Logging
 
@@ -261,6 +324,34 @@ export class App extends AppExpress {
         });
     }
 }
+```
+
+This `when()` runs once, at the start. To decide for each request, use `addConditional()`:
+
+```typescript
+this.Middleware.addConditional({
+    name: "partner-limit",
+    condition: (req) => req.path.startsWith("/partners"),
+    middleware: partnerLimit,
+});
+```
+
+#### Conditions that return a promise {#async-conditions}
+
+Since 4.6.5, a condition may return a promise, and its value decides. Before, the middleware always ran. This holds for:
+
+- `addConditional()`,
+- `when()` and `unless()` of `@expressots/adapter-express`, [on a route](#conditional-middleware-1),
+- `when()` [of `@expressots/core`](#whencondition-middleware-conditional-execution).
+
+The types of `addConditional()` and of the `when()` of `@expressots/core` still name `boolean` alone. In TypeScript, write a cast there:
+
+```typescript
+this.Middleware.addConditional({
+    name: "partner-limit",
+    condition: (req) => isPartner(req) as unknown as boolean, // isPartner() returns a promise
+    middleware: partnerLimit,
+});
 ```
 
 ## Middleware Presets
@@ -675,6 +766,8 @@ async adminHandler() {}
 async publicHandler() {}
 ```
 
+The condition may return a promise [since 4.6.5](#async-conditions).
+
 ### Middleware Composition
 
 Group and sequence middleware:
@@ -692,6 +785,14 @@ async dataHandler() {}
 ```
 
 Each middleware in a group must call `next()` for the request to go on. From 4.6.0, a request stays unanswered where one neither calls it nor sends a response.
+
+### Errors of async middleware {#async-middleware-errors}
+
+Since 4.6.5, the error of an async middleware is answered however the middleware is given: as a function, a class or an instance, and inside `use()`, `when()`, `unless()`, `combine()`, `sequence()` and `timeout()`.
+
+- **An error after `next()`** is logged, when the middleware runs in `when()`, `unless()`, `combine()` or `sequence()` on a route.
+- **`parallel()`** logs the error. The request goes on without it.
+- **A rejected promise is an error whatever its value,** for classes, instances and these helpers. To leave a route, call `next("route")`.
 
 ### Class Reference Support
 
@@ -1031,6 +1132,8 @@ import { when } from "@expressots/core";
 app.use(when((req) => req.headers["x-debug"] === "1", debugMw));
 ```
 
+The condition may return a promise [since 4.6.5](#async-conditions).
+
 This is the **core** `when` (matches `RequestHandler`, runs at request time). The `when()` exported from `@expressots/adapter-express` is the **decorator-level** equivalent for `@Get`/`@Post` etc.
 
 ### `parallel(middleware)`: fire-and-forget
@@ -1040,6 +1143,8 @@ import { parallel } from "@expressots/core";
 
 app.use(parallel(metricsMw));   // runs via setImmediate, never blocks the response
 ```
+
+Since 4.6.5, an error of the middleware is logged.
 
 ### `timeout(ms, middleware)`: hard timeout wrapper
 

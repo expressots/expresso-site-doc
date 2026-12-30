@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP4006: option is not valid. What it me
 
 # EXP4006: Option is not valid
 
-A function was given an option, or a cookie's name or value, that it cannot use. The message says which. Raised as an error, in every environment:
+A function was given an option, or a cookie's name or value, that it cannot use. The message says which. Raised as an error, in every environment, except for [a header of `static()`](#a-header-of-static), which is a warning:
 
 - **At start**, by the [middleware of `@expressots/micro`](../../v5-preview/middleware.mdx), `cors()`, `secureHeaders()`, `requestLog()` and `rateLimit()`, when they are called, by the `trustProxy` option of `serve()` and `toNodeHandler()`, by the [`maxBodySize`](../../v5-preview/routes.mdx#body-size-and-uploads) of `createApp()`, `micro()` or a route, by `createApp()` for [an option that does not exist](#an-option-that-does-not-exist) and, from 4.6.2, for [something in its list that is not a module](#not-a-module), and, from 4.6.1, by [`setTrustProxy()`](../../core/app-provider.mdx#behind-a-proxy) of a v4 application. The application does not start.
 - **While a request is answered**, usually, by [`cookie()`](../../v5-preview/routes.mdx#cookies) of `@expressots/core/next`, when it is called, and by a `ctx.maxBodySize` that a middleware set, when the body is read. That request is answered with 500.
@@ -64,5 +64,17 @@ createApp() lists modules, not UserController.
 ```
 
 Put the controller in a [module](../../v5-preview/application.mdx), and give `createApp()` the module.
+
+### A header of `static()` {#a-header-of-static}
+
+Since 4.6.5, `this.Middleware.static()` sends its [`headers` and `cacheControl`](../../features/middleware.mdx#static-headers). A header that cannot be sent is left out, and the application starts. The warning is logged at every start, in every environment:
+
+```text
+The header "X-Robots-Tag" in `headers` of static() has no value, so it is not sent.
+  Requested by: this.Middleware.static() for "public", or a preset with static
+  Why: it would be sent with every file, so no file could be answered. An environment variable that is not set gives undefined.
+  Fix: leave "X-Robots-Tag" out of `headers`, or give it a text on one line. If it reads an environment variable, set that.
+  Code: EXP4006
+```
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).
