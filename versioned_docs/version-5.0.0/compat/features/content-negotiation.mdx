@@ -203,18 +203,19 @@ The formatters need the whole value before they send it. For a large payload, wr
 ```ts
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { Get, response } from "@expressots/adapter-express";
+import { Get, response, StreamResponse } from "@expressots/adapter-express";
 import { Response } from "express";
 
-@Get("/export")
-async exportUsers(@response() res: Response): Promise<void> {
-  res.type("text/csv");
-  // csvLines() is an async generator that yields strings
-  await pipeline(Readable.from(this.usersService.csvLines()), res);
+@StreamResponse()
+@Get("/large-dataset")
+async getLargeDataset(@response() res: Response) {
+  await pipeline(Readable.from(rows()), res.type("text/plain"));
 }
 ```
 
-Such a route takes no part in the negotiation. The decorator `@StreamResponse()` alone does not stream: what the handler returns still goes to a formatter, so do not return an async iterator.
+`rows()` is a generator that gives text or bytes. For objects, give `JSON.stringify(row) + "\n"`.
+
+Such a route takes no part in the negotiation. The handler writes the stream itself. A stream or an async iterator that it returns is refused with [`EXP2002`](../../errors/codes/exp2002.mdx), unless content negotiation gives it to a [formatter of your own](#custom-formatters).
 
 ## Quality value handling
 

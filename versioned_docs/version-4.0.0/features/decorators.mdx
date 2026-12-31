@@ -102,7 +102,7 @@ Imported from `@expressots/adapter-express`. See **[Content Negotiation](./conte
 | `@CsvOptions(opts)` | Options for the CSV of this handler. They have an effect [since 4.6.5](./content-negotiation.mdx#built-in-formatters). | `@CsvOptions({ delimiter: ";" })` |
 | `@XmlOptions(opts)` | Options for the XML of this handler. They have an effect [since 4.6.5](./content-negotiation.mdx#built-in-formatters). | `@XmlOptions({ rootElement: "users" })` |
 | `@YamlOptions(opts)` | Options for the YAML of this handler. They have an effect [since 4.6.5](./content-negotiation.mdx#built-in-formatters). | `@YamlOptions({ indent: 2 })` |
-| `@StreamResponse()` | Stream the response body instead of buffering. | `@StreamResponse()` |
+| `@StreamResponse()` | Marks a route whose handler writes a stream to the response itself. One that it returns is not sent: see [Streaming responses](./content-negotiation.mdx#streaming-responses). | `@StreamResponse()` |
 
 ## AOP: interceptors
 

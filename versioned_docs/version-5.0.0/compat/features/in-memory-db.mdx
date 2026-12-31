@@ -29,7 +29,7 @@ export class App extends AppExpress {
 }
 ```
 
-On 5.0.0, a class that injects the provider stops with [EXP1002](../../errors/codes/exp1002.mdx). 5.0.1 corrects that, also for a repository that extends `BaseRepository`.
+Any class can then inject the provider, also a repository that extends `BaseRepository`. On 5.0.0, such a class stops with [EXP1002](../../errors/codes/exp1002.mdx): update to 5.0.1.
 
 Registering as a singleton is required so data persists across requests and so the provider's lifecycle hooks (`bootstrap`, `shutdown`) run on a single shared instance. Without `Scope.Singleton`, each class that injects it gets a database of its own, because `register()` binds as transient by default.
 

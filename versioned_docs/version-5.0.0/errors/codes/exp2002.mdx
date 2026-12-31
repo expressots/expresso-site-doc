@@ -7,7 +7,7 @@ description: "ExpressoTS framework code EXP2002: unhandled error in a request ha
 
 Sent in an error response, as its `errorCode`.
 
-A handler or middleware threw an error that nothing in the application caught. The request is answered with 500 and the problem type [`internal-server-error`](../internal-server-error.mdx), and the error is written to the log.
+A handler or middleware threw an error that nothing in the application caught. The request is answered with the error's own `status` or `statusCode` from 400 to 599, or with 500 and the problem type [`internal-server-error`](../internal-server-error.mdx) without one. The problem type follows the status: a 404 is [`not-found`](../not-found.mdx). The error is written to the log.
 
 An application with no error handler registered also prints this code once as a development warning.
 

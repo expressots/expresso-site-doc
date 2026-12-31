@@ -119,7 +119,7 @@ get({ params }: { params: { id: string } }) {} // TS1241: the schema makes id a 
 
 ## Body size and uploads
 
-A body schema checks JSON, forms, multipart and text. A route that wants raw bytes has no body schema and reads `body`.
+A body schema checks JSON, forms, multipart and text. A multipart field is a `File`, or a string if the caller sent text: `z.file()` refuses that. A route that wants raw bytes has no body schema and reads `body`.
 
 The framework has read the body before the handler runs. `request.formData()` and `request.text()` therefore fail in a handler, with an error that says so: use the handler's `body`.
 

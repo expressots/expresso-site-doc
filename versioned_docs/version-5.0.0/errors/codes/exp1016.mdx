@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP1016: entry of a module does nothing.
 
 # EXP1016: Entry of a module does nothing
 
-Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 application. From 5.0.1, a provider without `useClass`, `useValue` or `useFactory`, or with one misspelt, also stops the start. Everything else below is found by `check` alone. New in 5.0.
+Reported by [`expressots check`](../../cli/check.mdx#wiring-mistakes) for a v5 application. A provider without `useClass`, `useValue` or `useFactory`, or with one misspelt, also stops the start; on 5.0.0, that is a `TypeError` or an error at the first request. Everything else below is found by `check` alone. New in 5.0.
 
 A module lists a provider or a controller that cannot do what it is there for. The message names the class or token, and that of `check` the file and line too:
 

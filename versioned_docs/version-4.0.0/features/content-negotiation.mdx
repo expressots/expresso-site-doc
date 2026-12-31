@@ -228,18 +228,24 @@ Up to 4.6.4, lists of objects, nested lists and strings of several lines were no
 
 ## Streaming responses
 
-For large payloads, mark the route with the `@StreamResponse()` decorator and return an async iterator:
+The formatters need the whole value before they send it. For a large payload, write to the response yourself, and wait until it is sent:
 
 ```ts
-import { Get, Produces, StreamResponse } from "@expressots/adapter-express";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { Get, response, StreamResponse } from "@expressots/adapter-express";
+import { Response } from "express";
 
-@Get("/export")
-@Produces("text/csv")
 @StreamResponse()
-exportUsers() {
-  return this.usersService.streamLargeDataset(); // returns an async iterator
+@Get("/large-dataset")
+async getLargeDataset(@response() res: Response) {
+  await pipeline(Readable.from(rows()), res.type("text/plain"));
 }
 ```
+
+`rows()` is a generator that gives text or bytes. For objects, give `JSON.stringify(row) + "\n"`.
+
+Such a route takes no part in the negotiation. The handler writes the stream itself: `@StreamResponse()` alone does not stream, and an async iterator that the handler returns is not sent. The caller gets a 200 with `{}`.
 
 ## Quality value handling
 

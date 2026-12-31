@@ -368,7 +368,7 @@ After the update:
 
 ### Security advisories for 4.6.5
 
-- v4 applications with `@expressots/core` or `@expressots/adapter-express` 4.0.0 to 4.6.4 that use `render()`, sessions of the type `cookie`, or `createProxy()` or `ServiceProxy`: update all `@expressots` packages to 4.6.5 together, or [to 5.0.0](../prologue/upgrade_to_v5.mdx). **Updating is not enough:** set `NODE_ENV=production` on every server after the update. If your session secret was empty, set one. All sessions end then. [GHSA-6ggf-5rrh-whhx](https://github.com/expressots/expressots/security/advisories/GHSA-6ggf-5rrh-whhx)
+- v4 applications with `@expressots/core` or `@expressots/adapter-express` 4.0.0 to 4.6.4 that use `render()`, sessions of the type `cookie`, or `createProxy()` or `ServiceProxy`: update all `@expressots` packages to 4.6.5 together, or [to 5.0](../prologue/upgrade_to_v5.mdx). **Updating is not enough:** set `NODE_ENV=production` on every server after the update. If your session secret was empty, set one. All sessions end then. [GHSA-6ggf-5rrh-whhx](https://github.com/expressots/expressots/security/advisories/GHSA-6ggf-5rrh-whhx)
 
 Two older advisories now name 4.6.5 as the corrected version:
 
@@ -439,7 +439,7 @@ Most applications need no change. Look here if your v4 application is an ES modu
 - v5 preview and `@expressots/micro` (from 4.5.0): a guard could be skipped, and further faults in how requests are handled. Update `@expressots/core` to 4.6.2 or later, and `@expressots/micro` to [4.6.5](#security-advisories-for-465). An application that uses only v4's API needs no action. [GHSA-hj89-5pmf-7fjh](https://github.com/expressots/expressots/security/advisories/GHSA-hj89-5pmf-7fjh)
 - The Studio agent did not check by which host name it was called. This concerns the developer's computer, not production. Update `@expressots/studio` together with `@expressots/studio-agent`. If somebody may have used this, change the secrets in your `.env`. [GHSA-8hqj-3g5v-mq5c](https://github.com/expressots/expressots/security/advisories/GHSA-8hqj-3g5v-mq5c)
 - Answers of v4 could be sent as HTML instead of their own content type. Update `@expressots/core` and `@expressots/adapter-express`. [GHSA-5r9w-g3r3-8rhw](https://github.com/expressots/expressots/security/advisories/GHSA-5r9w-g3r3-8rhw)
-- Images from `containerize` can contain the registry token of the project, if it is written as plain text in `.npmrc`, `.yarnrc.yml` or `bunfig.toml`. **Updating to a 4.6 version does not fix this one.** With the CLI 5.0.0, [write the files again](../cli/containerize.mdx#registry-tokens) with `expressots containerize --force` and rebuild. Replace the token at your registry, and follow the steps in the advisory. [GHSA-j6rq-5rpc-jv6c](https://github.com/expressots/expressots/security/advisories/GHSA-j6rq-5rpc-jv6c)
+- Images from `containerize` can contain the registry token of the project, if it is written as plain text in `.npmrc`, `.yarnrc.yml` or `bunfig.toml`. **Updating to a 4.6 version does not fix this one.** With the CLI 5.0.0 or later, [write the files again](../cli/containerize.mdx#registry-tokens) with `expressots containerize --force` and rebuild. Replace the token at your registry, and follow the steps in the advisory. [GHSA-j6rq-5rpc-jv6c](https://github.com/expressots/expressots/security/advisories/GHSA-j6rq-5rpc-jv6c)
 
 Each advisory has the affected versions and what to do.
 
