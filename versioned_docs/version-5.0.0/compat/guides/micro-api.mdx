@@ -245,7 +245,7 @@ app.get("/users/:id", (req) => {
 });
 ```
 
-An `AppError` keeps its status and its message. Any other error is answered with 500 and logged, and its message is sent outside production only.
+An `AppError` keeps its status and its message, and so does an error with `expose: true`. Any other error keeps its own `status` or `statusCode` from 400 to 599, or is a 500 without one. It is logged, and its message is sent outside production only.
 
 To answer errors your own way, pass a function:
 
