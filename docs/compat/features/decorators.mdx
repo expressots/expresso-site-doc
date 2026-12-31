@@ -102,7 +102,7 @@ Imported from `@expressots/adapter-express`. See **[Content Negotiation](./conte
 | `@CsvOptions(opts)` | Configure CSV serialization for this handler. | `@CsvOptions({ delimiter: ";" })` |
 | `@XmlOptions(opts)` | Configure XML serialization. | `@XmlOptions({ rootElement: "users" })` |
 | `@YamlOptions(opts)` | Configure YAML serialization. | `@YamlOptions({ indent: 2 })` |
-| `@StreamResponse()` | Marks a route as streaming. The mark alone does not stream: see [Streaming responses](./content-negotiation.mdx#streaming-responses). | `@StreamResponse()` |
+| `@StreamResponse()` | Marks a route whose handler writes a stream to the response itself. A stream or an async iterator that it returns is refused: see [Streaming responses](./content-negotiation.mdx#streaming-responses). | `@StreamResponse()` |
 
 ## AOP: interceptors
 

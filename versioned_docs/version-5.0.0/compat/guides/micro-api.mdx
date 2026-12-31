@@ -259,6 +259,8 @@ app.setErrorHandler((err, req, res, next) => {
 });
 ```
 
+Give `setErrorHandler()` a function, or `{ problemJson: true }` for problem documents. An object without `problemJson` sets nothing, and a warning at the start says so.
+
 With no error handler set, an uncaught error is answered with a problem document, in every environment. In production, an unexpected error has a fixed `detail`.
 
 ## Auto-Response

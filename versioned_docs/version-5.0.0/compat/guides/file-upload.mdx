@@ -103,6 +103,8 @@ Only `limits` count. `destination` has no effect on `@FileUpload()` in v4, so gi
 
 A route has one upload handler, because the body is read once. Give all fields to one `@FileUpload([...])`. A second one is named in a warning at the start.
 
+An upload handler of the whole application, from `this.Middleware.add()`, counts too. Keep one, or give the application's handler the path of the routes that have none: `this.Middleware.add({ path: "/photos", middlewares: [upload.single("photo")] })`. Limits for every `@FileUpload()` need no handler: `this.Middleware.upload({ limits: { fileSize: 1000000 } })`.
+
 ## Errors
 
 | What happens | Answer |

@@ -35,7 +35,7 @@ ExpressoTS will automatically detect which template engine you have installed an
 | Handlebars | `hbs` | `.hbs`, `.handlebars` | `@Render()`, `res.render()`, the render service |
 | React | `react`, `react-dom` | `.tsx`, `.jsx` | `@Render()`, `res.render()`, the render service: see [React SSR](#react-ssr) |
 
-There is no engine for Vue or Svelte: `engine: 'vue'` and `engine: 'svelte'` stop the start with `Render engine 'vue' not found or not registered`. To use one, register an adapter of your own first, with `registerEngine()` of the render service.
+There is no engine for Vue or Svelte: `engine: 'vue'` and `engine: 'svelte'` stop the start with an error that names the engines there are.
 
 ## Configuration
 
@@ -81,6 +81,8 @@ await this.Middleware.render({
     clientBundleDir: 'public/assets',
 });
 ```
+
+`streaming`, `ssr.streaming`, `ssr.preload` and `layoutsDir` are accepted and have no effect. A warning at the start says so when one is turned on. To stream a React page, call `renderStream()` of the render service.
 
 ### Views in more than one folder {#views-folders}
 
@@ -193,7 +195,7 @@ await this.Middleware.render({
 
 ## React SSR
 
-React components render through [`@Render()`](#using-render-decorator), [`res.render()`](#using-resrender) and the [render service](#using-renderservice-directly). On 5.0.0, only the render service finds them.
+React components render through [`@Render()`](#using-render-decorator), [`res.render()`](#using-resrender) and the [render service](#using-renderservice-directly). On 5.0.0, only the render service finds them: update to 5.0.1.
 
 ### Setup
 
@@ -290,7 +292,7 @@ home(@response() res: Response): void {
 }
 ```
 
-- **The handler need not wait for the view.** On 5.0.0, a GET handler that returns before the view is ready is answered with a 404.
+- **The handler need not wait for the view.** On 5.0.0, a GET handler that returns before the view is ready is answered with a 404: update to 5.0.1, or wait for the view.
 - **An error of the view**, such as a missing file or a template that throws, reaches the application's error handler and is answered with 500.
 - **A handler that also returns a value** sends the view.
 
@@ -340,7 +342,7 @@ ExpressoTS auto-detects the best engine based on:
 1. **Installed packages** in `package.json`
 2. **View files** in common directories (`views/`, `src/views/`)
 
-With several installed, the first of this order is taken: React, EJS, Pug, Handlebars. Where `vue` or `svelte` is installed, name the engine you want: detection finds them before EJS, and there is no engine for them.
+With several installed, the first of this order is taken: React, EJS, Pug, Handlebars. `vue` and `svelte` have no engine. Detection passes over them, and a warning at the start names the engine it took: set `engine` to it. With nothing else to find, the start fails.
 
 ### Hot reload
 
@@ -356,7 +358,7 @@ await this.Middleware.render({
 });
 ```
 
-Changes to view files show without a restart. Without `chokidar`, the log says that hot reload is off.
+Changes to view files show without a restart. Without `chokidar`, the log says that hot reload is off. A changed React view shows even without `chokidar`; a component that it loads needs `chokidar`. In an ES module project, a change in an imported component, or in a view sent with `renderStream()`, needs a restart.
 
 ### View debugger
 
