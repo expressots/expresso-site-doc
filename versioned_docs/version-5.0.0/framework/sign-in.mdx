@@ -1,17 +1,12 @@
 ---
 sidebar_position: 4
-unlisted: true
 title: Sign in with Google, GitHub and OpenID Connect
-description: "@expressots/auth, not on npm yet: setup, the routes and the callback URL to register, onSignIn, sessions, Workers and the errors."
+description: "@expressots/auth: setup, the routes and the callback URL to register, onSignIn, sessions, Workers and the errors."
 ---
 
 # Sign in with Google, GitHub and OpenID Connect
 
-:::caution Not on npm yet
-`@expressots/auth` does not come out with 5.0: `npm install @expressots/auth` fails until its first release, and it can still change until then. It works with `createApp()` from `@expressots/core`, not with a v4 application.
-:::
-
-`@expressots/auth` signs users in with Google, GitHub or any OpenID Connect provider, in a [v5](./overview.mdx) application. It adds the routes, checks the provider's answer and keeps the session in a signed cookie. It runs on Node and on Workers, and has no dependency of its own.
+`@expressots/auth` signs users in with Google, GitHub or any OpenID Connect provider, in a [v5](./overview.mdx) application. It adds the routes, checks the provider's answer and keeps the session in a signed cookie. It runs on Node and on Workers, and has no dependency of its own. It works with `createApp()` from `@expressots/core`, not with a v4 application.
 
 :::danger Read this before you deploy
 - **Without `onSignIn`, every account of the provider is accepted.** Anyone with a Google account can sign in. [Refuse the others in `onSignIn`](#your-own-users-and-roles).
@@ -23,7 +18,23 @@ description: "@expressots/auth, not on npm yet: setup, the routes and the callba
 
 ## Set it up
 
-Until the package is on npm, try it with the example [16-oauth-sign-in](../guides/example-projects.mdx#what-some-of-them-need), which runs from a checkout of the repository.
+```bash
+npm install @expressots/auth
+```
+
+It needs a core at least as new as itself. If npm stops with `ERESOLVE`, update them together:
+
+```bash
+npm install @expressots/auth @expressots/core@latest @expressots/micro@latest
+```
+
+`AUTH_SECRET` is a random value that you make yourself. No provider gives it to you. Make another one for each deployment:
+
+```bash
+openssl rand -hex 32
+```
+
+The client ids and secrets come from the providers, when you [register the callback URL](#register-the-callback-url).
 
 ```ts title="src/auth/auth.ts"
 import { createAuth, github, google } from "@expressots/auth";
@@ -61,7 +72,7 @@ export const app = createApp([AppModule, UserModule, auth.module], {
 
 `auth.module` adds the routes, which are public. `auth.authenticator` reads the session on every guarded route.
 
-No setting has a default. If one is missing, the application does not start, and [EXP1011](../errors/codes/exp1011.mdx) names it. `createAuth()` reads its options when it is called, so in a test set the environment before the application is imported, for example in Jest's `setupFiles`.
+`origin`, `secret`, and each provider's `clientId` and `clientSecret` have no default. If one is missing or empty, the application does not start, and [EXP1011](../errors/codes/exp1011.mdx) names it. `createAuth()` reads its options when it is called, so in a test set the environment before the application is imported, for example in Jest's `setupFiles`.
 
 ## Routes
 
@@ -73,6 +84,8 @@ No setting has a default. If one is missing, the application does not start, and
 
 `<provider>` is `google`, `github`, or the `id` you give `oidc()`. The routes come after `createApp()`'s `prefix`: with `prefix: "/api"` they are `/api/auth/google` and so on. `returnTo` is a whole path of this application, prefix included.
 
+A new project from [`expressots new`](../cli/new.mdx) has `prefix: "/api"` in `src/app.ts`, so the link is `/api/auth/google`. Without a prefix it is `/auth/google`.
+
 ```html
 <a href="/api/auth/google?returnTo=/api/me">Sign in with Google</a>
 <form method="post" action="/api/auth/logout?returnTo=/api"><button>Sign out</button></form>
@@ -82,12 +95,14 @@ Logging out works only from a page of `origin`. Another site that tries gets a 4
 
 ## Register the callback URL
 
-Register the application with each provider, and give it the callback URL: `origin`, then the prefix, then `/auth/<provider>/callback`. For the code above:
+Register the application with each provider, and give it the callback URL: `origin`, then the prefix, then `/auth/<provider>/callback`. A new project from `expressots new` has the prefix `/api`, as the code above does:
 
 | Provider | Register at | Callback URL |
 | -------- | ----------- | ------------ |
 | Google | [Google Cloud credentials](https://console.cloud.google.com/apis/credentials) | `https://app.example.com/api/auth/google/callback` |
 | GitHub | [GitHub developer settings](https://github.com/settings/developers) | `https://app.example.com/api/auth/github/callback` |
+
+Without a prefix, leave `/api` out: `https://app.example.com/auth/google/callback`.
 
 On your machine, set `origin` to `http://localhost:3000` and register `http://localhost:3000/api/auth/google/callback`. Plain `http` is accepted for localhost only. The cookies are `Secure` there too: Chrome and Firefox accept that over `http`; Safari may not.
 
@@ -123,7 +138,7 @@ To let new people in, create the user there instead of returning `undefined`.
 
 | `handle()` returns | What happens |
 | ------------------ | ------------ |
-| `{ details, roles }` | The session holds it. Keep it small: the cookie has a limit of 4096 bytes |
+| `{ details, roles }` | The session holds it. Keep `details` small, such as only the user's id: past the cookie's limit of 4096 bytes the sign-in is a 500, and the log shows [EXP1011](../errors/codes/exp1011.mdx) |
 | `undefined` | The account is refused with 403, [EXP2007](../errors/codes/exp2007.mdx). The session this browser had before ends too |
 | An error it throws | An `AppError` is answered with its status, anything else with 500 |
 | An object without `details`, or an error it does not throw | A 500, and the log shows [EXP4016](../errors/codes/exp4016.mdx) |
@@ -184,7 +199,7 @@ The provider's access token is not kept or handed out. The package signs users i
 
 ## Sessions
 
-The session is in the cookie, not on the server.
+The session is in the cookie, not on the server. It lasts eight hours unless `sessionMaxAge` says otherwise.
 
 :::danger Logging out does not revoke the session
 It deletes the cookie from that browser. A copied cookie works until it expires, and its roles are those of the sign-in. Keep `sessionMaxAge` short. If you must revoke at once, start a session of your own in `onSignIn`.
@@ -275,6 +290,7 @@ The package never puts the callback's query, where the code is, in that line. Wh
 | Code | Status | Meaning | Fix |
 | ---- | ------ | ------- | --- |
 | [EXP1011](../errors/codes/exp1011.mdx) | None: the start stops | A setting is missing or cannot be used | The message names each one |
+| [EXP1011](../errors/codes/exp1011.mdx), in the log | 500 | `onSignIn` returned more than the session cookie can hold, 4096 bytes | Return less in `details`, such as only the user's id |
 | [EXP2007](../errors/codes/exp2007.mdx) | 400 | The sign-in expired, was cancelled, or began in another browser | Sign in again, at `origin` |
 | [EXP2007](../errors/codes/exp2007.mdx) | 403 | `onSignIn` refused the account, or another site tried to log out | |
 | [EXP2008](../errors/codes/exp2008.mdx) | 502 | The provider did not answer, refused the application, or its token was wrong | `detail` says what to check; the log has the same line |
@@ -283,4 +299,4 @@ They are answered as problem documents, or at `errorPath` when you set it.
 
 ## A whole application
 
-[`examples/16-oauth-sign-in`](https://github.com/expressots/expressots/tree/main/examples/16-oauth-sign-in) signs in with Google and GitHub, and its tests run the flow with no account. It needs `@expressots/auth`, so run it from a checkout, as its README says.
+[`examples/16-oauth-sign-in`](https://github.com/expressots/expressots/tree/main/examples/16-oauth-sign-in) signs in with Google and GitHub, and its tests run the flow with no account. [Example projects](../guides/example-projects.mdx#what-some-of-them-need) says how to start it.

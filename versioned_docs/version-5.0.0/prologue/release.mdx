@@ -15,6 +15,12 @@ To move a project, see [Upgrade from 4.x to 5.0](./upgrade_to_v5.mdx) or the [up
 **v5.0.0 is officially released.** Install with `npm install @expressots/core` or scaffold a new project with `npx @expressots/cli new my-app`.
 :::
 
+## 5.1.0 {#510}
+
+One new package. Nothing in an application has to change to update from 5.0.1. Update all `@expressots/*` packages together: they share the number. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v5.1.0) and in the CHANGELOG of each package.
+
+- **[`@expressots/auth`](../framework/sign-in.mdx)** signs users in with Google, GitHub or any OpenID Connect provider, in a v5 application. Install it with `npm install @expressots/auth`.
+
 ## 5.0.1 (2026-12-31) {#501}
 
 Corrections to 5.0.0, with no new concept and no new option. Update all `@expressots/*` packages together. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v5.0.1) and in the CHANGELOG of each package.
@@ -84,7 +90,7 @@ The first release of v5. Read [Upgrade from 4.x to 5.0](./upgrade_to_v5.mdx) bef
 - **[`expressots new`](../cli/new.mdx) writes a v5 project.** With `--compat` it writes one with the API of 4.x.
 - **[`expressots upgrade`](./migrate-to-v5.mdx)** moves a project to the v5 API module by module.
 - **Node.js 22 or later** is required.
-- **`@expressots/auth`** is not on npm yet: see [Sign-in](../framework/sign-in.mdx).
+- **`@expressots/auth`** is not part of 5.0. It came with [5.1.0](#510).
 
 4.x is still maintained. Its newest release is 4.6.5.
 
@@ -333,6 +339,7 @@ Releases are bundled. All packages share the same version number:
 - `@expressots/core`
 - `@expressots/compat`
 - `@expressots/micro`
+- `@expressots/auth`, since 5.1.0
 - `@expressots/adapter-express`
 - `@expressots/shared`
 - `@expressots/cli`

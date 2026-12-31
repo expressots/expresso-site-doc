@@ -5,7 +5,7 @@ description: "ExpressoTS framework code EXP2008: sign-in provider failed. What i
 
 # EXP2008: Sign-in provider failed
 
-Answered with status 502, in every environment. Raised only by [`@expressots/auth`](../../framework/sign-in.mdx), a package for [v5](../../framework/overview.mdx). It is not on npm yet.
+Answered with status 502, in every environment. Raised only by [`@expressots/auth`](../../framework/sign-in.mdx), a package for [v5](../../framework/overview.mdx).
 
 The sign-in provider did not answer, refused the application, or sent an ID token that did not pass the checks.
 
@@ -20,7 +20,7 @@ The sign-in provider did not answer, refused the application, or sent an ID toke
 }
 ```
 
-`detail` says what to check, and the log has the same line. Neither repeats what the provider sent. With `errorPath` set, the browser is sent to that page with `?error=EXP2008` instead.
+`detail` says what failed. Usually it is the client secret or the callback URL. The log has the same line. Neither repeats what the provider sent. With `errorPath` set, the browser is sent to that page with `?error=EXP2008` instead.
 
 ## Fix
 

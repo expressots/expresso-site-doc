@@ -147,7 +147,7 @@ Without it every client has the proxy's address, so all of them share one limit.
 - **On Bun and Deno**, start the application with `serve()`. An exported handler knows no client address, so all requests share one limit, and a warning says so.
 - **On Workers**, use Cloudflare's own rate limiting: no client address is known there, and a Worker's memory is not shared between its instances.
 
-The routes of `@expressots/auth`, which is not on npm yet, need [a middleware around it](./sign-in.mdx#limit-the-rate-of-sign-ins).
+The routes of `@expressots/auth` need [a middleware around it](./sign-in.mdx#limit-the-rate-of-sign-ins).
 
 ## Behind a proxy
 

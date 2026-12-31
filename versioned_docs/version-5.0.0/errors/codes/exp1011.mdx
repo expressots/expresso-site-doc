@@ -5,29 +5,36 @@ description: "ExpressoTS framework code EXP1011: sign-in is not configured. What
 
 # EXP1011: Sign-in is not configured
 
-Raised as an error by `createAuth()` from [`@expressots/auth`](../../framework/sign-in.mdx), in every environment. The package is for [v5](../../framework/overview.mdx) only. It is not on npm yet.
+Raised as an error by `createAuth()` from [`@expressots/auth`](../../framework/sign-in.mdx), in every environment. It stops the start, or fails a sign-in whose [session is too large](#the-session-is-too-large). The package is for [v5](../../framework/overview.mdx) only.
 
-`createAuth()` is missing a secret, or was given a setting it cannot use, so the application does not start. No setting has a default value: a sign-in that starts without one is not safe.
+`createAuth()` is missing a secret, or was given a setting it cannot use, so the application does not start. A sign-in that starts without its secrets is not safe, so they have no default value. The message names each setting to correct:
 
 ```text
 createAuth() is missing settings it needs.
   Requested by: createAuth()
   Why: a sign-in that starts without them is not safe, so there are no default values.
-  Fix: Set these, from the environment:
+  Fix: Set these, from the environment, each a value and not a promise:
     - secret: at least 32 random bytes (each, in a list), e.g. from `openssl rand -hex 32`
     - google's clientId: from the provider's console
   Code: EXP1011
 ```
 
-A mistake in the code, such as an empty `providers` list or two providers with one `id`, throws when `createAuth()` is called, so [`expressots check`](../../cli/check.mdx#v5-preview-applications) finds it. A missing value from the environment is found when the application starts, which `check` does not do.
+A mistake in the code, such as an empty `providers` list or two providers with one `id`, throws when `createAuth()` is called, one at a time, so [`expressots check`](../../cli/check.mdx#v5-preview-applications) finds it. A missing value from the environment is found when the application starts, which `check` does not do.
 
 ## Fix
 
 - Set each value the message names. It never repeats a value you gave.
 - **`origin`:** the address users open, with no path, such as `https://app.example.com`. `http` is accepted for localhost only.
-- **`secret`:** at least 32 random bytes, from `openssl rand -hex 32`. Use another one for each deployment.
+- **`secret`:** a random value that you make yourself, with `openssl rand -hex 32`. An empty one counts as missing. Use another one for each deployment.
 - **`clientId`, `clientSecret`:** from the provider's console.
 - **On Workers,** and in a test that calls `app.handler` itself, the application starts on its first request. Every request is then answered with 503, [EXP4003](./exp4003.mdx), and this error is in the log.
-- **"The session is larger than the 4096 bytes a browser keeps in a cookie":** this one is logged when a user signs in. Return less from `onSignIn`, such as only the user's id.
+
+## The session is too large
+
+This one comes when a user signs in, not at the start. `onSignIn` returned `details` that make the session cookie larger than 4096 bytes, which a browser does not keep.
+
+The sign-in is answered with a 500, whose `errorCode` is [EXP2002](./exp2002.mdx), as for any unexpected error. The log has EXP1011: "The session is larger than the 4096 bytes a browser keeps in a cookie."
+
+Return less in `details`, such as only the user's id, and look up the rest when a request needs it.
 
 All codes are listed under [Error responses](../index.mdx#framework-codes).
