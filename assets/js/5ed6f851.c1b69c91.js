@@ -1,0 +1,1 @@
+"use strict";(globalThis.webpackChunkclassic=globalThis.webpackChunkclassic||[]).push([[6043],{93531(e){e.exports=JSON.parse('{"categoryGeneratedIndex":{"title":"PROLOGUE","slug":"/category/prologue","permalink":"/docs/4.x/category/prologue","sidebar":"tutorialSidebar","navigation":{"next":{"title":"Intro","permalink":"/docs/4.x/prologue/intro"}}}}')}}]);
