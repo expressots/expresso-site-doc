@@ -15,6 +15,67 @@ To move a project, see [Upgrade from 4.x to 5.0](./upgrade_to_v5.mdx) or the [up
 **v5.0.0 is officially released.** Install with `npm install @expressots/core` or scaffold a new project with `npx @expressots/cli new my-app`.
 :::
 
+## 5.0.1 (2026-12-31) {#501}
+
+Corrections to 5.0.0, with no new concept and no new option. Update all `@expressots/*` packages together. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v5.0.1) and in the CHANGELOG of each package.
+
+What can change in a running application on the v5 API:
+
+- **Mistakes in `guards`, `interceptors` or a provider entry** stop the start with [`EXP4006`](../errors/codes/exp4006.mdx) or [`EXP1016`](../errors/codes/exp1016.mdx), which name the fix. They were a `TypeError`, or an error at the first request.
+- **`serve({ hostname })`** with a name or an address that cannot be used rejects with [`EXP4006`](../errors/codes/exp4006.mdx). Code that compares `error.code` with `"ENOTFOUND"`, `"EAI_AGAIN"` or `"EADDRNOTAVAIL"` compares it with `"EXP4006"` now.
+- **[Headers on every answer](../framework/middleware.mdx#errors-in-middleware):** a middleware and an interceptor can set one on `Response.redirect()` too. That was a 500.
+- **The `type` of a problem document** follows its status, also for [an unexpected error](../errors/codes/exp2002.mdx): with status 404 it is `…/errors/not-found`, no longer `…/errors/internal-server-error`. A client that told such errors by their type reads `errorCode`, which stays `EXP2002`.
+- **[A body first read after the answer](../framework/middleware.mdx#read-the-body-after-the-answer)** comes whole on Node, or the read rejects and says why. Begin to read it before the handler answers: `const body = ctx.body()`.
+
+On v4's API, for requests:
+
+- **[`static({ spa: true })`](../compat/features/middleware.mdx#static---enhanced-static-files):** the index file no longer answers in place of a controller's route. It is for GET and HEAD requests that accept HTML, below `prefix`. Everything else gets a 404.
+- **[A handler's parameter without a decorator](../compat/features/validation.mdx#a-type-beside-a-named-schema)** is no longer validated beside one whose schema is named. If you relied on it being the body, write `@body()`.
+- **[A validated body that was not sent](../compat/features/validation.mdx#parameter-decorators)** is checked like an empty one. With `ValidateDTO` it was a 500.
+- **A middleware promise that rejects with `"route"` or `"router"`** is an error, like any other value. `next("route")` stays as it is.
+- **[`@OnEvent(Event, { priority: 0 })`](../compat/features/events.mdx)** runs before priority 1. It counted as 100.
+- **[A `@StreamResponse()` route](../compat/features/content-negotiation.mdx#streaming-responses)** that returns a stream or an async iterator is a 500 that names the fix, unless a formatter of your own gets it. It was a 200 without usable data. Write the stream in the handler.
+- **New warnings at the start** name [an upload handler of the whole application beside one on a route](../compat/guides/file-upload.mdx#one-upload-handler-per-route), and in `micro()` [a `setErrorHandler({})`](../compat/guides/micro-api.mdx#error-handler) that sets nothing.
+
+For views:
+
+- **[`res.render()` without waiting](../compat/features/render.mdx#using-resrender)** is answered with the view. A GET got a 404, and the late view ended the process.
+- **[React components](../compat/features/render.mdx#react-ssr)** render through `@Render()` and `res.render()`, and `renderStream()` sends the page.
+- **`cache: "auto"`** caches the views of the render service in production, as it says.
+
+For other services, AWS Lambda and Cloudflare:
+
+- **[`ServiceProxy`](../compat/guides/micro-api.mdx#gateway)** hands on every `Set-Cookie` header, and files byte for byte.
+- **`timeout`** of `ServiceProxy` and `ServiceClient` also ends an answer that stops in the middle.
+- **[`ServiceClient`](../compat/guides/micro-api.mdx#service-client)** refuses a path with a `..` segment.
+- **[`req.ip`, `req.ips`, `req.protocol` and `req.secure`](../compat/guides/micro-api.mdx#the-callers-address)** work on Lambda and Cloudflare. Behind another proxy, set Express's `trust proxy`.
+- **[`req.headers`](../compat/guides/micro-api.mdx#header-names)** has every name in lower case on Lambda, as on a server.
+- **[A body parser inside a router](../compat/guides/micro-api.mdx#request-bodies)**, such as `express.json()`, keeps the body that the adapter has parsed.
+
+On the command line:
+
+- **[`containerize`](../cli/containerize.mdx#the-development-image)** writes smaller images without env files. Development images of earlier versions can hold your env files: write the files again with `expressots containerize --force`, build again, and delete the old images.
+- **[`check`](../cli/check.mdx#wiring-mistakes)** finds more mistakes before the start, and names the file and the line.
+- **[`generate`](../cli/generate.mdx#constraints)** refuses names and settings that no working file can be made of. A config without `scaffoldPattern` has to name one.
+- **[`costs`](../cli/costs.mdx#output)** had prices of Fly.io, Railway, Cloud Run and Azure Container Apps that were too low. Estimate again if you relied on them.
+
+For the containers of a project:
+
+- **A project that has a `Dockerfile.development`** gets the new one only with `--force`, which [writes the other container files again too](../cli/containerize.mdx#files-that-exist-already).
+- **A command with another `NODE_ENV` in the development container**, such as tests that read `.env.test`, does not find its file, because the image has no env file. Give it the variables in the Compose file. A plain `docker run` of the development image needs the env file mounted.
+- **`docker-setup.js`** of a project linked with `file:` addresses is written again with `expressots containerize docker --force`.
+
+In tests:
+
+- **[`rateLimit()`](../framework/testing.mdx#the-client-address)** counts from zero for each `createTestApp()`.
+- **An application with views** runs under Jest without `NODE_OPTIONS=--experimental-vm-modules`.
+
+After the update:
+
+1. Start the application and read the log for errors and warnings that are new.
+2. On v4's API, search your code for `spa: true`, for handler parameters without a decorator, and for `priority: 0`.
+3. If you use `containerize`, write the files again and compare them with yours.
+
 ## 5.0.0 (2026-12-30) {#500}
 
 The first release of v5. Read [Upgrade from 4.x to 5.0](./upgrade_to_v5.mdx) before you update a project on 4.x. The full list is in the [GitHub release](https://github.com/expressots/expressots/releases/tag/v5.0.0).
