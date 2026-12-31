@@ -5,9 +5,9 @@ description: "ExpressoTS framework code EXP2007: sign-in refused. What it means 
 
 # EXP2007: Sign-in refused
 
-Answered with status 400 or 403, in every environment. Raised only by [`@expressots/auth`](../../framework/sign-in.mdx), a package for [v5](../../framework/overview.mdx). It is not on npm yet.
+Answered with status 400 or 403, in every environment. Raised only by [`@expressots/auth`](../../framework/sign-in.mdx), a package for [v5](../../framework/overview.mdx).
 
-A sign-in did not finish: it expired, was started in another browser, was cancelled, or the account may not sign in.
+With 400, the sign-in expired, was cancelled, or began in another browser. With 403, it was refused: `onSignIn` does not admit the account, or another site tried to log the user out.
 
 ```json
 {
@@ -20,7 +20,7 @@ A sign-in did not finish: it expired, was started in another browser, was cancel
 }
 ```
 
-With `errorPath` set, the browser is sent to that page with `?error=EXP2007` instead.
+With `errorPath` set, the browser is sent to that page with `?error=EXP2007` instead. The log has no line about it: only failures with a status of 500 or above are logged.
 
 ## Fix
 

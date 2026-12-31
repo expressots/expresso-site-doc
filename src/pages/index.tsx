@@ -5,7 +5,7 @@ import { v5IsOut } from "../release";
 import styles from "./index.module.css";
 
 const to = v5IsOut
-    ? { start: "/docs/intro", what: "/docs/framework/overview", concepts: "/docs/framework/application", guide: "/docs/framework/guards", reference: "/docs/framework/routes" }
+    ? { start: "/docs/intro", what: "/docs/framework/overview", concepts: "/docs/framework/application", guide: "/docs/framework/sign-in", reference: "/docs/framework/routes" }
     : { start: "/docs/core/first-steps", what: "/docs/prologue/intro", concepts: "/docs/core/module", guide: "/docs/guides/authentication", reference: "/docs/features/decorators" };
 
 const command = "npx @expressots/cli new my-app";

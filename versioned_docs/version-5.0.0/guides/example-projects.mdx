@@ -113,14 +113,11 @@ npm run openapi  # writes openapi.json; needs no running server
 npm run studio   # in a second terminal, beside npm run dev: http://localhost:3333
 ```
 
-**16-oauth-sign-in** uses `@expressots/auth`, which is not on npm yet, so `npm install` does not work in its folder. Run it from a checkout, with pnpm, in the root of the repository:
+**16-oauth-sign-in** needs an application registered with Google and one with GitHub. The README says how. Make `AUTH_SECRET` with `openssl rand -hex 32`:
 
 ```bash
-pnpm install
-cp -r examples/16-oauth-sign-in ../oauth-sign-in
-pnpm pack:local --link ../oauth-sign-in
-cd ../oauth-sign-in
-cp .env.example .env      # fill it in: the README says how
+npm install
+cp .env.example .env      # fill it in: it does not start with a value missing
 npm run dev
 ```
 
